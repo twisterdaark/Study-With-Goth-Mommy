@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
-import { createAttempt, finishAttempt, gradeOne } from '../lib/attempts'
+import { createAttempt, finishAttempt, gradeOne, saveProgress } from '../lib/attempts'
+import { isAnswered, resumeIndex } from '../lib/resume'
 import { type AnswerRecord, type Attempt, db, type Question, QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, letter, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
@@ -58,14 +59,13 @@ function clock(s: number) {
 function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; qmap: Map<string, Question> }) {
   const job = useJob()
   const [answers, setAnswers] = useState<AnswerRecord[]>(attempt.answers)
-  const [i, setI] = useState(() => {
-    const first = attempt.answers.findIndex((a) => a.score == null)
-    return first < 0 ? 0 : first
-  })
-  const [flags, setFlags] = useState<Set<number>>(new Set())
+  // Back where you left off: the question you were on, or the next one you haven't done.
+  const [i, setI] = useState(() => resumeIndex(attempt))
+  const [flags, setFlags] = useState<Set<number>>(() => new Set(attempt.flags ?? []))
   const left = useCountdown(attempt)
   const isExam = attempt.mode === 'exam'
   const saveTimer = useRef<number | undefined>(undefined)
+  const unsaved = useRef<AnswerRecord[] | null>(null)
   const submitted = useRef(false)
 
   // Pick up grades written by gradeOne (practice) without clobbering typing.
@@ -73,16 +73,50 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
     setAnswers((cur) => cur.map((a, k) => (attempt.answers[k]?.score != null ? attempt.answers[k] : a)))
   }, [attempt.answers])
 
+  /** Writes answers not saved yet. */
+  const flush = useCallback(() => {
+    window.clearTimeout(saveTimer.current)
+    const next = unsaved.current
+    unsaved.current = null
+    if (next) void saveProgress(attempt.id, { answers: next })
+  }, [attempt.id])
+  /** Drops answers not saved yet (they are about to be written another way). */
+  const drop = () => {
+    window.clearTimeout(saveTimer.current)
+    unsaved.current = null
+  }
+
+  // Opening it (and each question you move to) counts as being in it: it becomes the thing to carry on with.
+  useEffect(() => {
+    void saveProgress(attempt.id, { at: i })
+  }, [attempt.id, i])
+
+  // Leaving (another page, another tab, closing the app) saves what you typed.
+  useEffect(() => {
+    const hidden = () => document.visibilityState === 'hidden' && flush()
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', hidden)
+      flush()
+    }
+  }, [flush])
+
   const update = (k: number, a: AnswerRecord) => {
     const next = answers.map((x, j) => (j === k ? a : x))
+    const picked = answers[k].selected !== a.selected
     setAnswers(next)
+    unsaved.current = next
     window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => db.attempts.update(attempt.id, { answers: next }), 500)
+    // A pick is saved at once; typing is saved once it settles.
+    if (picked) flush()
+    else saveTimer.current = window.setTimeout(flush, 500)
   }
 
   const submit = () =>
     job.run(isExam ? 'Marking your exam' : 'Wrapping up', async (opts) => {
-      window.clearTimeout(saveTimer.current)
+      drop()
       const fresh = { ...attempt, answers }
       await finishAttempt(fresh, qmap, data.course, data.materials, opts)
     })
@@ -97,13 +131,13 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
 
   const q = qmap.get(attempt.questionIds[i])
   const a = answers[i]
-  const answered = (x: AnswerRecord) => x.selected.length > 0 || x.text.trim().length > 0
+  const answered = isAnswered
   const doneCount = answers.filter(answered).length
 
   const check = () =>
     job.run(q && isWritten(q) ? 'Marking your answer' : 'Checking', async (opts) => {
-      window.clearTimeout(saveTimer.current)
-      await db.attempts.update(attempt.id, { answers })
+      drop()
+      await saveProgress(attempt.id, { answers })
       const r = await gradeOne({ ...attempt, answers }, i, q!, data.course, data.materials, opts)
       if (r.score == null) return
       const good = r.score >= 0.7
@@ -177,6 +211,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
               if (f.has(i)) f.delete(i)
               else f.add(i)
               setFlags(f)
+              void saveProgress(attempt.id, { flags: [...f].sort((x, y) => x - y) })
             }}
           >
             {flags.has(i) ? 'Unflag' : 'Flag for review'}

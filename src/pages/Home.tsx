@@ -6,11 +6,12 @@ import { ConfirmButton } from '../components/Confirm'
 import { JobStatus } from '../components/Job'
 import { ScenePicker } from '../components/ScenePicker'
 import { inClaude } from '../lib/claude'
-import { type Course, db, deleteCourse, type Lesson } from '../lib/db'
+import { type Attempt, type Course, db, deleteCourse, type Lesson } from '../lib/db'
 import { type HomeData, nextInCourse, recommend, type Recommendation, upNext } from '../lib/home'
 import { useLine } from '../lib/lines'
 import { useMedia } from '../lib/motion'
 import { lessonProgress, tally } from '../lib/progress'
+import { attemptStatus, latestUnfinished, useNow } from '../lib/resume'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { useSyncStatus } from '../lib/sync'
@@ -76,9 +77,16 @@ export function Home() {
 
   const settled = useMemo(() => (data ? { ...data, courses: data.courses.filter((c) => c.id !== building) } : null), [data, building])
   const next = useMemo(() => (settled ? upNext(settled) : null), [settled])
+  // A quiz or exam you left before the end, when it's newer than the lesson you were in: that's what to carry on with.
+  const quiz = useMemo(() => {
+    if (!settled) return null
+    const r = latestUnfinished(settled.lessons, settled.attempts)
+    const course = r?.kind === 'attempt' ? settled.courses.find((c) => c.id === r.attempt.courseId) : undefined
+    return r?.kind === 'attempt' && course ? { attempt: r.attempt, course } : null
+  }, [settled])
   const recs = useMemo(() => (settled ? recommend(settled) : []), [settled])
-  // A call is about the lesson you're on, else your newest course, else anything.
-  const callAbout = next?.course ?? settled?.courses[0] ?? null
+  // A call is about the lesson or quiz you're on, else your newest course, else anything.
+  const callAbout = quiz?.course ?? next?.course ?? settled?.courses[0] ?? null
 
   // A job started from the window shows its progress in the "New course" card, so that card opens.
   useEffect(() => {
@@ -117,7 +125,7 @@ export function Home() {
           <button type="button" className="hn-ways" onClick={() => setModal('new')} data-sfx="soft">
             <span aria-hidden>✦</span> Ideas and more ways to start
           </button>
-          {next && <UpNext next={next} lessons={settled!.lessons} />}
+          {quiz ? <UpNextQuiz attempt={quiz.attempt} course={quiz.course} /> : next && <UpNext next={next} lessons={settled!.lessons} />}
         </Panel>
 
         <Panel id="courses" label="Your courses" open={open.courses} flash={flash === 'courses'} onToggle={() => setOpen('courses', !open.courses)}>
@@ -262,6 +270,38 @@ function UpNext({ next, lessons }: { next: NonNullable<ReturnType<typeof upNext>
       </div>
       <Link className="hn-go" to={to} data-sfx="page">
         {going ? 'Continue' : 'Start'} <span aria-hidden>→</span>
+      </Link>
+    </div>
+  )
+}
+
+/** "Continue" for a practice set or exam you left before the end. */
+function UpNextQuiz({ attempt: a, course }: { attempt: Attempt; course: Course }) {
+  const st = attemptStatus(a, useNow())
+  const to = `/c/${course.id}/attempt/${a.id}`
+  return (
+    <div className="hn hn-quiz" aria-label="Continue">
+      <span className="hn-mark" aria-hidden>
+        ✎
+      </span>
+      <div className="hn-text">
+        <p className="hn-line">
+          <span className="hn-k">Continue</span>{' '}
+          <Link className="hn-title" to={to}>
+            {a.title}
+          </Link>
+        </p>
+        <p className="hn-sub">
+          <span className="hn-part">
+            {st.answered} of {st.total} answered
+          </span>
+          <span className="clamp1">
+            {a.mode === 'exam' ? 'Exam' : 'Quiz'} · {st.when} · {course.name}
+          </span>
+        </p>
+      </div>
+      <Link className="hn-go" to={to} data-sfx="page">
+        {st.expired ? 'Hand it in' : 'Resume'} <span aria-hidden>→</span>
       </Link>
     </div>
   )

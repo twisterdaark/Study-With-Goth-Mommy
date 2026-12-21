@@ -1,5 +1,5 @@
 import { gradeWritten, type RunOptions } from './ai'
-import { type Attempt, type Course, db, type Material, type Question, uid } from './db'
+import { type AnswerRecord, type Attempt, type Course, db, type Material, type Question, uid } from './db'
 import { attemptScore, emptyAnswer, isWritten, scoreChoice } from './grading'
 
 export async function createAttempt(
@@ -19,11 +19,33 @@ export async function createAttempt(
     answers: questionIds.map(emptyAnswer),
     timeLimit,
     startedAt: Date.now(),
+    touchedAt: Date.now(),
+    at: 0,
     finishedAt: null,
     score: null,
     summary: '',
   })
   return id
+}
+
+/** Saves where you are in an unfinished attempt (answers, the question you're on, flags) and marks it touched, so
+ *  leaving never loses anything. Grades already written (practice "Check") are never overwritten by an older copy,
+ *  and a finished attempt is left alone. */
+export async function saveProgress(id: string, patch: { answers?: AnswerRecord[]; at?: number; flags?: number[] }) {
+  await db.attempts
+    .where('id')
+    .equals(id)
+    .modify((row) => {
+      if (row.finishedAt) return
+      if (patch.answers)
+        row.answers = patch.answers.map((x, k) => {
+          const stored = row.answers[k]
+          return stored && stored.questionId === x.questionId && stored.score != null && x.score == null ? stored : x
+        })
+      if (patch.at != null) row.at = patch.at
+      if (patch.flags) row.flags = patch.flags
+      row.touchedAt = Date.now()
+    })
 }
 
 /** Grades choice answers locally and written ones with Claude, then closes the attempt. */

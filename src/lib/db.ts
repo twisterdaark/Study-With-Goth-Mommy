@@ -142,6 +142,12 @@ export interface Attempt {
   /** 0..1 overall, null until finished and graded. */
   score: number | null
   summary: string
+  /** When you last opened it or answered something (unset on old rows: startedAt stands in). */
+  touchedAt?: number
+  /** The question you were on when you left (0-based). */
+  at?: number
+  /** Exam questions you flagged for review (0-based). */
+  flags?: number[]
 }
 
 export interface ChatMessage {

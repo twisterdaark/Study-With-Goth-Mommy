@@ -2,11 +2,13 @@ import { type CSSProperties, type Ref, useEffect, useRef, useState } from 'react
 import { Link, useNavigate } from 'react-router-dom'
 import { JobStatus, useJob } from '../components/Job'
 import { courseTopic, generateLesson, generateOutline, toQuestion } from '../lib/ai'
-import { db, deleteCourse, type Lesson, touchCourse, uid, type Unit } from '../lib/db'
+import { type Attempt, db, deleteCourse, type Lesson, touchCourse, uid, type Unit } from '../lib/db'
 import { lastOpen, lessonProgress, lessonState, type LessonState, tally } from '../lib/progress'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
+import { UnfinishedList } from '../components/Unfinished'
+import { attemptStatus, latestUnfinished, unfinishedAttempts, useNow } from '../lib/resume'
 import './overview.css'
 
 /** Replaces a course's units and lessons with a new outline. Shared with the home page, which builds new courses. */
@@ -162,6 +164,38 @@ function Resume({ data, here }: { data: CourseData; here: Lesson | null }) {
   )
 }
 
+/** The banner when the last thing you were in is a practice set or an exam you left before the end. */
+function AttemptBanner({ courseId, attempt: a }: { courseId: string; attempt: Attempt }) {
+  const st = attemptStatus(a, useNow())
+  return (
+    <section className="ovr is-wip is-attempt" aria-label="Continue where you left off">
+      <span className="ovr-mark ring" style={{ '--f': st.frac } as CSSProperties} aria-hidden>
+        <span>
+          {st.answered}/{st.total}
+        </span>
+      </span>
+      <div className="ovr-text">
+        <span className="ovr-k">Continue where you left off</span>
+        <h3 className="ovr-title">{a.title}</h3>
+        <span className="ovr-meta">
+          {a.mode === 'exam' ? 'Exam' : 'Quiz'} · {st.when}
+        </span>
+        <span className="ovr-prog">
+          <span className="ovr-label">
+            {st.answered} of {st.total} answered
+          </span>
+          <span className="ovr-bar" aria-hidden>
+            <span style={{ width: `${Math.round(st.frac * 100)}%` }} />
+          </span>
+        </span>
+      </div>
+      <Link className="btn ovr-go" to={`/c/${courseId}/attempt/${a.id}`} data-sfx="page">
+        {st.expired ? 'Hand it in' : 'Resume'} <span aria-hidden>▶</span>
+      </Link>
+    </section>
+  )
+}
+
 /** One lesson in a unit: its state at a glance (tick, ring or empty circle), how far you got and where you were. */
 function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n: number; here: boolean; courseId: string; rowRef?: Ref<HTMLLIElement> }) {
   const pr = lessonProgress(l)
@@ -212,13 +246,18 @@ export function Overview() {
   const [filter, setFilter] = useState<Filter>('all')
   const here = lastOpen(lessons, course.id)
   const hereRow = useRef<HTMLLIElement>(null)
+  // The last thing you were in: a lesson, or a quiz you left before the end (that one goes in the banner).
+  const latest = latestUnfinished(lessons, data.attempts, course.id)
+  const featured = latest?.kind === 'attempt' ? latest.attempt : null
+  const openAttempts = unfinishedAttempts(data.attempts, { courseId: course.id }).filter((a) => a.id !== featured?.id)
 
   // Coming back to the course: if the lesson you were in is below the fold, bring it up into view.
   useEffect(() => {
     const t = window.setTimeout(() => {
       const el = hereRow.current
-      // On a narrow screen the Continue card at the top already takes you there; scrolling would hide it.
-      if (!el || window.innerWidth < 900) return
+      // On a narrow screen the Continue card at the top already takes you there; scrolling would hide it. And when
+      // the banner offers a quiz, the banner is where you're going.
+      if (!el || window.innerWidth < 900 || featured) return
       const r = el.getBoundingClientRect()
       const dock = parseFloat(getComputedStyle(el).getPropertyValue('--dock-h')) || 0
       const bottom = window.innerHeight - dock - 20
@@ -227,6 +266,8 @@ export function Overview() {
       window.scrollBy({ top: Math.min(r.bottom - bottom, r.top - 90), behavior: calm ? 'auto' : 'smooth' })
     }, 450)
     return () => window.clearTimeout(t)
+    // Once, when you arrive (what the banner offered then).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const build = () =>
@@ -259,7 +300,12 @@ export function Overview() {
   return (
     <div className="stack overview">
       <JobStatus job={job} />
-      {units.length > 0 && <Resume data={data} here={here} />}
+      {featured ? <AttemptBanner courseId={course.id} attempt={featured} /> : units.length > 0 && <Resume data={data} here={here} />}
+      <UnfinishedList
+        courseId={course.id}
+        attempts={openAttempts}
+        title={featured ? 'Also unfinished' : 'Unfinished quizzes and exams'}
+      />
       {course.overview && <p className="lead">{course.overview}</p>}
 
       {units.length === 0 ? (

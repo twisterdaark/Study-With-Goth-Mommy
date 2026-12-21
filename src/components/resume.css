@@ -14,3 +14,5 @@
 .rp-ring { --f: 0; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 0.68rem; font-variant-numeric: tabular-nums; color: var(--muted, #bba);
   background: radial-gradient(closest-side, #241629 76%, transparent 78% 100%), conic-gradient(#f07aa0 calc(var(--f) * 360deg), rgba(255, 255, 255, 0.12) 0); }
 @media (prefers-reduced-motion: reduce) { .resume-pill { animation: none; } }
+/* room under the page for the pill, so it never sits over the last button (Start exam, Submit…) */
+.app:has(> .resume-pill) .layout { padding-bottom: calc(var(--dock-h, 0px) + 1.2rem + 4.2rem); }

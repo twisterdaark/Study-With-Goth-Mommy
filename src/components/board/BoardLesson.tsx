@@ -123,7 +123,8 @@ export function BoardLesson({
   const ctrl = useRef<AbortController | null>(null)
 
   const save = (p: Pos | null) => {
-    void db.lessons.update(lesson.id, { boardAt: p })
+    // Moving on in a lesson counts as being in it, so "carry on where you left off" weighs it against an open quiz.
+    void db.lessons.update(lesson.id, p ? { boardAt: p, openedAt: Date.now() } : { boardAt: p })
   }
 
   /** Say some lines; the captions follow along. */
