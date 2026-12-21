@@ -384,6 +384,10 @@ button.lp-speed-opt.on { color: #fff; background: rgba(194, 59, 99, 0.35); }
 .narrow .lp-cap .caption { font-size: 1.1rem; line-height: 1.3; }
 .narrow .lp-hint { margin-top: 0.15rem; font-size: 0.8rem; }
 .narrow .lp-top { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'back time' 'prog prog'; row-gap: 2px; column-gap: 0.6rem; min-height: 0; padding-top: 8px; }
+.narrow.has-mode .lp-top { grid-template-areas: 'back time' 'mode mode' 'prog prog'; row-gap: 4px; }
+.narrow .lp-mode { grid-area: mode; justify-self: stretch; }
+.narrow .lp-mode .mode-switch { display: grid; width: 100%; }
+.narrow.prep.has-mode .lp-top { grid-template-areas: 'back' 'mode'; grid-template-columns: minmax(0, 1fr); }
 .narrow .lp-back { grid-area: back; }
 .narrow .lp-time { grid-area: time; }
 .narrow .lp-prog { grid-area: prog; max-width: none; gap: 10px; }
@@ -428,3 +432,19 @@ button.lp-speed-opt.on { color: #fff; background: rgba(194, 59, 99, 0.35); }
   .bi.write, svg.diagram.drawing path, svg.diagram.drawing text { animation-duration: 0.01s; }
 }
 .board .ls-face .emote.mini { top: 64px; left: auto; right: -4px; }
+
+/* Full lesson / Summary in the top bar (lessons), or what it is (a unit summary). */
+.wide.has-mode .lp-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 2fr) minmax(0, 1fr); }
+.wide.prep.has-mode .lp-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.lp-mode { min-width: 0; }
+.lp-kind { justify-self: center; display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0; height: 30px; padding: 0 0.8rem; border-radius: 10px;
+  font-size: 0.8rem; color: var(--text); background: rgba(22, 13, 28, 0.62); border: 1px solid rgba(255, 213, 143, 0.3); white-space: nowrap; }
+.lp-kind b { color: var(--flame); font-weight: 600; flex: none; }
+.lp-kind span { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: #e9d6f3; }
+.wide .lp-kind { max-width: 340px; }
+.narrow .lp-kind { justify-self: start; height: 26px; }
+
+/* Her answers: Short / Normal / Detailed */
+.answer-pick .answer-note { margin: 0.35rem 0 0; }
+.answer-pick.compact { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.answer-pick.compact .menu-h { margin: 0; }

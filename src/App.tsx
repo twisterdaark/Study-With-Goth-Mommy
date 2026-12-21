@@ -15,7 +15,8 @@ import { line } from './lib/lines'
 import { say } from './lib/voice'
 import { Home } from './pages/Home'
 import { SettingsPage } from './pages/Settings'
-import { CourseLayout, isPlayer } from './pages/CourseLayout'
+import { CourseLayout, isLessonPath, isPlayer } from './pages/CourseLayout'
+import { UnitSummaryPage } from './pages/UnitSummary'
 import { Overview } from './pages/Overview'
 import { Materials } from './pages/Materials'
 import { Bank } from './pages/Bank'
@@ -59,7 +60,7 @@ function Shell() {
   const loc = useLocation()
   const home = loc.pathname === '/'
   // A lesson brings her into the lesson itself (beside the board), so the side column and dock step aside.
-  const teaching = loc.pathname.includes('/lesson/')
+  const teaching = isLessonPath(loc.pathname)
   // The board lesson player owns the whole screen: no top bar (its own bar has a back pill).
   const player = isPlayer(loc.pathname, loc.search)
   const solo = home || teaching
@@ -112,6 +113,7 @@ function Shell() {
               <Route path="tutor" element={<Tutor />} />
               <Route path="progress" element={<Progress />} />
               <Route path="lesson/:lessonId" element={<LessonPage />} />
+              <Route path="unit/:unitId" element={<UnitSummaryPage />} />
               <Route path="attempt/:attemptId" element={<AttemptPage />} />
             </Route>
             <Route

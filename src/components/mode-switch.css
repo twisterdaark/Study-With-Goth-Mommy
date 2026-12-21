@@ -1,0 +1,15 @@
+/* Full lesson / Summary: two halves of a pill, with a highlight that slides to the one that's on. */
+.mode-switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: stretch; padding: 3px; border-radius: 12px;
+  border: 1px solid rgba(240, 225, 245, 0.14); background: rgba(22, 13, 28, 0.62); backdrop-filter: blur(8px); min-width: 0; isolation: isolate; }
+.mode-switch .ms-ink { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px;
+  background: linear-gradient(180deg, rgba(194, 59, 99, 0.55), rgba(122, 29, 60, 0.62)); border: 1px solid rgba(240, 182, 200, 0.5);
+  box-shadow: 0 2px 12px rgba(194, 59, 99, 0.28); transition: transform 0.38s var(--spring); }
+.mode-switch.is-summary .ms-ink { transform: translateX(100%); }
+.mode-switch button.ms-opt { display: inline-flex; align-items: baseline; justify-content: center; gap: 0.4rem; min-width: 0; height: 30px; padding: 0 0.8rem;
+  background: none; border: 0; box-shadow: none; border-radius: 9px; color: var(--muted); font-size: 0.84rem; font-weight: 600; white-space: nowrap; line-height: 30px; }
+.mode-switch button.ms-opt:hover:not(:disabled) { transform: none; box-shadow: none; filter: none; color: var(--text); }
+.mode-switch button.ms-opt.on { color: #fff; }
+.mode-switch .ms-l { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mode-switch .ms-t { font-size: 0.74rem; font-weight: 500; opacity: 0.78; font-variant-numeric: tabular-nums; flex: none; }
+.mode-switch button.ms-opt:focus-visible { outline: 2px solid var(--rose); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .mode-switch .ms-ink { transition: none; } }

@@ -3,7 +3,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { JobStatus, useJob } from '../components/Job'
 import { courseTopic, generateLesson, generateOutline, toQuestion } from '../lib/ai'
 import { type Attempt, db, deleteCourse, type Lesson, touchCourse, uid, type Unit } from '../lib/db'
-import { lastOpen, lessonProgress, lessonState, type LessonState, tally } from '../lib/progress'
+import { lastOpen, lessonProgress, lessonState, type LessonState, nextToStudy, resumeMode, tally } from '../lib/progress'
+import { FULL_MINUTES, lessonHref, lessonMinutes, QUICK, unitHref, unitMinutes } from '../lib/summary'
+import { type LessonMode, saveSettings, useSettings } from '../lib/settings'
+import { ModeSwitch } from '../components/ModeSwitch'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
@@ -77,6 +80,47 @@ function Meter({ lessons, className = '' }: { lessons: Lesson[]; className?: str
   )
 }
 
+const BoltIcon = () => (
+  <svg viewBox="0 0 20 20" width="12" height="12" aria-hidden>
+    <path d="M11.5 1.8 4.6 11h4.6l-1 7.2L15.4 9h-4.6z" fill="currentColor" />
+  </svg>
+)
+
+/** "45 min", "2 h", "9.5 h". */
+const duration = (min: number) => (min < 60 ? `${Math.round(min)} min` : `${Math.round(min / 30) / 2} h`)
+
+/** Full lessons or summaries: what Start and Continue open, with what the whole course takes each way. */
+function StudyMode({ data }: { data: CourseData }) {
+  const s = useSettings()
+  const { lessons, units } = data
+  const left = lessons.filter((l) => !l.completedAt)
+  if (!lessons.length) return null
+  const fullTotal = left.reduce((n, l) => n + lessonMinutes(l, 'full'), 0)
+  const quickTotal = left.filter((l) => !l.quickDoneAt).reduce((n, l) => n + lessonMinutes(l, 'summary'), 0)
+  const unitTotal = units.reduce((n, u) => n + unitMinutes(u), 0)
+  return (
+    <section className="ov-mode" aria-label="How you study">
+      <div className="ov-mode-row">
+        <span className="ov-mode-k">Study by</span>
+        <ModeSwitch
+          mode={s.lessonMode}
+          onMode={(m) => saveSettings({ lessonMode: m })}
+          full={FULL_MINUTES}
+          quick={QUICK.minutes}
+          labels={{ full: 'Full lessons', summary: 'Summaries' }}
+          each
+          label="What Start and Continue open"
+          className="ov-mode-switch"
+        />
+      </div>
+      <p className="ov-mode-note muted small">
+        {left.length === lessons.length ? `All ${lessons.length} lessons` : `The ${left.length} lessons left`}: about {duration(fullTotal)} in full,{' '}
+        {duration(quickTotal)} as summaries, or {duration(unitTotal)} with the {units.length} unit summar{units.length === 1 ? 'y' : 'ies'}.
+      </p>
+    </section>
+  )
+}
+
 const Tick = () => (
   <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden>
     <path d="M4.5 10.4l3.6 3.6 7.4-8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -84,12 +128,37 @@ const Tick = () => (
 )
 
 /** The banner at the top: the lesson you were in (and how far), else where to start, else a well done. */
-function Resume({ data, here }: { data: CourseData; here: Lesson | null }) {
+function Resume({ data, here, mode }: { data: CourseData; here: Lesson | null; mode: LessonMode }) {
   const { course, units, lessons } = data
   const ordered = units.flatMap((u) => lessons.filter((l) => l.unitId === u.id))
   if (!ordered.length) return null
   const t = tally(ordered)
-  const target = here ?? ordered.find((l) => !l.completedAt) ?? null
+  // Studying by summaries, Start goes to the next lesson whose summary you haven't been through.
+  const target = here ?? nextToStudy(ordered, mode)
+
+  if (!target && t.done < t.total)
+    return (
+      <section className="ovr is-done" aria-label="Course progress">
+        <span className="ovr-mark done" aria-hidden>
+          <Tick />
+        </span>
+        <div className="ovr-text">
+          <span className="ovr-k">Summaries complete</span>
+          <h3 className="ovr-title">Every lesson summed up</h3>
+          <span className="ovr-meta">
+            {t.done} of {t.total} full lessons done. Take the full lesson wherever you want more, or test yourself.
+          </span>
+        </div>
+        <div className="ovr-actions">
+          <Link className="btn ovr-go" to={`/c/${course.id}/practice`} data-sfx="page">
+            Practise <span aria-hidden>▶</span>
+          </Link>
+          <Link className="btn secondary ovr-go" to={`/c/${course.id}/exams`} data-sfx="page">
+            Take an exam
+          </Link>
+        </div>
+      </section>
+    )
 
   if (!target)
     return (
@@ -114,8 +183,16 @@ function Resume({ data, here }: { data: CourseData; here: Lesson | null }) {
     )
 
   const ui = units.findIndex((u) => u.id === target.unitId)
-  const pr = lessonProgress(target)
-  const started = pr.state === 'wip'
+  const m = resumeMode(target, mode)
+  const quick = m === 'summary'
+  const full = lessonProgress(target)
+  const qParts = target.quick?.parts.length ?? 0
+  const pr =
+    quick && target.quickAt
+      ? { part: Math.min(target.quickAt.part + 1, qParts), parts: qParts, frac: Math.min(0.97, (target.quickAt.part + 0.5) / (qParts || 1)), label: `Summary: part ${Math.min(target.quickAt.part + 1, qParts)} of ${qParts}` }
+      : full
+  // Started in the mode it opens in: a summary you're partway through, or a full lesson you opened (not just its summary).
+  const started = quick ? !!target.quickAt : !!target.boardAt || (full.state === 'wip' && !target.quickAt && !target.quickDoneAt)
   const fresh = !t.done && !t.wip
   const inUnit = lessons.filter((l) => l.unitId === target.unitId)
   return (
@@ -130,7 +207,10 @@ function Resume({ data, here }: { data: CourseData; here: Lesson | null }) {
         </span>
       )}
       <div className="ovr-text">
-        <span className="ovr-k">{started ? 'Continue where you left off' : fresh ? 'Start here' : 'Up next'}</span>
+        <span className="ovr-k">
+          {started ? 'Continue where you left off' : fresh ? 'Start here' : 'Up next'}
+          {quick && <span className="ovr-mode"> · {lessonMinutes(target, 'summary')}-min summary</span>}
+        </span>
         <h3 className="ovr-title">
           {fresh && <span className="ovr-pre">Start with </span>}
           {target.title}
@@ -157,7 +237,7 @@ function Resume({ data, here }: { data: CourseData; here: Lesson | null }) {
           )
         )}
       </div>
-      <Link className="btn ovr-go" to={`/c/${course.id}/lesson/${target.id}`} data-sfx="page">
+      <Link className="btn ovr-go" to={lessonHref(course.id, target.id, m)} data-sfx="page">
         {started ? 'Continue' : 'Start'} <span aria-hidden>▶</span>
       </Link>
     </section>
@@ -197,8 +277,24 @@ function AttemptBanner({ courseId, attempt: a }: { courseId: string; attempt: At
 }
 
 /** One lesson in a unit: its state at a glance (tick, ring or empty circle), how far you got and where you were. */
-function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n: number; here: boolean; courseId: string; rowRef?: Ref<HTMLLIElement> }) {
+function LessonRow({
+  lesson: l,
+  n,
+  here,
+  courseId,
+  mode,
+  rowRef,
+}: {
+  lesson: Lesson
+  n: number
+  here: boolean
+  courseId: string
+  mode: LessonMode
+  rowRef?: Ref<HTMLLIElement>
+}) {
   const pr = lessonProgress(l)
+  // The other way through this lesson, beside the title (which opens it the way you study).
+  const other: LessonMode = mode === 'summary' ? 'full' : 'summary'
   const done = pr.state === 'done'
   return (
     <li ref={rowRef} className={`ov-l is-${pr.state} ${here ? 'is-here' : ''}`} data-state={pr.state}>
@@ -225,6 +321,16 @@ function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n
         </Link>
         <span className="ov-sr">{STATE_TEXT[pr.state]}</span>
         {l.summary && <div className="muted small ov-lsum">{l.summary}</div>}
+        <Link className={`ov-alt is-${other}`} to={lessonHref(courseId, l.id, other)} data-sfx="page" title={other === 'summary' ? 'Just the key ideas' : 'Every part, example and check'}>
+          {other === 'summary' ? (
+            <>
+              <BoltIcon /> {lessonMinutes(l, 'summary')}-min summary
+              {l.quickDoneAt && <span className="ov-alt-done" aria-label="(done)">✓</span>}
+            </>
+          ) : (
+            <>Full lesson · ~{lessonMinutes(l, 'full')} min</>
+          )}
+        </Link>
         {pr.state === 'wip' && (
           <div className="ov-lbar" aria-hidden>
             <span style={{ width: `${Math.round(pr.frac * 100)}%` }} />
@@ -238,6 +344,7 @@ function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n
 
 export function Overview() {
   const data = useCourse()
+  const { lessonMode } = useSettings()
   const { course, materials, units, lessons } = data
   const job = useJob()
   const nav = useNavigate()
@@ -300,7 +407,8 @@ export function Overview() {
   return (
     <div className="stack overview">
       <JobStatus job={job} />
-      {featured ? <AttemptBanner courseId={course.id} attempt={featured} /> : units.length > 0 && <Resume data={data} here={here} />}
+      {featured ? <AttemptBanner courseId={course.id} attempt={featured} /> : units.length > 0 && <Resume data={data} here={here} mode={lessonMode} />}
+      {units.length > 0 && <StudyMode data={data} />}
       <UnfinishedList
         courseId={course.id}
         attempts={openAttempts}
@@ -370,6 +478,11 @@ export function Overview() {
                 <span className="s-new">
                   <i aria-hidden /> {t.new} not started
                 </span>
+                {t.summarised > 0 && (
+                  <span className="s-skim">
+                    <BoltIcon /> {t.summarised} summed up
+                  </span>
+                )}
               </p>
               {pending > 0 && (
                 <button className="secondary small ov-write" onClick={writeAll} disabled={job.busy}>
@@ -409,6 +522,23 @@ export function Overview() {
                   </span>
                 </div>
                 <Meter lessons={all} className="ov-unit-meter" />
+                {all.length > 0 && (
+                  <Link className={`ov-unit-sum ${u.recapDoneAt ? 'is-done' : ''}`} to={unitHref(course.id, u.id)} data-sfx="page">
+                    <span className="ous-mark" aria-hidden>
+                      {u.recapDoneAt ? <Tick /> : <BoltIcon />}
+                    </span>
+                    <span className="ous-text">
+                      <span className="ous-t">Unit summary</span>
+                      <small>
+                        All {all.length} lesson{all.length === 1 ? '' : 's'} in ~{unitMinutes(u)} min
+                        {u.recapDoneAt ? ' · done' : u.recapAt ? ' · in progress' : u.recap ? ' · ready' : ''}
+                      </small>
+                    </span>
+                    <span className="ous-go" aria-hidden>
+                      ▶
+                    </span>
+                  </Link>
+                )}
                 {filter === 'all' && (
                   <>
                     <p className="muted ov-usum">{u.summary}</p>
@@ -426,7 +556,7 @@ export function Overview() {
                 )}
                 <ol className="lessons ov-lessons">
                   {rows.map(({ l, n }) => (
-                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} courseId={course.id} rowRef={l.id === here?.id ? hereRow : undefined} />
+                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} courseId={course.id} mode={lessonMode} rowRef={l.id === here?.id ? hereRow : undefined} />
                   ))}
                 </ol>
               </section>

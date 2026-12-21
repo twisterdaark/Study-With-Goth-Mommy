@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { attemptNoun, attemptStatus, useLastUnfinished, useNow } from '../lib/resume'
+import { isLessonPath } from '../pages/CourseLayout'
 import './resume.css'
 
 /** "Back to your lesson" (or "Back to your quiz"): a pill on every page but the one it leads to (and the home page
@@ -12,7 +13,7 @@ export function ResumePill() {
   if (!last) return null
   const { course } = last
   const path = loc.pathname
-  if (path === '/' || path.includes('/lesson/') || path === `/c/${course.id}`) return null
+  if (path === '/' || isLessonPath(path) || path === `/c/${course.id}`) return null
 
   if (last.kind === 'attempt') {
     const a = last.attempt

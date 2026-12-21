@@ -63,7 +63,19 @@ export interface Settings {
   hud: HudId
   /** Board lessons: make the next lesson's board while you study this one. */
   prepareNext: boolean
+  /** What Start / Continue opens: the full board lesson (~10 min) or its quick summary (~2 min). */
+  lessonMode: LessonMode
+  /** How long her answers are (ask box, Tutor chat, calls, written feedback and model answers). */
+  answerLength: AnswerLength
 }
+
+export type LessonMode = 'full' | 'summary'
+export type AnswerLength = 'short' | 'normal' | 'detailed'
+export const ANSWER_LENGTHS: { id: AnswerLength; label: string; note: string }[] = [
+  { id: 'short', label: 'Short', note: 'A few sentences, one idea' },
+  { id: 'normal', label: 'Normal', note: 'A short paragraph or two' },
+  { id: 'detailed', label: 'Detailed', note: 'Full explanations' },
+]
 
 /** classroom: board on the left, her on the right with captions (like a video lesson). focus: the board fills the
  *  screen, her face in a corner and subtitles over the board. face: her up close, the board beside her. */
@@ -114,6 +126,8 @@ const DEFAULTS: Settings = {
   boardSize: 'm',
   hud: 'classroom',
   prepareNext: true,
+  lessonMode: 'full',
+  answerLength: 'short',
 }
 
 let current: Settings = load()
@@ -133,6 +147,8 @@ function migrate(raw: Record<string, unknown>): Partial<Settings> {
   if (out.girl !== undefined && !isGirl(out.girl)) delete out.girl
   // A girl whose drawing isn't finished yet can't be picked: Mommy teaches until she's ready.
   if (isGirl(out.girl) && !READY[out.girl as ArtId]) delete out.girl
+  if (out.lessonMode !== undefined && out.lessonMode !== 'full' && out.lessonMode !== 'summary') delete out.lessonMode
+  if (out.answerLength !== undefined && !ANSWER_LENGTHS.some((a) => a.id === out.answerLength)) delete out.answerLength
   return out as Partial<Settings>
 }
 

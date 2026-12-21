@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScenePicker } from '../components/ScenePicker'
-import { LessonLook } from '../components/board/BoardLesson'
+import { AnswerLengthPick, LessonLook } from '../components/board/BoardLesson'
+import { ModeSwitch } from '../components/ModeSwitch'
+import { FULL_MINUTES, QUICK } from '../lib/summary'
 import { MommyRig } from '../components/MommyRig'
 import { Slider } from '../components/Slider'
 import { Toggle } from '../components/Toggle'
@@ -170,7 +172,32 @@ export function SettingsPage() {
       <section className="card stack lesson-look">
         <h2>Lessons</h2>
         <p className="muted small">How she teaches at the board. You can change these in any lesson too, from its ≡ menu.</p>
+        <div className="study-by">
+          <p className="menu-h">Start and Continue open</p>
+          <ModeSwitch
+            mode={s.lessonMode}
+            onMode={(m) => saveSettings({ lessonMode: m })}
+            full={FULL_MINUTES}
+            quick={QUICK.minutes}
+            labels={{ full: 'Full lessons', summary: 'Summaries' }}
+            each
+            label="What Start and Continue open"
+          />
+          <p className="muted small">
+            Summaries teach only the key ideas of a lesson, about two minutes each, and every unit has a summary of its own. You can switch
+            on any lesson.
+          </p>
+        </div>
         <LessonLook />
+      </section>
+
+      <section className="card stack answers-look">
+        <h2>Her answers</h2>
+        <p className="muted small">
+          How long she answers your questions: in lessons, in the Tutor chat, on calls, and in written feedback. Short is a few sentences;
+          ask her to go deeper any time. On calls she keeps it shorter still.
+        </p>
+        <AnswerLengthPick title="Length" />
       </section>
 
       <section className="card stack">

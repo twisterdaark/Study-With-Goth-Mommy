@@ -2,6 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { parts } from './board'
 import { db, type Lesson } from './db'
+import type { LessonMode } from './settings'
 
 export type LessonState = 'done' | 'wip' | 'new'
 
@@ -17,12 +18,16 @@ export interface LessonProgress {
   label: string
 }
 
-/** A lesson counts as started once you open it; it is done once she finishes it or you mark it studied. */
+/** A lesson counts as started once you open it (or go through its summary); it is done once she finishes the full
+ *  lesson or you mark it studied. Finishing only the summary leaves it in progress, shown as "Summary done". */
 export function lessonState(l: Lesson): LessonState {
   if (l.completedAt) return 'done'
-  if (l.boardAt || l.openedAt) return 'wip'
+  if (l.boardAt || l.openedAt || l.quickAt || l.quickDoneAt) return 'wip'
   return 'new'
 }
+
+/** You've been through its quick summary (and not the full lesson). */
+export const summarised = (l: Lesson) => !l.completedAt && !!l.quickDoneAt
 
 const partCount = new WeakMap<object, number>()
 function countParts(l: Lesson): number {
@@ -47,22 +52,50 @@ export function lessonProgress(l: Lesson): LessonProgress {
     const frac = Math.min(0.97, (at.part + (at.step > 0 ? 0.5 : 0.15)) / total)
     return { state, part, parts: total, frac, label: `Part ${part} of ${total}` }
   }
+  // A summary is a fifth of the lesson or so: it moves the bar a little, never to done.
+  if (l.quickAt && l.quick) {
+    const n = l.quick.parts.length || 1
+    const part = Math.min(l.quickAt.part + 1, n)
+    return { state, part, parts: n, frac: Math.max(0.06, Math.min(0.25, (0.3 * (l.quickAt.part + 0.5)) / n)), label: `Summary: part ${part} of ${n}` }
+  }
+  if (l.quickDoneAt) return { state, part: 0, parts: total, frac: 0.3, label: 'Summary done' }
   return { state, part: 0, parts: total, frac: 0.05, label: 'Started' }
+}
+
+/** Where Continue takes you in a lesson: the one you were partway through (full or summary), else your default. */
+export function resumeMode(l: Lesson, def: LessonMode): LessonMode {
+  const inFull = !!l.boardAt
+  const inQuick = !!l.quickAt
+  if (inFull && inQuick) return def
+  if (inFull) return 'full'
+  if (inQuick) return 'summary'
+  return def
+}
+
+/** The next lesson to study in order: one not done (and, studying by summaries, whose summary you haven't been
+ *  through). */
+export function nextToStudy(ordered: Lesson[], mode: LessonMode): Lesson | null {
+  return ordered.find((l) => !l.completedAt && (mode === 'full' || !l.quickDoneAt)) ?? null
 }
 
 /** Counts for a list of lessons. */
 export function tally(lessons: Lesson[]) {
-  const out = { done: 0, wip: 0, new: 0, total: lessons.length }
-  for (const l of lessons) out[lessonState(l)]++
+  const out = { done: 0, wip: 0, new: 0, total: lessons.length, summarised: 0 }
+  for (const l of lessons) {
+    out[lessonState(l)]++
+    if (summarised(l)) out.summarised++
+  }
   return out
 }
 
-/** The lesson you were last in and haven't finished, newest first; null when there is none. */
+/** The lesson you were last in and haven't finished, newest first; null when there is none. A lesson whose summary
+ *  you finished (without going into the full lesson) isn't left unfinished: you're done with it for now. */
 export function lastOpen(lessons: Lesson[], courseId?: string): Lesson | null {
   let best: Lesson | null = null
   for (const l of lessons) {
     if (courseId && l.courseId !== courseId) continue
     if (l.completedAt || !l.openedAt) continue
+    if (l.quickDoneAt && !l.boardAt) continue
     if (!best || l.openedAt > (best.openedAt ?? 0)) best = l
   }
   return best

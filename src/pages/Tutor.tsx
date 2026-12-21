@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { CallMode, type MicStart, PhoneIcon, placeCall } from '../components/CallMode'
 import { MuteButton } from '../components/Companion'
 import { Markdown } from '../components/Markdown'
-import { chatStream } from '../lib/ai'
+import { chatStream, GO_DEEPER } from '../lib/ai'
+import { AnswerLengthPick } from '../components/board/BoardLesson'
 import { db, uid } from '../lib/db'
 import { ACCEPT, base64ToBlob, fileToMaterial, fileToText, isImageFile } from '../lib/files'
 import { useLine } from '../lib/lines'
@@ -149,7 +150,7 @@ export function Tutor() {
           </div>
         </div>
       )}
-      {history.map((m) => (
+      {history.map((m, i) => (
         <div key={m.id} className={`bubble ${m.role}`}>
           {m.attachments && (
             <div className="row wrap chips">
@@ -161,10 +162,19 @@ export function Tutor() {
             </div>
           )}
           <Markdown>{m.text}</Markdown>
-          {m.role === 'assistant' && companion.voiceAvailable && (
-            <button className="ghost tiny" onClick={() => say(m.text, { force: true, mood: 'speaking' })} title="Read this aloud">
-              🔊 Say it
-            </button>
+          {m.role === 'assistant' && (companion.voiceAvailable || (i === history.length - 1 && streaming == null)) && (
+            <div className="row bubble-acts">
+              {companion.voiceAvailable && (
+                <button className="ghost tiny" onClick={() => say(m.text, { force: true, mood: 'speaking' })} title="Read this aloud">
+                  🔊 Say it
+                </button>
+              )}
+              {i === history.length - 1 && streaming == null && (
+                <button className="ghost tiny go-deeper" onClick={() => send(GO_DEEPER)} title="A fuller answer, this once">
+                  Go deeper ›
+                </button>
+              )}
+            </div>
           )}
         </div>
       ))}
@@ -174,6 +184,9 @@ export function Tutor() {
       {error && <p className="notice error">{error}</p>}
       <div ref={end} />
 
+      <div className="tutor-len">
+        <AnswerLengthPick compact />
+      </div>
       <div
         className="composer"
         onDragOver={(e) => e.preventDefault()}

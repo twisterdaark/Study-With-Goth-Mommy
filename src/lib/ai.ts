@@ -7,9 +7,11 @@ import { base64ToBlob } from './files'
 import type { Course, Difficulty, Lesson, Material, Question, QuestionType, Unit } from './db'
 import { uid } from './db'
 import { GIRLS } from './girls'
-import { getSettings, nameOf } from './settings'
+import { type AnswerLength, getSettings, nameOf } from './settings'
+import type { SummaryLimits } from './summary'
 import {
   BoardSchema,
+  SummaryBoardSchema,
   FormulaSheetSchema,
   type GeneratedQuestion,
   GradeSchema,
@@ -471,7 +473,139 @@ You just said: "${q.said}"${q.circled.length ? `\nI circled this on the board: $
 
 ${q.question}
 
-Answer like you're at the board with me: 2-5 short spoken sentences, plain words, no tables or long lists, and one everyday example if it helps.`
+Answer like you're at the board with me: spoken, plain words, no tables or lists.`
+}
+
+// ---------- quick summaries ----------
+
+const summaryRules = (lim: SummaryLimits, what: string) => `Rules:
+- At most ${lim.parts} parts${lim.parts > 2 ? ' (fewer is fine)' : ''}, each with 2-${lim.steps} steps, and no more than ${lim.total} steps in all. Only the key ideas: skip side details, long examples and anything the student can live without.
+- Each step's "say" is 1-2 short spoken sentences: warm, plain, no filler. It is read aloud, so no Markdown, LaTeX or symbols there (say "x squared", "about forty percent").
+- Write short notes on the board as you go: the key terms, the one formula that matters, and a small diagram or table only where it makes ${what} click. Never paragraphs.
+- At most ${lim.questions} check question${lim.questions === 1 ? '' : 's'} in the whole summary (a board item of kind "question" with 3 choices, in its own step whose "say" asks it), near the end.
+- The last step names the ${lim.questions > 1 ? '3-5' : '2-3'} things to remember in one or two sentences.
+- Stay within the scope and the materials. Don't invent figures, dates or names the materials don't give.`
+
+/** A lesson's quick summary at the board: only the key ideas, in about two minutes. `source` is what the full lesson
+ *  teaches (its board or notes), when there is one. */
+export async function generateLessonSummary(
+  course: Course,
+  unit: Unit,
+  lesson: Lesson,
+  source: string,
+  materials: Material[],
+  lim: SummaryLimits,
+  opts?: RunOptions,
+) {
+  const from = source.trim()
+    ? `\n\nWhat the full lesson teaches (summarise this, in this order):\n<lesson>\n${source}\n</lesson>`
+    : ''
+  return runStructured(
+    SummaryBoardSchema,
+    course,
+    materials,
+    `TASK: Give a QUICK SUMMARY of one lesson of the course "${course.name}" out loud at a board, in about ${lim.minutes} minutes. The student wants the gist fast; the full lesson is there for the details.
+
+Unit "${unit.title}". The lesson: "${lesson.title}" (${lesson.summary}).${from}
+
+${summaryRules(lim, 'the idea')}`,
+    opts,
+  )
+}
+
+/** A whole unit as one short lesson at the board: the key ideas of every lesson in it, in a few minutes. */
+export async function generateUnitSummary(
+  course: Course,
+  unit: Unit,
+  lessons: Lesson[],
+  source: string,
+  materials: Material[],
+  lim: SummaryLimits,
+  opts?: RunOptions,
+) {
+  return runStructured(
+    SummaryBoardSchema,
+    course,
+    materials,
+    `TASK: Give a UNIT SUMMARY of the unit "${unit.title}" of the course "${course.name}" out loud at a board: the key ideas of all ${lessons.length} of its lessons in one short lesson of about ${lim.minutes} minutes, for a student who wants the whole unit fast (or is revising it).
+
+Unit "${unit.title}": ${unit.summary}
+Its lessons, in order, and what each teaches:
+${source}
+
+Group the lessons into the parts (one main idea per part, in the unit's order), so every lesson's core idea is covered once.
+${summaryRules(lim, 'the unit')}`,
+    opts,
+  )
+}
+
+// ---------- how long her answers are ----------
+
+/** Where she's answering: the Tutor chat, the ask box at the board, or out loud on a call. */
+export type AnswerWhere = 'chat' | 'board' | 'call'
+
+const LENGTH_RULES: Record<AnswerLength, Record<AnswerWhere, string>> = {
+  short: {
+    chat: 'Keep every reply short: 2-4 sentences, about 60-90 words, one idea. No headings, no long lists, no essays. If there is more worth knowing, end with a short offer to go deeper (like "Want me to go deeper?") instead of writing it all out.',
+    board: 'Keep it short: 2-3 spoken sentences, about 40-70 words, one idea, and an everyday example only if it really helps. If there is more, offer to go deeper in a few words instead of saying it all.',
+    call: 'Keep it very short: 1-2 spoken sentences, under 40 words. One idea, then stop or ask me something back.',
+  },
+  normal: {
+    chat: 'Keep replies focused: about 120-200 words, a short paragraph or two. Use a list or table only when it really helps.',
+    board: 'Keep it to 3-5 short spoken sentences, and one everyday example if it helps.',
+    call: 'Keep it to 1-3 short spoken sentences.',
+  },
+  detailed: {
+    chat: 'Explain fully and step by step, as long as the question needs (up to about 400 words). Use headings, lists or tables where they help.',
+    board: 'Explain it step by step in up to 6-8 spoken sentences, with one everyday example.',
+    call: 'Keep it to 2-4 short spoken sentences.',
+  },
+}
+
+/** How long her reply should be, as an instruction (follows the "Her answers" setting). */
+export function answerRule(where: AnswerWhere, len: AnswerLength = getSettings().answerLength): string {
+  const deeper =
+    len === 'detailed'
+      ? ''
+      : ` If I ask you to go deeper or for more detail, give a fuller answer (up to about ${len === 'short' ? 200 : 300} words) for that reply only. If I ask for something long on purpose (a cheat sheet, a full worked solution), write it, as tight as you can.`
+  return `${LENGTH_RULES[len][where]}${where === 'call' ? '' : deeper}`
+}
+
+const NUDGE: Record<AnswerLength, Record<AnswerWhere, string>> = {
+  short: { chat: 'Keep it short: about 60-90 words, unless I ask for more.', board: 'Keep it short: 2-3 spoken sentences.', call: '1-2 spoken sentences.' },
+  normal: { chat: 'About 120-200 words.', board: '3-5 spoken sentences.', call: '1-3 spoken sentences.' },
+  detailed: { chat: '', board: '', call: '' },
+}
+/** A one-line reminder of the length, added to the newest message only (a long chat history pulls replies longer). */
+export function lengthNudge(where: AnswerWhere, len: AnswerLength = getSettings().answerLength): string {
+  const n = NUDGE[len][where]
+  return n ? `\n\n(${n})` : ''
+}
+
+/** What "Go deeper" asks her. */
+export const GO_DEEPER = 'Go deeper on that, please.'
+
+/** The most a chat reply may use, thinking included: the prompt sets the length, this only stops a runaway. */
+export const ANSWER_TOKENS: Record<AnswerLength, number> = { short: 6000, normal: 10000, detailed: 16000 }
+
+/** A reply cut off by the token cap ends at its last whole sentence (or is left as it is if it has none). */
+export function toLastSentence(text: string): string {
+  const t = text.trimEnd()
+  const m = /[\s\S]*[.!?…][)"'”’\]*]*(?=\s|$)/.exec(t)
+  return m && m[0].length > t.length * 0.4 ? m[0] : t
+}
+
+/** How written marking and model answers are kept short, per the "Her answers" setting. */
+function writtenRule(len: AnswerLength, what: 'questions' | 'grading'): string {
+  if (what === 'questions') {
+    if (len === 'short')
+      return 'Keep the writing tight: explanations in 1-2 sentences; a short-answer model answer in 1-3 sentences; an essay model answer is a compact full-marks answer of about 120-180 words (or one line per rubric point), never a full essay.'
+    if (len === 'normal') return 'Keep explanations to 2-3 sentences and essay model answers to about 200-300 words.'
+    return ''
+  }
+  if (len === 'short') return 'Keep feedback short: 1-3 sentences per answer (what earned marks, what was missing, one fix), and the summary to 1-2 sentences.'
+  if (len === 'normal') return 'Keep feedback to 2-4 sentences per answer.'
+  return ''
 }
 
 // ---------- question bank / exams ----------
@@ -519,7 +653,7 @@ ${scope}
 Question types to use (spread across them): ${typeLine}.
 Difficulty: ${req.difficulty === 'mixed' ? 'a mix, roughly 30% easy, 45% medium, 25% hard' : `all ${req.difficulty}`}.
 ${purpose}
-Rules: base every question on the materials. Multiple-choice distractors must be plausible and drawn from real misconceptions; avoid "all of the above" and "none of the above". Vary which position holds the right answer. Essay questions ask for argument, comparison, evaluation or application, with a 4-6 point rubric. Short answers can be answered in 1-4 sentences or a short calculation. Set lessonTitle to the exact lesson title each question tests.${req.extra?.trim() ? `\n\nThe student adds: ${req.extra.trim()}` : ''}${avoid}`,
+Rules: base every question on the materials. Multiple-choice distractors must be plausible and drawn from real misconceptions; avoid "all of the above" and "none of the above". Vary which position holds the right answer. Essay questions ask for argument, comparison, evaluation or application, with a 4-6 point rubric. Short answers can be answered in 1-4 sentences or a short calculation. ${writtenRule(getSettings().answerLength, 'questions')} Set lessonTitle to the exact lesson title each question tests.${req.extra?.trim() ? `\n\nThe student adds: ${req.extra.trim()}` : ''}${avoid}`,
     opts,
   )
   return res.questions
@@ -595,7 +729,7 @@ export async function gradeWritten(course: Course, materials: Material[], items:
     course,
     materials,
     `TASK: Grade the student's written answers for "${course.name}" like a fair but demanding university marker.
-Score each 0-100 against its rubric: credit correct points made in the student's own words, take marks off for errors, gaps and vague claims, and give 0 for blank or off-topic answers. Feedback should name what earned marks, what was missing or wrong, and one concrete way to improve. Return one result per item, using its id as questionId.
+Score each 0-100 against its rubric: credit correct points made in the student's own words, take marks off for errors, gaps and vague claims, and give 0 for blank or off-topic answers. Feedback should name what earned marks, what was missing or wrong, and one concrete way to improve. ${writtenRule(getSettings().answerLength, 'grading')} Return one result per item, using its id as questionId.
 
 ${body}`,
     opts,
@@ -609,8 +743,10 @@ export interface ChatTurn {
   text: string
 }
 
-const CHAT_RULES = (course: Course, noMaterials: boolean) =>
-  `You're tutoring me in the course "${course.name}" ${noMaterials ? '(no uploaded materials yet, so teach the topic above from standard knowledge)' : 'from my materials above'}. Answer my questions about it, explain step by step, quiz me when I ask, and review any files or photos I attach (my notes, homework, essays, past papers): say what's right, what's wrong and how to fix it. Your replies may be read aloud, so keep them conversational: short paragraphs, and only use tables or long lists when they really help.`
+const CHAT_RULES = (course: Course, noMaterials: boolean, where: AnswerWhere) =>
+  `You're tutoring me in the course "${course.name}" ${noMaterials ? '(no uploaded materials yet, so teach the topic above from standard knowledge)' : 'from my materials above'}. Answer my questions about it, quiz me when I ask, and review any files or photos I attach (my notes, homework, essays, past papers): say what's right, what's wrong and how to fix it. Your replies are read aloud, so keep them conversational, like talking to me, not writing an essay.
+
+How long your replies are: ${answerRule(where)}`
 
 export async function chatStream(
   course: Course,
@@ -619,37 +755,39 @@ export async function chatStream(
   onText: (full: string) => void,
   signal?: AbortSignal,
   images?: Blob[],
+  where: AnswerWhere = 'chat',
 ): Promise<string> {
   if (inClaude) {
     const sample = await getSample()
     if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
     const none = isTopicOnly(materials)
     const { text } = sourceText(course, materials, 150 * 1024)
-    const rules = `${systemPrompt(none)}\n\n${text}\n\n${CHAT_RULES(course, none)}`
+    const rules = `${systemPrompt(none)}\n\n${text}\n\n${CHAT_RULES(course, none, where)}`
     // keep the newest turns that fit beside the materials
-    let turns = history.map((m) => ({ role: m.role, content: m.text }))
+    let turns = history.map((m, i) => ({ role: m.role, content: i === history.length - 1 && m.role === 'user' ? m.text + lengthNudge(where) : m.text }))
     while (turns.length > 1 && bytes(rules) + bytes(turns.map((t) => t.content).join('')) > PROMPT_BUDGET) turns = turns.slice(1)
     if (turns[0]?.role === 'assistant') turns = turns.slice(1)
     try {
-      const { text: reply } = await sample([{ role: 'user', content: rules }, ...turns], {
+      const { text: reply, truncated } = await sample([{ role: 'user', content: rules }, ...turns], {
         cache: false,
         signal,
         images: images?.length ? images : undefined,
         modelTier: getSettings().modelTier,
         onText: (u) => onText(u.text),
       })
-      return reply
+      return truncated ? toLastSentence(reply) : reply
     } catch (e) {
       throw claudeError(e)
     }
   }
   const none = isTopicOnly(materials)
   const { effort, ...params } = baseParams(none)
-  const messages: BetaMessageParam[] = history.map((m, i) =>
+  const nudged = history.map((m, i) => (i === history.length - 1 && m.role === 'user' ? { ...m, text: m.text + lengthNudge(where) } : m))
+  const messages: BetaMessageParam[] = nudged.map((m, i) =>
     i === 0
       ? {
           role: 'user',
-          content: [...materialBlocks(materials, course), { type: 'text', text: `${CHAT_RULES(course, none)}\n\n${m.text}` }],
+          content: [...materialBlocks(materials, course), { type: 'text', text: `${CHAT_RULES(course, none, where)}\n\n${m.text}` }],
         }
       : { role: m.role, content: m.text },
   )
@@ -669,7 +807,7 @@ export async function chatStream(
   }
   try {
     const stream = client().beta.messages.stream(
-      { ...params, max_tokens: 16000, output_config: { effort: effort === 'max' || effort === 'xhigh' ? 'high' : effort }, messages },
+      { ...params, max_tokens: ANSWER_TOKENS[getSettings().answerLength], output_config: { effort: effort === 'max' || effort === 'xhigh' ? 'high' : effort }, messages },
       { signal },
     )
     let full = ''
@@ -679,6 +817,10 @@ export async function chatStream(
     })
     const msg = await stream.finalMessage()
     if (msg.stop_reason === 'refusal') throw new AIError('The model declined to answer that.')
+    if (msg.stop_reason === 'max_tokens') {
+      if (!full.trim()) throw new AIError('She thought too long about that one. Ask again, or in fewer words?')
+      return toLastSentence(full)
+    }
     return full
   } catch (err) {
     throw friendly(err)
