@@ -423,11 +423,14 @@ function Palm({ x, y, h, lean, flip = 1, d = 0 }: { x: number; y: number; h: num
       const tl = Math.hypot(qx - px, qy - py) || 1
       const dx = (qx - px) / tl
       const dy = (qy - py) / tl
-      const L = len * 0.3 * (1 - t * 0.65)
       for (const side of [-1, 1]) {
-        // rotate the rib direction by +-50 degrees, then let gravity pull the leaflet down
-        const c = Math.cos(0.87)
-        const sn = Math.sin(0.87) * side
+        // rotate the rib direction by about 50 degrees, then let gravity pull the leaflet down; a little
+        // irregular, like real fronds that the wind has combed
+        const j = rnd(k * 7 + side + 3, Math.round(a))
+        const L = len * 0.3 * (1 - t * 0.65) * (0.75 + j * 0.5)
+        const ang = 0.78 + j * 0.3
+        const c = Math.cos(ang)
+        const sn = Math.sin(ang) * side
         const lx = dx * c - dy * sn
         const ly = dx * sn + dy * c
         leaves += ` M${px.toFixed(1)},${py.toFixed(1)} q${(lx * L * 0.5).toFixed(1)},${(ly * L * 0.5).toFixed(1)} ${(lx * L * 0.8).toFixed(1)},${(ly * L * 0.8 + L * 0.45).toFixed(1)}`
@@ -494,7 +497,7 @@ function Beach({ u, lite }: U) {
       })}
       {/* slow swells rolling in */}
       {[0, 1, 2].map((i) => (
-        <path key={i} className="swell" style={{ animationDelay: `${-i * 3}s` }} d={`M0,${600 + i * 50} Q400,${590 + i * 50} 800,${604 + i * 50} T1600,${598 + i * 50}`} stroke="#b8b4f0" strokeWidth={1 + i * 0.5} strokeDasharray={`${40 + i * 30} ${70 + i * 20} ${18 + i * 10} ${50 + i * 30}`} fill="none" opacity="0.22" />
+        <path key={i} className="swell" style={{ animationDelay: `${-i * 3}s` }} d={`M0,${600 + i * 50} Q400,${590 + i * 50} 800,${604 + i * 50} T1600,${598 + i * 50}`} stroke="#b8b4f0" strokeWidth={1 + i * 0.5} strokeDasharray={`${90 + i * 40} ${60 + i * 30} ${30 + i * 20} ${120 + i * 30}`} fill="none" opacity="0.13" />
       ))}
       {/* waves washing up the sand and sliding back */}
       {[0, 1].map((i) => (
@@ -508,8 +511,8 @@ function Beach({ u, lite }: U) {
       <Flame u={u} x={1075} y={876} s={0.6} d={0.3} halo={1} />
       <Steam u={u} x={1195} y={902} s={0.75} />
       {/* palms on the right, swaying */}
-      <Palm x={1560} y={1010} h={640} lean={-150} d={0} />
-      <Palm x={1440} y={1010} h={470} lean={-60} flip={-1} d={2.2} />
+      <Palm x={60} y={1010} h={700} lean={130} flip={-1} d={0} />
+      <Palm x={-20} y={1010} h={500} lean={70} d={2.2} />
     </>
   )
 }

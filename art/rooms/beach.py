@@ -155,18 +155,24 @@ blm = p.poly(bl)
 
 
 def stripes(X, Y):
-    # stripes run across the blanket, converging a little with perspective
-    t = (X - 940 - (Y - 880) * -0.55) / 34
-    k = (np.floor(t) % 4)
-    return np.where((k == 0)[..., None], C('#6a1834'), np.where((k == 2)[..., None], C('#a89a8a'), C('#2e1430')))
+    # a tartan blanket in perspective: bands across (v) and along (u) the blanket, wine on plum with cream lines
+    v = np.clip((Y - 876) / 124, 0, 1)
+    left = 980 + (880 - 980) * v
+    right = 1420 + (1500 - 1420) * v
+    u = np.clip((X - left) / (right - left), 0, 1)
+    base = mix(C('#5a1430'), C('#3a0e24'), ((np.floor(u * 6) + np.floor(v * 4)) % 2)[..., None] * 0.6)
+    line = (np.abs((u * 6) % 1 - 0.5) < 0.05) | (np.abs((v * 4) % 1 - 0.5) < 0.07)
+    dark = (np.abs((u * 3) % 1 - 0.5) < 0.12) & (np.abs((v * 2) % 1 - 0.5) < 0.2)
+    out = np.where(line[..., None], C('#c8b49a'), base)
+    return np.where(dark[..., None], out * 0.6, out)
 
 
 p.fill(blm, stripes)
 p.texture(blm, fine, 0.25)
 p.fill(p.line(bl + [bl[0]], 2), C('#2a0a16'))
-for k in range(10):
-    x = 980 + k * 44
-    p.fill(p.line([(x, 878), (x - 3, 866)], 1.5), C('#c8b8a0'))
+for k in range(12):
+    x = 990 + k * 36
+    p.fill(p.line([(x, 878), (x - 2, 868)], 1.5), C('#c8b8a0'))
 # books stack
 for i, (c, th, w_) in enumerate([('#2a3a6a', 16, 130), ('#6a1a30', 14, 120), ('#3a2a4a', 18, 126)]):
     y0 = 930 - 16 * (i + 1)

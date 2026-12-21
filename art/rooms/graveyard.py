@@ -118,7 +118,7 @@ p.fill(p.ellipse(mid + 8, GT + 4, 18, 18), sky)
 p.glow(p.line(arch, 1.6), C('#a8a0e0'), 0.4)
 p.anchor('gate', GX0, GT, GX1, WALL_Y)
 # path through the gate
-path = Path(mid - 36, WALL_Y + 24).c(mid - 70, 760, mid + 40, 820, mid - 60, 880).c(mid - 140, 930, mid - 220, 960, mid - 260, 1000).l(mid + 200, 1000).c(mid + 150, 950, mid + 90, 920, mid + 80, 880).c(mid + 120, 820, mid + 10, 760, mid + 36, WALL_Y + 24).pts
+path = Path(mid - 34, WALL_Y + 24).c(mid - 60, 760, mid - 110, 820, mid - 150, 880).c(mid - 190, 940, mid - 240, 975, mid - 270, 1000).l(mid + 190, 1000).c(mid + 140, 950, mid + 80, 880, mid + 60, 820).c(mid + 44, 760, mid + 40, 720, mid + 34, WALL_Y + 24).pts
 
 # ---------- ground ----------
 ground = Path(0, WALL_Y + 10).l(W, WALL_Y + 4).l(W, H).l(0, H).pts
