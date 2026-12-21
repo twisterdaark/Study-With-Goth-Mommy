@@ -327,6 +327,50 @@ function startAmbience(id: SceneId): () => void {
         o.stop(t + 10)
       })
     })
+  } else if (id === 'beach') {
+    // the sea at night: each wave swells, breaks with a hiss, then drags back over the pebbles; a soft breeze under it
+    const breeze = loopNoise(out, 'bandpass', 420, 0.5, 0.1)
+    const gust = c.createOscillator()
+    const gg = c.createGain()
+    gust.frequency.value = 0.06
+    gg.gain.value = 180
+    gust.connect(gg).connect(breeze.f.frequency)
+    gust.start()
+    const deep = loopNoise(out, 'lowpass', 160, 0.5, 0.22)
+    stoppers.push(() => (breeze.s.stop(), gust.stop(), deep.s.stop()))
+    const wave = () => {
+      const t = c.currentTime
+      const len = 6 + Math.random() * 3.5
+      const peak = len * 0.42
+      const pan = c.createStereoPanner()
+      pan.pan.value = Math.random() * 1.2 - 0.6
+      pan.connect(out)
+      for (const [type, lo, hi, amp] of [['lowpass', 220, 1500, 0.6], ['highpass', 1800, 3200, 0.12]] as [BiquadFilterType, number, number, number][]) {
+        const s = c.createBufferSource()
+        s.buffer = noise()
+        s.loop = true
+        const f = c.createBiquadFilter()
+        f.type = type
+        f.frequency.setValueAtTime(lo, t)
+        f.frequency.linearRampToValueAtTime(hi, t + peak)
+        f.frequency.linearRampToValueAtTime(lo * 1.4, t + len)
+        const g = c.createGain()
+        g.gain.setValueAtTime(0.0001, t)
+        g.gain.linearRampToValueAtTime(amp, t + peak)
+        g.gain.linearRampToValueAtTime(amp * 0.3, t + peak + 1)
+        g.gain.linearRampToValueAtTime(0.0001, t + len)
+        s.connect(f).connect(g).connect(pan)
+        s.start(t, Math.random())
+        s.stop(t + len + 0.1)
+      }
+      // the backwash: a fizz of little stones rolling as the water slides back
+      for (let i = 0; i < 18; i++) {
+        const at = t + peak + 0.8 + Math.random() * (len - peak - 1)
+        timers.push(window.setTimeout(() => crackle(0.12 + Math.random() * 0.1), (at - t) * 1000))
+      }
+    }
+    wave()
+    every(7500, 3500, wave)
   } else {
     // library: quiet room, a clock and the odd candle crackle
     const room = loopNoise(out, 'lowpass', 220, 0.5, 0.18)

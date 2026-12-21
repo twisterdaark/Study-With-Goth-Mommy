@@ -200,8 +200,20 @@ function build(g: Graph, id: NoiseId) {
           s.stop(t + len + 0.1)
         }
       }
-      wave()
-      every(g, 6500, 3500, wave)
+      // after each crest the water slides back over the shingle: a soft, scattered fizz
+      const backwash = () => {
+        const t = now() + 2.5 + Math.random() * 1.5
+        for (let i = 0; i < 26; i++) burst(g, t + Math.random() * 2.6, 0.03 + Math.random() * 0.05, 0.002, 0.03 + Math.random() * 0.05, 'highpass', 2500 + Math.random() * 3500, 0.7, 'white', Math.random() * 1.4 - 0.7)
+      }
+      const set = () => {
+        wave()
+        backwash()
+      }
+      set()
+      every(g, 6500, 3500, set)
+      // a slow breath of wind off the water
+      const w = loop(g, 'pink', 'bandpass', 380, 0.6, 0.12)
+      lfo(g, 0.05, 160, w.f.frequency)
       break
     }
     case 'stream': {

@@ -112,6 +112,12 @@ function Defs({ u }: { u: string }) {
         <stop offset="0.7" stopColor="#b8b0ff" stopOpacity="0.1" />
         <stop offset="1" stopColor="#b8b0ff" stopOpacity="0" />
       </linearGradient>
+      <linearGradient id={`${u}-shaft`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#cfc8ff" stopOpacity="0" />
+        <stop offset="0.18" stopColor="#cfc8ff" stopOpacity="0.26" />
+        <stop offset="0.7" stopColor="#b8b0ff" stopOpacity="0.07" />
+        <stop offset="1" stopColor="#b8b0ff" stopOpacity="0" />
+      </linearGradient>
       <linearGradient id={`${u}-steam`} x1="0" y1="1" x2="0" y2="0">
         <stop offset="0" stopColor="#f4eeff" stopOpacity="0.5" />
         <stop offset="1" stopColor="#f4eeff" stopOpacity="0" />
@@ -285,7 +291,7 @@ function Attic({ u, lite }: U) {
       {/* the flash also lights the room a little */}
       <rect className="lightning room" width="1600" height="1000" fill="#c8c4ff" />
       {/* moonbeam from the window to the floor */}
-      <polygon className="beam" points="706.8,447 893.2,447 1000,905 600,905" fill={`url(#${u}-beam)`} />
+      <polygon className="beam" points="700,420 900,420 1010,905 590,905" fill={`url(#${u}-shaft)`} />
       {!lite && <Dust n={26} box={[640, 480, 320, 400]} color="#e6e0ff" />}
       {/* the hanging lantern, the desk lamp and the tea */}
       <ellipse className="glow" cx="580" cy="470" rx="260" ry="220" fill={`url(#${u}-warm)`} />
