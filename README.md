@@ -12,7 +12,17 @@ A personal study app. Give it your college materials (lecture slides, readings, 
 
 The tutor has a warm goth persona by default; switch to a plain tutor in Settings.
 
-## How it works
+## Two ways to run it
+
+**Inside Claude (recommended).** The app also lives as a Claude artifact. There it runs on your own Claude plan's usage, with no API key and no extra bill, and Mommy gets her voice (she reads lessons, results and replies aloud, with a mute button), a microphone button for talking instead of typing, and file and photo attachments in chat. Your courses are saved to your private space in the app, so they follow you between devices.
+
+**On GitHub Pages.** The same build works as a plain website with an Anthropic API key (billed separately from a Claude subscription). Voice and the microphone only work inside Claude.
+
+## Art
+
+Goth Mommy, the library backdrop and the ornaments are vector pen paths made with the Anime Eclipse UI studio toolkit. `art/` holds the scripts and the vector sources.
+
+## How the website copy works
 
 It's a static web app. Everything runs in your browser:
 

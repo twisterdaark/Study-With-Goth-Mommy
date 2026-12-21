@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { type Attempt, db } from '../lib/db'
 import { letter, pct } from '../lib/grading'
 import type { CourseData } from '../pages/CourseLayout'
+import { ConfirmButton } from './Confirm'
 
 export function AttemptList({ data, mode }: { data: CourseData; mode: Attempt['mode'] }) {
   const list = data.attempts.filter((a) => a.mode === mode).reverse()
@@ -20,9 +21,9 @@ export function AttemptList({ data, mode }: { data: CourseData; mode: Attempt['m
             <strong>
               {a.finishedAt ? (a.score != null ? `${pct(a.score)}${mode === 'exam' ? ` (${letter(a.score)})` : ''}` : 'grading…') : 'in progress'}
             </strong>
-            <button className="ghost danger small" onClick={() => confirm('Delete this attempt?') && db.attempts.delete(a.id)}>
+            <ConfirmButton className="ghost danger small" ask="Delete?" onConfirm={() => void db.attempts.delete(a.id)}>
               ✕
-            </button>
+            </ConfirmButton>
           </li>
         ))}
       </ul>

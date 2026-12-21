@@ -1,7 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import type { BetaContentBlockParam, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
-import type { z } from 'zod/v4'
+import { z } from 'zod/v4'
+import { getSample, inClaude, type SampleError } from './claude'
+import { base64ToBlob } from './files'
 import type { Course, Difficulty, Lesson, Material, Question, QuestionType, Unit } from './db'
 import { uid } from './db'
 import { getSettings } from './settings'
@@ -76,6 +78,147 @@ function friendly(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err))
 }
 
+// ---------- running on the viewer's own Claude plan (inside a Claude artifact) ----------
+
+const enc = new TextEncoder()
+const bytes = (t: string) => enc.encode(t).length
+/** sample() takes at most 256 KiB of text; keep room for instructions and the reply format. */
+const PROMPT_BUDGET = 240 * 1024
+
+/** The ticked materials as text for Claude, cut to fit what it can read in one go. */
+export function materialsText(materials: Material[], budget = PROMPT_BUDGET - 24 * 1024): { text: string; cut: string[]; images: Material[] } {
+  const included = materials.filter((m) => m.included)
+  if (!included.length) throw new AIError('Upload at least one material (and leave it ticked) first.')
+  const cut: string[] = []
+  let used = 0
+  const parts: string[] = []
+  for (const m of included) {
+    if (m.kind === 'image') continue
+    const body = m.kind === 'pdf' ? (m.text ?? '') : m.data
+    const head = `<document name="${m.name.replace(/"/g, "'")}">\n`
+    const tail = '\n</document>\n'
+    const room = budget - used - bytes(head + tail)
+    if (room <= 200) {
+      cut.push(m.name)
+      continue
+    }
+    let t = body
+    if (bytes(t) > room) {
+      // cut by characters, then trim until it fits in bytes
+      t = t.slice(0, Math.floor(room * 0.95))
+      while (bytes(t) > room - 60) t = t.slice(0, Math.floor(t.length * 0.95))
+      t += '\n[... the rest of this document was too long to read at once ...]'
+      cut.push(m.name)
+    }
+    parts.push(head + t + tail)
+    used += bytes(head + t + tail)
+  }
+  return { text: parts.join('\n'), cut, images: included.filter((m) => m.kind === 'image') }
+}
+
+/** Share of the ticked materials Claude can read at once (1 = all of it). */
+export function materialsFit(materials: Material[]): number {
+  const total = materials
+    .filter((m) => m.included && m.kind !== 'image')
+    .reduce((n, m) => n + bytes(m.kind === 'pdf' ? (m.text ?? '') : m.data), 0)
+  return total ? Math.min(1, (PROMPT_BUDGET - 24 * 1024) / total) : 1
+}
+
+function claudeError(e: unknown): Error {
+  const err = e as SampleError
+  switch (err?.code) {
+    case 'cancelled':
+      return new AIError('Stopped.')
+    case 'not_granted':
+      return new AIError('Claude access was declined for this app. Reopen it and choose Allow to let Mommy think.')
+    case 'sampling_disabled':
+      return new AIError("Claude isn't available on this account.")
+    case 'rate_limited':
+      return new AIError(
+        err.reason === 'usage_limit'
+          ? "You've reached your Claude usage limit for now. Try again when it resets."
+          : 'Too many requests at once. Wait a moment and try again.',
+      )
+    case 'prompt_too_large':
+      return new AIError('Too much material to read at once. Untick some materials and try again.')
+    case 'refused':
+      return new AIError('Claude declined this request. Try different materials or wording.')
+    case 'invalid_json':
+      return new AIError("The reply didn't come back in the expected shape. Try again.")
+    case 'session_expired':
+      return new AIError('Your Claude session expired. Sign in again and reload.')
+    case 'image_rejected':
+      return new AIError('One of the images was rejected (too big or an unsupported type).')
+    default:
+      return new AIError(err?.message ? `Claude couldn't finish: ${err.message}` : 'Claude had a hiccup. Try again.')
+  }
+}
+
+async function imageBlobs(images: Material[]): Promise<{ blobs: Blob[]; skipped: number }> {
+  const sample = await getSample()
+  const lim = await sample?.limits().catch(() => null)
+  if (!lim?.images || !images.length) return { blobs: [], skipped: images.length }
+  const take = images.slice(0, lim.images.maxCount)
+  return { blobs: take.map((m) => base64ToBlob(m.data, m.mediaType)), skipped: images.length - take.length }
+}
+
+async function runClaudeJSON<S extends z.ZodType>(
+  schema: S,
+  materials: Material[],
+  task: string,
+  opts: RunOptions = {},
+): Promise<z.infer<S>> {
+  const sample = await getSample()
+  if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
+  const { text, images } = materialsText(materials)
+  const { blobs, skipped } = await imageBlobs(images)
+  const photoNote = blobs.length
+    ? `\n${blobs.length} photo(s) of course material are attached as images; treat them as part of the materials.${skipped ? ` (${skipped} more could not be attached this time.)` : ''}`
+    : ''
+  const prompt = `${systemPrompt()}
+
+<materials>
+${text}
+</materials>${photoNote}
+
+${task}
+
+Reply with only one JSON value that matches this JSON Schema (no other text):
+${JSON.stringify(z.toJSONSchema(schema))}`
+  try {
+    const { modelTier } = getSettings()
+    const value = await sample.json(prompt, {
+      modelTier,
+      cache: false,
+      signal: opts.signal,
+      images: blobs.length ? blobs : undefined,
+      onText: (u) => opts.onProgress?.(u.text.length),
+    })
+    const parsed = schema.safeParse(value)
+    if (!parsed.success) throw new AIError("The reply didn't come back in the expected shape. Try again.")
+    return parsed.data
+  } catch (e) {
+    if (e instanceof AIError) throw e
+    throw claudeError(e)
+  }
+}
+
+/** Reads photos of notes or scanned pages and writes them out as text notes. */
+export async function transcribeImages(images: Material[], opts?: RunOptions): Promise<string> {
+  const sample = await getSample()
+  if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
+  const { blobs } = await imageBlobs(images)
+  try {
+    const { text } = await sample(
+      `Transcribe these ${blobs.length} photo(s) of course material into clean Markdown notes, in order. Keep every heading, definition, formula (as LaTeX), list and table; describe diagrams in a sentence or two in [brackets]. Output only the notes.`,
+      { images: blobs, cache: false, signal: opts?.signal, onText: (u) => opts?.onProgress?.(u.text.length) },
+    )
+    return text
+  } catch (e) {
+    throw claudeError(e)
+  }
+}
+
 function baseParams() {
   const { model, effort } = getSettings()
   return {
@@ -90,8 +233,19 @@ function baseParams() {
   }
 }
 
-/** One streamed request whose reply must match `schema`. */
+/** One request whose reply must match `schema`: on the viewer's Claude plan inside Claude, else with the API key. */
 async function runStructured<S extends z.ZodType>(
+  schema: S,
+  materials: Material[],
+  task: string,
+  opts: RunOptions = {},
+): Promise<z.infer<S>> {
+  if (inClaude) return runClaudeJSON(schema, materials, task, opts)
+  return runApi(schema, [...materialBlocks(materials), { type: 'text', text: task }], opts)
+}
+
+/** One streamed API request whose reply must match `schema`. */
+async function runApi<S extends z.ZodType>(
   schema: S,
   content: BetaContentBlockParam[],
   opts: RunOptions = {},
@@ -126,14 +280,9 @@ async function runStructured<S extends z.ZodType>(
 export async function generateOutline(materials: Material[], hint: string, opts?: RunOptions) {
   return runStructured(
     OutlineSchema,
-    [
-      ...materialBlocks(materials),
-      {
-        type: 'text',
-        text: `TASK: Build a course outline from these materials.
+    materials,
+    `TASK: Build a course outline from these materials.
 Split the content into units (usually one per major topic, chapter or week) and each unit into lessons small enough to study in 15-30 minutes. Cover everything examinable in the materials, follow their order, and don't pad with topics they don't cover.${hint.trim() ? `\n\nThe student adds: ${hint.trim()}` : ''}`,
-      },
-    ],
     opts,
   )
 }
@@ -153,11 +302,8 @@ export async function generateLesson(
   const siblings = lessonsInUnit.map((l) => `${l.order + 1}. ${l.title}${l.id === lesson.id ? '  <-- this lesson' : ''}`).join('\n')
   return runStructured(
     LessonSchema,
-    [
-      ...materialBlocks(materials),
-      {
-        type: 'text',
-        text: `TASK: Teach one lesson of the course "${course.name}".
+    materials,
+    `TASK: Teach one lesson of the course "${course.name}".
 
 Units in the course:
 ${outline}
@@ -169,8 +315,6 @@ ${siblings}
 Write the lesson "${lesson.title}" (${lesson.summary}).
 Structure it as: a short hook on why it matters; the core ideas explained step by step in plain language, building from what earlier lessons covered; at least one worked example or walkthrough (worked problems for quantitative topics); common mistakes and exam traps; and a short recap. Use headings, lists and tables where they help. Stick to this lesson's scope; later lessons cover the rest.
 Then give the key terms with exact definitions, and 3-5 check questions (mix of types) with full explanations. Set lessonTitle on each to "${lesson.title}".`,
-      },
-    ],
     opts,
   )
 }
@@ -210,11 +354,8 @@ export async function generateQuestions(course: Course, materials: Material[], r
 
   const res = await runStructured(
     QuestionSetSchema,
-    [
-      ...materialBlocks(materials),
-      {
-        type: 'text',
-        text: `TASK: Write exactly ${req.count} exam questions for the course "${course.name}".
+    materials,
+    `TASK: Write exactly ${req.count} exam questions for the course "${course.name}".
 
 Scope:
 ${scope}
@@ -223,8 +364,6 @@ Question types to use (spread across them): ${typeLine}.
 Difficulty: ${req.difficulty === 'mixed' ? 'a mix, roughly 30% easy, 45% medium, 25% hard' : `all ${req.difficulty}`}.
 ${purpose}
 Rules: base every question on the materials. Multiple-choice distractors must be plausible and drawn from real misconceptions; avoid "all of the above" and "none of the above". Vary which position holds the right answer. Essay questions ask for argument, comparison, evaluation or application, with a 4-6 point rubric. Short answers can be answered in 1-4 sentences or a short calculation. Set lessonTitle to the exact lesson title each question tests.${req.extra?.trim() ? `\n\nThe student adds: ${req.extra.trim()}` : ''}${avoid}`,
-      },
-    ],
     opts,
   )
   return res.questions
@@ -297,41 +436,78 @@ export async function gradeWritten(course: Course, materials: Material[], items:
     .join('\n\n')
   return runStructured(
     GradeSchema,
-    [
-      ...materialBlocks(materials),
-      {
-        type: 'text',
-        text: `TASK: Grade the student's written answers for "${course.name}" like a fair but demanding university marker.
+    materials,
+    `TASK: Grade the student's written answers for "${course.name}" like a fair but demanding university marker.
 Score each 0-100 against its rubric: credit correct points made in the student's own words, take marks off for errors, gaps and vague claims, and give 0 for blank or off-topic answers. Feedback should name what earned marks, what was missing or wrong, and one concrete way to improve. Return one result per item, using its id as questionId.
 
 ${body}`,
-      },
-    ],
     opts,
   )
 }
 
 // ---------- tutor chat ----------
 
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
+
+const CHAT_RULES = (course: Course) =>
+  `You're tutoring me in the course "${course.name}" from my materials above. Answer my questions about it, explain step by step, quiz me when I ask, and review any files or photos I attach (my notes, homework, essays, past papers): say what's right, what's wrong and how to fix it. Your replies may be read aloud, so keep them conversational: short paragraphs, and only use tables or long lists when they really help.`
+
 export async function chatStream(
   course: Course,
   materials: Material[],
-  history: { role: 'user' | 'assistant'; text: string }[],
+  history: ChatTurn[],
   onText: (full: string) => void,
   signal?: AbortSignal,
+  images?: Blob[],
 ): Promise<string> {
+  if (inClaude) {
+    const sample = await getSample()
+    if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
+    const { text } = materialsText(materials, 150 * 1024)
+    const rules = `${systemPrompt()}\n\n<materials>\n${text}\n</materials>\n\n${CHAT_RULES(course)}`
+    // keep the newest turns that fit beside the materials
+    let turns = history.map((m) => ({ role: m.role, content: m.text }))
+    while (turns.length > 1 && bytes(rules) + bytes(turns.map((t) => t.content).join('')) > PROMPT_BUDGET) turns = turns.slice(1)
+    if (turns[0]?.role === 'assistant') turns = turns.slice(1)
+    try {
+      const { text: reply } = await sample([{ role: 'user', content: rules }, ...turns], {
+        cache: false,
+        signal,
+        images: images?.length ? images : undefined,
+        modelTier: getSettings().modelTier,
+        onText: (u) => onText(u.text),
+      })
+      return reply
+    } catch (e) {
+      throw claudeError(e)
+    }
+  }
   const { effort, ...params } = baseParams()
   const messages: BetaMessageParam[] = history.map((m, i) =>
     i === 0
       ? {
           role: 'user',
-          content: [
-            ...materialBlocks(materials),
-            { type: 'text', text: `I'm studying "${course.name}" from the materials above. Answer my questions about it.\n\n${m.text}` },
-          ],
+          content: [...materialBlocks(materials), { type: 'text', text: `${CHAT_RULES(course)}\n\n${m.text}` }],
         }
       : { role: m.role, content: m.text },
   )
+  if (images?.length) {
+    const last = messages[messages.length - 1]
+    const imgs = await Promise.all(
+      images.map(async (b) => ({
+        type: 'image' as const,
+        source: {
+          type: 'base64' as const,
+          media_type: (b.type || 'image/jpeg') as 'image/jpeg',
+          data: await blobToBase64(b),
+        },
+      })),
+    )
+    last.content = [...imgs, ...(typeof last.content === 'string' ? [{ type: 'text' as const, text: last.content }] : (last.content ?? []))]
+  }
   try {
     const stream = client().beta.messages.stream(
       { ...params, max_tokens: 16000, output_config: { effort: effort === 'max' || effort === 'xhigh' ? 'high' : effort }, messages },
@@ -348,4 +524,11 @@ export async function chatStream(
   } catch (err) {
     throw friendly(err)
   }
+}
+
+async function blobToBase64(b: Blob): Promise<string> {
+  const buf = new Uint8Array(await b.arrayBuffer())
+  let s = ''
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+  return btoa(s)
 }

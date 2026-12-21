@@ -1,5 +1,6 @@
 import { db, type Question } from './db'
 import { QUESTION_TYPE_LABELS } from './db'
+import { inClaude, use } from './claude'
 
 const TABLES = ['courses', 'materials', 'units', 'lessons', 'questions', 'attempts', 'chats'] as const
 
@@ -24,13 +25,26 @@ export async function importAll(file: File): Promise<number> {
   return n
 }
 
-export function download(blob: Blob, filename: string) {
+/** Saves a file: through Claude's save prompt inside Claude, or a normal browser download. */
+export async function download(blob: Blob, filename: string): Promise<'downloaded' | 'declined'> {
+  if (inClaude) {
+    const d = await use<{ save: (r: { filename: string; data: Blob }) => Promise<unknown> }>('downloads')
+    if (!d) throw new Error('Saving files isn’t available here.')
+    try {
+      await d.save({ filename, data: blob })
+      return 'downloaded'
+    } catch (e) {
+      if ((e as { code?: string })?.code === 'declined') return 'declined'
+      throw new Error((e as { message?: string })?.message || 'The file couldn’t be saved.')
+    }
+  }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return 'downloaded'
 }
 
 /** A printable test bank: questions, then an answer key. */

@@ -6,8 +6,10 @@ import { QuestionCard } from '../components/QuestionCard'
 import { createAttempt } from '../lib/attempts'
 import { type AnswerRecord, db } from '../lib/db'
 import { emptyAnswer, scoreChoice, isWritten } from '../lib/grading'
+import { say, stopSpeaking, useCompanion } from '../lib/voice'
 import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
+import { ConfirmButton } from '../components/Confirm'
 
 export function LessonPage() {
   const data = useCourse()
@@ -48,6 +50,7 @@ export function LessonPage() {
         </section>
       ) : (
         <>
+          <ReadAloud text={`${lesson.title}.\n\n${lesson.content}`} />
           <article className="card prose">
             <Markdown>{lesson.content}</Markdown>
           </article>
@@ -114,9 +117,9 @@ export function LessonPage() {
               </button>
             )}
             <span className="grow" />
-            <button className="ghost" onClick={() => confirm('Rewrite this lesson from scratch?') && write()} disabled={job.busy}>
+            <ConfirmButton className="ghost" ask="Rewrite this lesson from scratch?" onConfirm={() => void write()} disabled={job.busy}>
               Rewrite lesson
-            </button>
+            </ConfirmButton>
           </div>
         </>
       )}
@@ -126,6 +129,24 @@ export function LessonPage() {
         <span className="grow" />
         {next && <Link to={`/c/${course.id}/lesson/${next.id}`}>{next.title} ›</Link>}
       </nav>
+    </div>
+  )
+}
+
+function ReadAloud({ text }: { text: string }) {
+  const c = useCompanion()
+  if (!c.voiceAvailable) return null
+  return (
+    <div className="row read-aloud">
+      {c.speaking ? (
+        <button className="secondary small" onClick={stopSpeaking}>
+          ■ Stop reading
+        </button>
+      ) : (
+        <button className="secondary small" onClick={() => say(text, { force: true, mood: 'speaking' })}>
+          🔊 Read it to me
+        </button>
+      )}
     </div>
   )
 }

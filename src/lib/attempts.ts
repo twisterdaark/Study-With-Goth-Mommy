@@ -94,4 +94,5 @@ export async function gradeOne(
   const fresh = (await db.attempts.get(attempt.id))!
   const answers = fresh.answers.map((x, i) => (i === index ? a : x))
   await db.attempts.update(attempt.id, { answers })
+  return a
 }

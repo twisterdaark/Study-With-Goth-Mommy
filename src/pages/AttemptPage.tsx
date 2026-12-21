@@ -7,7 +7,9 @@ import { createAttempt, finishAttempt, gradeOne } from '../lib/attempts'
 import { type AnswerRecord, type Attempt, db, type Question, QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, letter, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
+import { say } from '../lib/voice'
 import { type CourseData, useCourse } from './CourseLayout'
+import { ConfirmButton } from '../components/Confirm'
 
 export function AttemptPage() {
   const data = useCourse()
@@ -86,7 +88,11 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
     job.run(q && isWritten(q) ? 'Marking your answer' : 'Checking', async (opts) => {
       window.clearTimeout(saveTimer.current)
       await db.attempts.update(attempt.id, { answers })
-      await gradeOne({ ...attempt, answers }, i, q!, data.course, data.materials, opts)
+      const r = await gradeOne({ ...attempt, answers }, i, q!, data.course, data.materials, opts)
+      if (r.score == null) return
+      const good = r.score >= 0.7
+      if (q && isWritten(q) && r.feedback) say(`${Math.round(r.score * 100)} out of 100. ${r.feedback}`, { mood: good ? 'proud' : 'gentle' })
+      else say(good ? 'That’s right, darling.' : 'Not quite, sweetheart. Read why below.', { mood: good ? 'proud' : 'gentle' })
     })
 
   return (
@@ -97,17 +103,18 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
           {doneCount}/{answers.length} answered
         </span>
         {left != null && <span className={`timer ${left < 300 ? 'low' : ''}`}>⏳ {clock(left)}</span>}
-        <button
-          onClick={() => {
-            const missing = answers.length - doneCount
-            if (missing && !confirm(`${missing} question(s) unanswered. Submit anyway?`)) return
+        <ConfirmButton
+          ask={`${answers.length - doneCount} unanswered. Submit anyway?`}
+          yes="Submit"
+          skip={answers.length === doneCount}
+          onConfirm={() => {
             submitted.current = true
-            submit()
+            void submit()
           }}
           disabled={job.busy}
         >
           {isExam ? 'Submit exam' : 'Finish'}
-        </button>
+        </ConfirmButton>
       </div>
       <JobStatus job={job} />
 
@@ -199,6 +206,14 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
             ? 'Good work, little one. Let’s polish the rough edges.'
             : 'Shh, it’s alright. Every mistake here is one you won’t make on the real thing.'
         : ''
+
+  // Say the verdict once, when the score lands.
+  const spoken = useRef('')
+  useEffect(() => {
+    if (s == null || spoken.current === attempt.id) return
+    spoken.current = attempt.id
+    say(mood ? `${pct(s)}. ${mood}` : `You scored ${pct(s)}.`, { mood: s >= 0.7 ? 'proud' : 'gentle' })
+  }, [s, attempt.id, mood])
 
   return (
     <div className="stack">

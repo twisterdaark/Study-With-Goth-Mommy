@@ -5,6 +5,7 @@ import { generateLesson, generateOutline, toQuestion } from '../lib/ai'
 import { db, deleteCourse, type Lesson, touchCourse, uid, type Unit } from '../lib/db'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
+import { ConfirmButton } from '../components/Confirm'
 
 async function saveOutline(courseId: string, outline: Outline) {
   await db.transaction('rw', [db.units, db.lessons, db.questions, db.courses], async () => {
@@ -159,9 +160,9 @@ export function Overview() {
               Replaces all units and lessons (written lessons are lost). Your question bank and scores are kept.
             </p>
             <textarea rows={2} placeholder="What should change?" value={hint} onChange={(e) => setHint(e.target.value)} />
-            <button className="secondary" onClick={() => confirm('Replace all units and lessons?') && build()} disabled={job.busy}>
+            <ConfirmButton className="secondary self-start" ask="Replace all units and lessons?" onConfirm={() => void build()} disabled={job.busy}>
               Rebuild
-            </button>
+            </ConfirmButton>
           </details>
         </>
       )}
@@ -173,16 +174,17 @@ export function Overview() {
           <button className="secondary" onClick={() => db.courses.update(course.id, { name: name.trim() || course.name })}>
             Rename
           </button>
-          <button
+          <ConfirmButton
             className="ghost danger"
-            onClick={async () => {
-              if (!confirm(`Delete "${course.name}" and everything in it?`)) return
+            ask={`Delete "${course.name}" and everything in it?`}
+            yes="Delete"
+            onConfirm={async () => {
               await deleteCourse(course.id)
               nav('/')
             }}
           >
             Delete course
-          </button>
+          </ConfirmButton>
         </div>
       </details>
     </div>

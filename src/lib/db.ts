@@ -1,4 +1,15 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
+
+/** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
+ *  cloud sync (lib/sync.ts) hold the real copy. */
+export const memoryOnly = (() => {
+  try {
+    return !window.indexedDB || typeof window.indexedDB.open !== 'function'
+  } catch {
+    return true
+  }
+})()
 
 export type QuestionType = 'mcq' | 'multi' | 'truefalse' | 'short' | 'essay'
 export type Difficulty = 'easy' | 'medium' | 'hard'
@@ -30,6 +41,8 @@ export interface Material {
   mediaType: string
   /** base64 for pdf/image, plain text for text */
   data: string
+  /** Text pulled out of a PDF in the browser (what Claude reads when the app runs inside Claude). */
+  text?: string
   bytes: number
   included: boolean
   addedAt: number
@@ -117,6 +130,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   text: string
   createdAt: number
+  /** Names of files or photos attached to this message. */
+  attachments?: string[]
 }
 
 class StudyDB extends Dexie {
@@ -129,7 +144,7 @@ class StudyDB extends Dexie {
   chats!: EntityTable<ChatMessage, 'id'>
 
   constructor() {
-    super('study-with-goth-mommy')
+    super('study-with-goth-mommy', memoryOnly ? { indexedDB: fakeIndexedDB, IDBKeyRange: FakeKeyRange } : undefined)
     this.version(1).stores({
       courses: 'id, updatedAt',
       materials: 'id, courseId',

@@ -21,6 +21,7 @@ export function Bank() {
   const [count, setCount] = useState(20)
   const [difficulty, setDifficulty] = useState<Difficulty | 'mixed'>('mixed')
   const [extra, setExtra] = useState('')
+  const [exported, setExported] = useState('')
 
   // filters
   const [fUnit, setFUnit] = useState('')
@@ -153,12 +154,18 @@ export function Bank() {
         <button
           className="secondary"
           disabled={!shown.length}
-          onClick={() =>
-            download(new Blob([bankToMarkdown(`${course.name} — test bank`, shown)], { type: 'text/markdown' }), `${course.name} test bank.md`)
-          }
+          onClick={async () => {
+            try {
+              await download(new Blob([bankToMarkdown(`${course.name} — test bank`, shown)], { type: 'text/markdown' }), `${course.name} test bank.md`)
+              setExported('')
+            } catch (e) {
+              setExported(e instanceof Error ? e.message : String(e))
+            }
+          }}
         >
           Export as Markdown
         </button>
+        {exported && <span className="small muted">{exported}</span>}
       </div>
 
       <ul className="bank">

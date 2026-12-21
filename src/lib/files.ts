@@ -88,14 +88,99 @@ async function downscaleImage(file: File): Promise<{ data: string; mediaType: st
   return { data: toBase64(buf), mediaType: 'image/jpeg', bytes: blob.size }
 }
 
+async function loadPdf(buf: ArrayBuffer) {
+  const pdfjs = await import('pdfjs-dist')
+  const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  pdfjs.GlobalWorkerOptions.workerSrc = worker
+  return pdfjs.getDocument({ data: new Uint8Array(buf) }).promise
+}
+
+/** Text of every page, with page markers, so lessons can follow the slides. */
+export async function pdfToText(buf: ArrayBuffer): Promise<{ text: string; pages: number }> {
+  const doc = await loadPdf(buf)
+  const out: string[] = []
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i)
+    const tc = await page.getTextContent()
+    let line = ''
+    const lines: string[] = []
+    for (const it of tc.items as { str?: string; hasEOL?: boolean }[]) {
+      if (typeof it.str !== 'string') continue
+      line += it.str
+      if (it.hasEOL) {
+        lines.push(line.trim())
+        line = ''
+      } else line += ' '
+    }
+    if (line.trim()) lines.push(line.trim())
+    out.push(`--- Page ${i} ---\n${lines.filter(Boolean).join('\n')}`)
+  }
+  return { text: out.join('\n\n'), pages: doc.numPages }
+}
+
+/** Renders the first pages of a scanned PDF as JPEG photos, for PDFs with no text layer. */
+async function pdfToImages(buf: ArrayBuffer, maxPages = 20): Promise<Blob[]> {
+  const doc = await loadPdf(buf)
+  const blobs: Blob[] = []
+  for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+    const page = await doc.getPage(i)
+    const vp0 = page.getViewport({ scale: 1 })
+    const vp = page.getViewport({ scale: Math.min(2, 1600 / Math.max(vp0.width, vp0.height)) })
+    const canvas = document.createElement('canvas')
+    canvas.width = vp.width
+    canvas.height = vp.height
+    await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport: vp }).promise
+    blobs.push(await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg', 0.85)))
+  }
+  return blobs
+}
+
+export function base64ToBlob(b64: string, type: string): Blob {
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type })
+}
+
+/** One file becomes one material, except a scanned PDF, which becomes one photo per page. */
+export async function fileToMaterials(file: File, courseId: string): Promise<Material[]> {
+  const e = ext(file.name)
+  if (e === 'pdf' || file.type === 'application/pdf') {
+    const buf = await file.arrayBuffer()
+    const { text, pages } = await pdfToText(buf.slice(0))
+    const letters = text.replace(/--- Page \d+ ---/g, '').replace(/\s/g, '').length
+    if (pages > 0 && letters / pages < 40) {
+      // No real text layer: keep the pages as photos Claude can read.
+      const imgs = await pdfToImages(buf.slice(0))
+      const out: Material[] = []
+      for (const [i, b] of imgs.entries()) {
+        out.push({
+          id: uid(), courseId, name: `${file.name} · page ${i + 1}`, kind: 'image', mediaType: 'image/jpeg',
+          data: toBase64(await b.arrayBuffer()), bytes: b.size, included: true, addedAt: Date.now() + i,
+        })
+      }
+      return out
+    }
+    return [{ id: uid(), courseId, name: file.name, kind: 'pdf', mediaType: 'application/pdf', data: toBase64(buf), text, bytes: file.size, included: true, addedAt: Date.now() }]
+  }
+  return [await fileToMaterial(file, courseId)]
+}
+
+/** Plain text of a document attached in chat (PDF, PPTX, DOCX or text). Images return null. */
+export async function fileToText(file: File): Promise<string | null> {
+  const e = ext(file.name)
+  if (IMAGE_TYPES.includes(file.type)) return null
+  if (e === 'pdf' || file.type === 'application/pdf') return (await pdfToText(await file.arrayBuffer())).text
+  const m = await fileToMaterial(file, '')
+  return m.data
+}
+
+export const isImageFile = (f: File) => IMAGE_TYPES.includes(f.type)
+
 export async function fileToMaterial(file: File, courseId: string): Promise<Material> {
   const e = ext(file.name)
   const base = { id: uid(), courseId, name: file.name, included: true, addedAt: Date.now() }
 
-  if (e === 'pdf' || file.type === 'application/pdf') {
-    const buf = await file.arrayBuffer()
-    return { ...base, kind: 'pdf', mediaType: 'application/pdf', data: toBase64(buf), bytes: file.size }
-  }
   if (IMAGE_TYPES.includes(file.type)) {
     const img = await downscaleImage(file)
     return { ...base, kind: 'image', ...img }
