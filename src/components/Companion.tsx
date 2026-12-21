@@ -5,6 +5,7 @@ import { sfx } from '../lib/sfx'
 import { say, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 import { Markdown } from './Markdown'
 import { MommyRig } from './MommyRig'
+import { HeartMeter } from './Rewards'
 import { Scene } from './Scene'
 
 function SpeakerIcon({ muted }: { muted: boolean }) {
@@ -125,6 +126,7 @@ export function Companion() {
       <Arch />
       <SpeechBubble className="tail-up" />
       <VoiceButtons />
+      <HeartMeter />
     </aside>
   )
 }
@@ -158,6 +160,7 @@ export function Dock() {
           </span>
           <span className="dock-text">{c.line ? c.line.replace(/[#*_`>]/g, '') : '…'}</span>
         </button>
+        <HeartMeter variant="dock" />
         <VoiceButtons compact />
         <button className="icon-btn dock-toggle" onClick={toggle} aria-label={open ? `Hide ${me}` : `Show ${me}`} data-sfx="soft">
           <span className={`chev ${open ? 'down' : ''}`} aria-hidden>

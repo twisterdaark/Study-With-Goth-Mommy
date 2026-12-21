@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Markdown } from '../components/Markdown'
 import { shuffle } from '../lib/grading'
+import { rewardEvent } from '../lib/rewards'
 import { useCourse } from './CourseLayout'
 
 interface Card {
@@ -103,6 +104,8 @@ export function Flashcards() {
                 setQueue(q.slice(1))
                 setKnown(known + 1)
                 setFlipped(false)
+                rewardEvent('answer', { right: true, source: 'card' })
+                if (q.length === 1) rewardEvent('deck', { n: deck.length })
               }}
             >
               Got it

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import moon from './assets/art/moon.svg'
 import { Companion, Dock } from './components/Companion'
+import { RewardMoments } from './components/Rewards'
 import { Scene } from './components/Scene'
 import { inClaude } from './lib/claude'
 import { installRipples, useMedia } from './lib/motion'
@@ -122,6 +123,7 @@ function Shell() {
         {!solo && wide && <Companion />}
       </div>
       {!solo && !wide && <Dock />}
+      <RewardMoments />
     </div>
   )
 }

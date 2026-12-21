@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { chatStream, type ChatTurn, lessonQuestion } from '../../lib/ai'
 import { boardFor, itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
 import { createAttempt } from '../../lib/attempts'
+import { rewardEvent, unlockedBoards } from '../../lib/rewards'
 import { db, type Lesson } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
@@ -175,6 +176,7 @@ export function BoardLesson({
       saved.current = -1
       void db.lessons.update(lesson.id, { completedAt: lesson.completedAt ?? Date.now(), boardAt: null })
       speak([{ id: 'end', text: line('lessonDone') }], undefined, 'proud')
+      rewardEvent('lesson', { id: lesson.id, title: lesson.title, voice: 'emote' })
       return
     }
     saved.current = p + 1
@@ -202,6 +204,7 @@ export function BoardLesson({
       undefined,
       ok ? 'happy' : 'gentle',
     )
+    rewardEvent('answer', { right: ok, source: 'board', terms: lesson.keyTerms, voice: 'emote' })
     void r.done.then((e) => {
       if (my === token.current && e !== 'stopped') after(p, st)
     })
@@ -738,7 +741,7 @@ export function LessonLook() {
       </div>
       <p className="menu-h">Board</p>
       <div className="seg-pick">
-        {BOARDS.map((b) => (
+        {[...BOARDS, ...unlockedBoards()].map((b) => (
           <button key={b.id} className={`swatch sw-${b.id} ${s.boardStyle === b.id ? 'on' : ''}`} onClick={() => saveSettings({ boardStyle: b.id })} aria-pressed={s.boardStyle === b.id}>
             {b.label}
           </button>
