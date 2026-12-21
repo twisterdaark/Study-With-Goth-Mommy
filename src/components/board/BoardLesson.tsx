@@ -1,7 +1,7 @@
 // The board lesson player: she teaches the lesson one part at a time, writing and drawing on the board as she talks,
 // stops for your answers to her questions and after each part, and answers anything you ask (or circle) on the way.
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { chatStream, type ChatTurn, lessonQuestion } from '../../lib/ai'
 import { boardFor, itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
 import { createAttempt } from '../../lib/attempts'
@@ -13,8 +13,9 @@ import { BUST } from '../../lib/rigs'
 import { type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
 import { sfx } from '../../lib/sfx'
 import { type Mood, read, type Reading, type ReadingLine, readingProgress, setLiveRate, setMood, speakable, toLines, useCompanion, useMic } from '../../lib/voice'
+import type { RigView } from '../MommyRig'
 import type { CourseData } from '../../pages/CourseLayout'
-import { Arch, Emote, FACE, MuteButton } from '../Companion'
+import { Emote, FACE, MuteButton } from '../Companion'
 import { ConfirmButton } from '../Confirm'
 import { Markdown } from '../Markdown'
 import { MommyRig } from '../MommyRig'
@@ -36,7 +37,13 @@ interface Answer {
 }
 
 const SPEEDS = [0.75, 0.95, 1.15, 1.35, 1.6]
+/** Her head and shoulders for the lesson (picture pixels); the bottom fades out into the room. */
+const BUST_VIEW: RigView = { x: 0, y: -50, w: 1024, h: 800 }
+const HINTS_KEY = 'swgm.lessonKeyHints'
+type Pop = 'menu' | 'speed' | 'keys' | null
 const speedLabel = (r: number) => `${Math.round((r / 0.95) * 10) / 10}x`
+/** Board text without its markdown marks, for showing what you circled. */
+const plain = (t: string) => t.replace(/[*_`$#>]+/g, '').replace(/\s+/g, ' ').trim()
 const clock = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -60,16 +67,19 @@ export function BoardLesson({
   onNotes,
   onRedo,
   next,
+  prev,
 }: {
   data: CourseData
   lesson: Lesson
   onNotes: () => void
   onRedo: () => void
   next?: Lesson
+  prev?: Lesson
 }) {
   const s = useSettings()
   const me = nameOf(s)
-  const wide = useMedia('(min-width: 1080px)')
+  const wide = useMedia('(min-width: 900px)')
+  const companion = useCompanion()
   const nav = useNavigate()
   const ps = useMemo(() => parts(lesson.board!, data.questions.filter((q) => q.lessonId === lesson.id)), [lesson.board, lesson.id, data.questions])
 
@@ -88,7 +98,14 @@ export function BoardLesson({
   const [circled, setCircled] = useState<string[]>([])
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [qa, setQa] = useState<ChatTurn[]>([])
-  const [menu, setMenu] = useState(false)
+  const [pop, setPop] = useState<Pop>(null)
+  const [keyHints, setKeyHints] = useState(() => {
+    try {
+      return localStorage.getItem(HINTS_KEY) !== 'off'
+    } catch {
+      return true
+    }
+  })
   const [cap, setCap] = useState({ text: '', said: 0, frac: 0 })
 
   const answersRef = useRef(answers)
@@ -252,21 +269,36 @@ export function BoardLesson({
     const { part: p } = posRef.current
     if (p + 1 < ps.length) play(p + 1, 0)
   }
-  const speed = () => {
-    const i = SPEEDS.findIndex((x) => x > s.rate + 0.01)
-    const r = SPEEDS[i < 0 ? 0 : i]
+  const setSpeed = (r: number) => {
     saveSettings({ rate: r })
     setLiveRate(r)
   }
+  const openPop = (p: Pop) => setPop((o) => (o === p ? null : p))
+  const keyHintsOn = (on: boolean) => {
+    setKeyHints(on)
+    try {
+      if (on) localStorage.removeItem(HINTS_KEY)
+      else localStorage.setItem(HINTS_KEY, 'off')
+    } catch {
+      // private mode: remembered for this visit only
+    }
+  }
+  const hideKeyHints = () => keyHintsOn(false)
+  const showKeyHints = () => keyHintsOn(true)
 
-  const keys = useRef({ toggle, stepBack, stepFwd, partBack, partFwd })
-  keys.current = { toggle, stepBack, stepFwd, partBack, partFwd }
+  const keys = useRef({ toggle, stepBack, stepFwd, partBack, partFwd, openPop })
+  keys.current = { toggle, stepBack, stepFwd, partBack, partFwd, openPop }
   useEffect(() => {
     let spaceDown = false
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
-      if (e.ctrlKey || e.metaKey || e.altKey || t?.closest('input, textarea, select, [contenteditable="true"], .ls-menu')) return
       const k = keys.current
+      if (e.key === 'Escape') return k.openPop(null)
+      if (e.ctrlKey || e.metaKey || e.altKey || t?.closest('input, textarea, select, [contenteditable="true"], .ls-menu')) return
+      if (e.key === '?') {
+        e.preventDefault()
+        return k.openPop('keys')
+      }
       if (e.key === ' ') {
         // Space is play/pause even when a lesson button has focus (but other buttons on the page keep their Space).
         if (t?.closest('button, a') && !t.closest('.lesson-stage')) return
@@ -458,31 +490,60 @@ export function BoardLesson({
   const fresh = upto < 0 && pos.part === 0 && pos.step === 0
 
   // ---- pieces ----
-  const her = (big: boolean) =>
-    big ? (
-      <Arch className="ls-arch" />
-    ) : (
-      <div className="ls-face">
-        <MommyRig rig={BUST} view={FACE} label={`${me} (tap her)`} />
-        <Emote className="mini" />
-      </div>
-    )
-
-  const caption = s.captions && cap.text && status !== 'asking' && (
-    <p className="caption" aria-live="polite">
-      <span className="said">{cap.text.slice(0, cap.said)}</span>
-      {cap.text.slice(cap.said)}
-    </p>
+  const playing = status === 'playing'
+  const herBig = wide || s.hud === 'face'
+  const face = (
+    <div className={`ls-face ${companion.speaking ? 'speaking' : ''}`}>
+      <MommyRig rig={BUST} view={FACE} label={`${me} (tap her)`} />
+      <Emote className="mini" />
+    </div>
+  )
+  const bust = (
+    <div className={`lp-bust mood-${companion.mood} ${companion.speaking ? 'speaking' : ''}`}>
+      <span className="lp-bust-glow" aria-hidden />
+      <MommyRig rig={BUST} view={BUST_VIEW} label={`${me} (tap her)`} />
+      <Emote />
+    </div>
   )
 
   const hint =
     status === 'question' ? 'Pick an answer on the board.' : status === 'paused' ? 'Paused. Press play when you’re ready.' : status === 'ready' && !fresh ? 'Press play to pick up where you left off.' : ''
+  const showCap = !!(s.captions && cap.text && status !== 'asking')
+
+  // The caption box on phones is a few lines tall: keep the word she's on in view.
+  const capRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = capRef.current
+    const mark = box?.querySelector<HTMLElement>('.said-end')
+    if (!box || !mark || box.scrollHeight <= box.clientHeight + 2) return
+    const target = Math.max(0, mark.offsetTop - box.clientHeight * 0.45)
+    if (Math.abs(target - box.scrollTop) > 6) box.scrollTo({ top: target, behavior: 'smooth' })
+  }, [cap.said, cap.text])
+
+  const captionBox =
+    wide && s.hud !== 'face' && !showCap && !hint ? null : (
+      <div className={`lp-cap ${showCap ? '' : 'idle'}`} ref={capRef} aria-live="polite">
+        {showCap ? (
+          <p className="caption">
+            <span className="said">{cap.text.slice(0, cap.said)}</span>
+            <span className="said-end" />
+            {cap.text.slice(cap.said)}
+          </p>
+        ) : !hint ? (
+          <p className="caption muted">
+            {status === 'asking' ? `${me} is answering you…` : companion.speaking ? `${me} is talking…` : '…'}
+            <Speaking />
+          </p>
+        ) : null}
+        {hint && <p className="lp-hint">{hint}</p>}
+      </div>
+    )
 
   const overlay: ReactNode =
     status === 'ready' ? (
       <div className="board-over center">
         <button className="big-play" onClick={() => play(pos.part, pos.step)} aria-label="Start the lesson">
-          <span aria-hidden>▶</span>
+          <Icon d="M7 4.5v15L19.5 12z" fill size={34} />
         </button>
         <p>{fresh ? `${me} is ready to teach you “${lesson.title}”` : `Pick up at part ${pos.part + 1}: ${part?.title}`}</p>
         <button className="ghost small" onClick={onNotes}>
@@ -519,6 +580,7 @@ export function BoardLesson({
             </span>{' '}
             Lesson complete
           </p>
+          {next && <p className="muted small">Up next: {next.title}</p>}
           <div className="row wrap center-x">
             {next && (
               <button onClick={() => nav(`/c/${data.course.id}/lesson/${next.id}`)} data-sfx="page">
@@ -559,99 +621,124 @@ export function BoardLesson({
       onCircle={setCircled}
       clearKey={`${pos.part}`}
       subtitle={subtitle}
-      corner={s.hud === 'focus' ? her(false) : undefined}
+      corner={s.hud === 'focus' ? face : undefined}
     >
       {overlay}
     </BoardView>
   )
 
-  const bar = (
-    <div className="ls-bar">
-      <div className="segs" role="group" aria-label="Parts">
+  // ---- the top bar: back to the course, the parts, the clock ----
+  const partMs = ms.map((steps) => steps.reduce((a, b) => a + b, 0) || 1)
+  const top = (
+    <header className="lp-top">
+      <BackPill name={data.course.name} to={`/c/${data.course.id}`} />
+      <div className="lp-prog" role="group" aria-label="Parts of the lesson">
         {ps.map((pt, i) => (
-          <button key={i} className={`seg ${i === pos.part ? 'on' : ''} ${partDone(i) ? 'done' : ''}`} onClick={() => play(i, 0)} title={`Part ${i + 1}: ${pt.title}`} data-sfx="soft">
-            <span className="seg-fill" style={{ transform: `scaleX(${partFill(i)})` }} />
-            {partDone(i) && <span className="seg-tick">✓</span>}
+          <button
+            key={i}
+            className={`lp-seg ${i === pos.part ? 'on' : ''} ${partDone(i) ? 'done' : ''}`}
+            style={{ flexGrow: partMs[i] }}
+            onClick={() => play(i, 0)}
+            title={`Part ${i + 1}: ${pt.title}`}
+            aria-label={`Part ${i + 1}: ${pt.title}${partDone(i) ? ' (done)' : ''}`}
+            aria-current={i === pos.part ? 'step' : undefined}
+            data-sfx="soft"
+          >
+            <span className="lp-track">
+              <span className="lp-fill" style={{ transform: `scaleX(${partFill(i)})` }} />
+            </span>
+            {partDone(i) && (
+              <span className="lp-tick" aria-hidden>
+                <Icon d="m6.5 12.5 3.5 3.5 7.5-8" bold size={10} />
+              </span>
+            )}
           </button>
         ))}
       </div>
-      <div className="ctrls">
-        <span className="time">
-          {clock(elapsed)} / {clock(total)}
+      <div className="lp-time">
+        <button className="lp-ib" onClick={stepBack} title="Back a step (←)" aria-label="Back a step">
+          <Icon d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" size={17} />
+        </button>
+        <span className="lp-clock">
+          {clock(elapsed)} <span aria-hidden>/</span> {clock(total)}
         </span>
-        <span className="grow" />
-        <button className="icon-btn speed" onClick={speed} title="Speed">
-          {speedLabel(s.rate)}
-        </button>
-        <button className="icon-btn" onClick={stepBack} title="Back a step (←)" aria-label="Back a step">
-          <Icon d="M11 6 5 12l6 6M19 6l-6 6 6 6" />
-        </button>
-        <button className="icon-btn play" onClick={toggle} title="Play / pause (Space)" aria-label={status === 'playing' ? 'Pause' : 'Play'} disabled={status === 'question'}>
-          {status === 'playing' ? <Icon d="M8 5v14M16 5v14" /> : <Icon d="M7 4.5v15L19.5 12z" fill />}
-        </button>
-        <button className="icon-btn" onClick={stepFwd} title="Next step (→)" aria-label="Next step">
-          <Icon d="m13 6 6 6-6 6M5 6l6 6-6 6" />
-        </button>
-        <MuteButton compact />
-        <button className={`icon-btn ${menu ? 'on' : ''}`} onClick={() => setMenu((m) => !m)} title="Lesson settings" aria-expanded={menu}>
-          <Icon d="M5 12h.01M12 12h.01M19 12h.01" bold />
+        <button className="lp-ib" onClick={stepFwd} title="Forward a step (→)" aria-label="Forward a step">
+          <Icon d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5" size={17} />
         </button>
       </div>
-      <p className="keys muted small">Space play/pause · ← → step · , . part</p>
-      {menu && <Menu onClose={() => setMenu(false)} onNotes={onNotes} onRedo={onRedo} lesson={lesson} />}
-    </div>
+    </header>
   )
 
-  const askBox = (
-    <div className="ls-ask">
-      {answer && (
-        <div className="answer card">
-          <p className="you">
-            <b>You:</b> {answer.q}
-          </p>
-          {answer.text ? <Markdown>{answer.text}</Markdown> : <p className="muted">{answer.error ? '' : `${me} is thinking…`}</p>}
-          {answer.error && <p className="error small">{answer.error}</p>}
-          {!answer.busy && (
-            <div className="row wrap">
-              <button onClick={() => play(pos.part, pos.step)}>Continue the lesson ▶</button>
-              <button className="ghost" onClick={() => setAnswer(null)}>
-                Close
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {circled.length > 0 && (
-        <div className="circled">
-          <span>
-            ✎ You circled: “{circled[0].slice(0, 70)}
-            {circled[0].length > 70 ? '…' : ''}”{circled.length > 1 ? ` and ${circled.length - 1} more` : ''}
-          </span>
-          <button className="ghost small" onClick={() => setCircled([])} aria-label="Forget what I circled">
-            ×
+  // ---- asking her ----
+  const answerBox = answer && (
+    <div className="lp-answer card">
+      <p className="you">
+        <b>You:</b> {answer.q}
+      </p>
+      {answer.text ? <Markdown>{answer.text}</Markdown> : <p className="muted">{answer.error ? '' : `${me} is thinking…`}</p>}
+      {answer.error && <p className="error small">{answer.error}</p>}
+      {!answer.busy && (
+        <div className="row wrap">
+          <button onClick={() => play(pos.part, pos.step)}>Continue the lesson ▶</button>
+          <button className="ghost" onClick={() => setAnswer(null)}>
+            Close
           </button>
         </div>
       )}
-      <form className="ask-row" onSubmit={submit}>
-        <button type="button" className={`icon-btn ${pencil ? 'on' : ''}`} onClick={usePencil} title="Draw on the board, then ask about it" aria-pressed={pencil}>
-          <Icon d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4" />
+    </div>
+  )
+
+  // Chips keep the focus in the box, so they stay open while you pick one.
+  const keep = (e: React.MouseEvent) => e.preventDefault()
+  const askBox = (
+    <div className="lp-ask">
+      <div className="ask-pop">
+        {circled.length > 0 && (
+          <div className="circled">
+            <span>
+              ✎ You circled: “{plain(circled[0]).slice(0, 70)}
+              {plain(circled[0]).length > 70 ? '…' : ''}”{circled.length > 1 ? ` and ${circled.length - 1} more` : ''}
+            </span>
+            <button className="ghost small" onClick={() => setCircled([])} aria-label="Forget what I circled">
+              ×
+            </button>
+          </div>
+        )}
+        <div className="ask-chips">
+          <button className="ask-chip" onMouseDown={keep} onClick={() => play(pos.part, pos.step)} disabled={!part}>
+            Say that again
+          </button>
+          <button className="ask-chip" onMouseDown={keep} onClick={() => void ask('Explain that last bit again, more simply.')}>
+            Simpler, please
+          </button>
+          <button className="ask-chip" onMouseDown={keep} onClick={() => void ask('Give me another real-life example of this.')}>
+            Another example
+          </button>
+          <button className="ask-chip" onMouseDown={keep} onClick={() => void ask('Ask me one quick question about this part, then wait for my answer.')}>
+            Quiz me
+          </button>
+        </div>
+      </div>
+      <form className={`ask-row ${input.trim() ? 'has-text' : ''}`} onSubmit={submit}>
+        <button type="button" className={`lp-ib pen ${pencil ? 'on' : ''}`} onClick={usePencil} title="Draw on the board, then ask about it" aria-pressed={pencil}>
+          <Icon d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4" size={19} />
         </button>
         <input
           value={mic.listening && mic.partial ? `${input} ${mic.partial}` : input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={pencil ? 'Circle something on the board, then ask…' : circled.length ? 'Ask about what you circled…' : 'Ask me anything…'}
+          placeholder={pencil ? 'Circle something on the board…' : circled.length ? 'Ask about what you circled…' : 'Ask me anything'}
           aria-label={`Ask ${me}`}
         />
         {mic.available && (
-          <button type="button" className={`icon-btn ${mic.listening && !call ? 'on rec' : ''}`} onClick={mic.toggle} title={mic.listening ? 'Stop listening' : 'Talk to her'}>
-            <Icon d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" />
+          <button type="button" className={`lp-ib ${mic.listening && !call ? 'on rec' : ''}`} onClick={mic.toggle} title={mic.listening ? 'Stop listening' : 'Talk to her'}>
+            <Icon d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" size={19} />
           </button>
         )}
-        <button type="button" className="icon-btn call-start" onClick={startCall} title={`Call ${me}: talk it through out loud`} aria-label={`Call ${me}`}>
-          <PhoneIcon size={20} />
+        <button type="button" className="lp-ib call-start" onClick={startCall} title={`Call ${me}: talk it through out loud`} aria-label={`Call ${me}`}>
+          <PhoneIcon size={19} />
         </button>
-        <button type="submit" className="icon-btn send" disabled={!input.trim() || !!answer?.busy} title="Send" data-sfx-off>
-          <Icon d="M4 12 20 4l-6 16-3-7z" />
+        <button type="submit" className="lp-ib send" disabled={!input.trim() || !!answer?.busy} title="Send" aria-label="Send" data-sfx-off>
+          <Icon d="M12 19V5M6 11l6-6 6 6" size={19} bold />
         </button>
       </form>
       {call && (
@@ -679,76 +766,159 @@ export function BoardLesson({
           }}
         />
       )}
-      <div className="ask-chips">
-        <button className="ask-chip" onClick={() => play(pos.part, pos.step)} disabled={!part}>
-          Say that again
-        </button>
-        <button className="ask-chip" onClick={() => void ask('Explain that last bit again, more simply.')}>
-          Simpler, please
-        </button>
-        <button className="ask-chip" onClick={() => void ask('Give me another real-life example of this.')}>
-          Another example
-        </button>
-        <button className="ask-chip" onClick={() => void ask('Ask me one quick question about this part, then wait for my answer.')}>
-          Quiz me
-        </button>
-      </div>
     </div>
   )
 
-  const tutor = (big: boolean) => (
-    <div className="ls-tutor">
-      {her(big)}
-      <div className="ls-say">
-        <span className="ls-name">
-          {me}
-          <Speaking />
-        </span>
-        {caption || <p className="caption muted">{hint || (status === 'asking' ? 'Answering you below…' : '…')}</p>}
-        {hint && caption && <p className="hint small">{hint}</p>}
+  // ---- keys and controls ----
+  const hints = wide && keyHints && (
+    <div className="lp-keys" aria-label="Keyboard shortcuts">
+      <kbd>Space</kbd>
+      <span>play</span>
+      <kbd>←</kbd>
+      <kbd>→</kbd>
+      <span>step</span>
+      <kbd>,</kbd>
+      <kbd>.</kbd>
+      <span>part</span>
+      <button className="lp-k-all" onClick={() => openPop('keys')} aria-expanded={pop === 'keys'}>
+        <kbd>?</kbd>
+        <span>all keys</span>
+      </button>
+      <button className="lp-k-x" onClick={hideKeyHints} title="Hide these hints" aria-label="Hide the key hints">
+        ×
+      </button>
+    </div>
+  )
+
+  const controls = (
+    <div className="lp-ctrl">
+      <div className="lp-ctrl-l">
+        <button className={`lp-speed ${pop === 'speed' ? 'on' : ''}`} onClick={() => openPop('speed')} title="Speed" aria-expanded={pop === 'speed'} aria-haspopup="menu">
+          {speedLabel(s.rate)}
+          <Icon d="m6 9 6 6 6-6" size={15} />
+        </button>
+        {pop === 'speed' && (
+          <Popover className="lp-speeds" onClose={() => setPop(null)}>
+            <p className="menu-h">Her speed</p>
+            {SPEEDS.map((r) => (
+              <button
+                key={r}
+                className={`lp-speed-opt ${Math.abs(r - s.rate) < 0.01 ? 'on' : ''}`}
+                onClick={() => {
+                  setSpeed(r)
+                  setPop(null)
+                }}
+                aria-pressed={Math.abs(r - s.rate) < 0.01}
+              >
+                {speedLabel(r)}
+              </button>
+            ))}
+          </Popover>
+        )}
       </div>
+      <div className="lp-ctrl-c">
+        <button className="lp-ib skip" onClick={partBack} title="Previous part (,)" aria-label="Previous part">
+          <Icon d="M18 5v14L8 12zM6 5v14" fill size={20} />
+        </button>
+        <button className={`lp-play ${playing ? 'is-playing' : ''}`} onClick={toggle} title="Play / pause (Space)" aria-label={playing ? 'Pause' : 'Play'} disabled={status === 'question'}>
+          {playing ? <Icon d="M9 5.5v13M15 5.5v13" bold size={22} /> : <Icon d="M8 5v14l11-7z" fill size={22} />}
+        </button>
+        <button className="lp-ib skip" onClick={partFwd} title="Next part (.)" aria-label="Next part" disabled={pos.part + 1 >= ps.length}>
+          <Icon d="M6 5v14l10-7zM18 5v14" fill size={20} />
+        </button>
+      </div>
+      <div className="lp-ctrl-r">
+        <button className={`lp-ib menu-btn ${pop === 'menu' ? 'on' : ''}`} onClick={() => openPop('menu')} title="Lesson settings" aria-label="Lesson settings" aria-expanded={pop === 'menu'}>
+          <Icon d="M4 7h16M4 12h16M4 17h16" size={21} />
+        </button>
+      </div>
+      {pop === 'menu' && (
+        <Menu
+          onClose={() => setPop(null)}
+          onNotes={onNotes}
+          onRedo={onRedo}
+          onKeys={() => setPop('keys')}
+          lesson={lesson}
+          data={data}
+          prev={prev}
+          next={next}
+        />
+      )}
+      {pop === 'keys' && <KeysSheet onClose={() => setPop(null)} hidden={!keyHints} onShow={showKeyHints} />}
     </div>
   )
 
   const hud = s.hud
   return (
-    <div className={`lesson-stage hud-${hud} ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} size-${s.boardSize}`}>
-      {hud === 'focus' ? (
-        <>
-          <div className="ls-main">
-            {board}
-            {bar}
-          </div>
-          <div className="ls-side">
-            {askBox}
-          </div>
-        </>
-      ) : hud === 'face' ? (
-        <>
-          <div className="ls-side">
-            {tutor(true)}
-            {wide && askBox}
-          </div>
-          <div className="ls-main">
-            {board}
-            {bar}
-            {!wide && askBox}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="ls-main">
-            {board}
-            {wide && bar}
-          </div>
-          <div className="ls-side">
-            {tutor(wide)}
-            {!wide && bar}
-            {askBox}
-          </div>
-        </>
-      )}
+    <div className={`lesson-stage hud-${hud} ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} size-${s.boardSize} st-${status} ${answer ? 'has-answer' : ''}`}>
+      {top}
+      <div className="lp-board">{board}</div>
+      {hud !== 'focus' && <div className="lp-her">{herBig ? bust : face}</div>}
+      {hud !== 'focus' && captionBox}
+      {answerBox}
+      {askBox}
+      {hints}
+      {controls}
     </div>
+  )
+}
+
+/** "‹ Course name": back to the course's units. */
+export function BackPill({ name, to }: { name: string; to: string }) {
+  return (
+    <Link className="lp-back" to={to} data-sfx="page" title={`Back to ${name}`}>
+      <Icon d="m15 6-6 6 6 6" size={16} bold />
+      <span>{name}</span>
+    </Link>
+  )
+}
+
+/** A small card that floats above the controls and closes when you click anywhere else. */
+function Popover({ className, onClose, children }: { className: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const h = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest('[aria-expanded]')) onClose()
+    }
+    window.addEventListener('pointerdown', h)
+    return () => window.removeEventListener('pointerdown', h)
+  }, [onClose])
+  return (
+    <div className={`lp-popover card ${className}`} ref={ref}>
+      {children}
+    </div>
+  )
+}
+
+const KEYS: [string[], string][] = [
+  [['Space'], 'Play or pause'],
+  [['←', '→'], 'Back or forward a step'],
+  [[',', '.'], 'Previous or next part'],
+  [['?'], 'Show these keys'],
+  [['Esc'], 'Close a menu'],
+]
+function KeysSheet({ onClose, hidden, onShow }: { onClose: () => void; hidden: boolean; onShow: () => void }) {
+  return (
+    <Popover className="lp-keysheet" onClose={onClose}>
+      <p className="menu-h">Keyboard</p>
+      <dl>
+        {KEYS.map(([ks, what]) => (
+          <div key={what}>
+            <dt>
+              {ks.map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}
+            </dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+      {hidden && (
+        <button className="ghost small" onClick={onShow}>
+          Show the key hints again
+        </button>
+      )}
+    </Popover>
   )
 }
 
@@ -763,10 +933,10 @@ function Speaking() {
   ) : null
 }
 
-function Icon({ d, fill, bold }: { d: string; fill?: boolean; bold?: boolean }) {
+function Icon({ d, fill, bold, size = 20 }: { d: string; fill?: boolean; bold?: boolean; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden className="ico">
-      <path d={d} fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={bold ? 3.2 : 1.9} strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className="ico">
+      <path d={d} fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={bold ? 2.6 : 1.9} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -831,37 +1001,73 @@ export function LessonLook() {
   )
 }
 
-/** The lesson's own menu. */
-function Menu({ onClose, onNotes, onRedo, lesson }: { onClose: () => void; onNotes: () => void; onRedo: () => void; lesson: Lesson }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const h = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest('[aria-expanded]')) onClose()
-    }
-    window.addEventListener('pointerdown', h)
-    return () => window.removeEventListener('pointerdown', h)
-  }, [onClose])
+/** The lesson's own menu (≡): how it looks and runs, her voice, the notes, and this lesson's place in the course. */
+function Menu({
+  onClose,
+  onNotes,
+  onRedo,
+  onKeys,
+  lesson,
+  data,
+  prev,
+  next,
+}: {
+  onClose: () => void
+  onNotes: () => void
+  onRedo: () => void
+  onKeys: () => void
+  lesson: Lesson
+  data: CourseData
+  prev?: Lesson
+  next?: Lesson
+}) {
+  const wide = useMedia('(min-width: 900px)')
   return (
-    <div className="ls-menu card" ref={ref}>
-      <LessonLook />
-      <div className="row wrap menu-actions">
+    <Popover className="ls-menu" onClose={onClose}>
+      <div className="menu-actions">
         <button className="secondary small" onClick={onNotes}>
-          Read the notes instead
+          <Icon d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5" size={16} />
+          Notes
         </button>
         {!lesson.completedAt ? (
           <button className="secondary small" onClick={() => db.lessons.update(lesson.id, { completedAt: Date.now() })}>
-            Mark as studied
+            ✓ Mark as studied
           </button>
         ) : (
           <button className="ghost small" onClick={() => db.lessons.update(lesson.id, { completedAt: null })}>
             Studied ✓ (undo)
           </button>
         )}
+        <MuteButton />
+        {wide && (
+          <button className="ghost small" onClick={onKeys}>
+            Keyboard keys
+          </button>
+        )}
+      </div>
+      <LessonLook />
+      {(prev || next) && (
+        <div className="menu-lessons">
+          {prev ? (
+            <Link className="btn ghost small" to={`/c/${data.course.id}/lesson/${prev.id}`} data-sfx="page" title={prev.title}>
+              ‹ <span>{prev.title}</span>
+            </Link>
+          ) : (
+            <span />
+          )}
+          {next && (
+            <Link className="btn ghost small" to={`/c/${data.course.id}/lesson/${next.id}`} data-sfx="page" title={next.title}>
+              <span>{next.title}</span> ›
+            </Link>
+          )}
+        </div>
+      )}
+      <div className="row wrap menu-foot">
         <ConfirmButton className="ghost small" ask="Make this board lesson again from scratch?" onConfirm={onRedo}>
-          Redo this lesson
+          ↺ Redo this lesson
         </ConfirmButton>
       </div>
-    </div>
+    </Popover>
   )
 }
 
@@ -870,29 +1076,33 @@ export function HudThumb({ id }: { id: HudId }) {
   return (
     <svg viewBox="0 0 60 40" className="hud-thumb" aria-hidden>
       <rect x="0.5" y="0.5" width="59" height="39" rx="4" className="t-bg" />
+      <rect x="20" y="3" width="20" height="1.6" rx="0.8" className="t-prog" />
       {id === 'classroom' && (
         <>
-          <rect x="4" y="4" width="34" height="24" rx="2" className="t-board" />
-          <circle cx="48" cy="12" r="6" className="t-her" />
-          <rect x="41" y="21" width="15" height="3" rx="1.5" className="t-cap" />
-          <rect x="41" y="26" width="12" height="2" rx="1" className="t-cap dim" />
-          <rect x="4" y="32" width="52" height="4" rx="2" className="t-bar" />
+          <rect x="3" y="7" width="31" height="30" rx="5" className="t-board" />
+          <circle cx="47" cy="13" r="5.5" className="t-her" />
+          <rect x="39" y="21" width="16" height="2.2" rx="1.1" className="t-cap" />
+          <rect x="39" y="24.5" width="11" height="2" rx="1" className="t-cap dim" />
+          <rect x="39" y="30" width="16" height="2.4" rx="1.2" className="t-ask" />
+          <circle cx="47" cy="35.5" r="1.8" className="t-bar" />
         </>
       )}
       {id === 'focus' && (
         <>
-          <rect x="4" y="4" width="52" height="26" rx="2" className="t-board" />
-          <circle cx="50" cy="10" r="4" className="t-her" />
-          <rect x="14" y="24" width="32" height="3" rx="1.5" className="t-cap" />
-          <rect x="4" y="33" width="52" height="3" rx="1.5" className="t-bar" />
+          <rect x="3" y="7" width="54" height="22" rx="5" className="t-board" />
+          <circle cx="51" cy="12" r="3.5" className="t-her" />
+          <rect x="16" y="24" width="28" height="2.2" rx="1.1" className="t-cap" />
+          <rect x="16" y="31" width="28" height="2.4" rx="1.2" className="t-ask" />
+          <circle cx="30" cy="35.8" r="1.8" className="t-bar" />
         </>
       )}
       {id === 'face' && (
         <>
-          <rect x="4" y="4" width="22" height="32" rx="8" className="t-arch" />
-          <circle cx="15" cy="16" r="7" className="t-her" />
-          <rect x="30" y="4" width="26" height="24" rx="2" className="t-board" />
-          <rect x="30" y="32" width="26" height="4" rx="2" className="t-bar" />
+          <circle cx="13" cy="15" r="7.5" className="t-her" />
+          <rect x="5" y="25" width="16" height="2.2" rx="1.1" className="t-cap" />
+          <rect x="5" y="30" width="16" height="2.4" rx="1.2" className="t-ask" />
+          <circle cx="13" cy="35.5" r="1.8" className="t-bar" />
+          <rect x="25" y="7" width="32" height="30" rx="5" className="t-board" />
         </>
       )}
     </svg>

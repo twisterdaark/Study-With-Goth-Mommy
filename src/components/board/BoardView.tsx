@@ -279,15 +279,15 @@ export function BoardView({
 
   return (
     <div className={`board ${pencil ? 'pencil-on' : ''}`}>
-      <div className="board-frame" aria-hidden />
-      <div className="board-top">
-        <span className="board-part">
-          Part {partNo + 1} of {parts}
-        </span>
-        <span className="board-title">{part?.title}</span>
-      </div>
       <div className="board-scroll" ref={scroller}>
         <div className="board-content" ref={content}>
+          {/* The part's title is written at the top of the board, and scrolls with her writing. */}
+          <header key={partNo} className="board-top">
+            <span className="board-part">
+              Part {partNo + 1} of {parts}
+            </span>
+            <span className="board-title">{part?.title}</span>
+          </header>
           {shown.length === 0 && <p className="board-empty">{part ? '…' : ''}</p>}
           {shown.map((s) => (
             <div key={s.key} data-k={s.key} data-text={itemWords(s.item)} className="bi-wrap">
@@ -311,6 +311,11 @@ export function BoardView({
           />
         </div>
       </div>
+      {pencil && (
+        <p className="pencil-chip" aria-live="polite">
+          ✎ Circle anything on the board, then ask me about it
+        </p>
+      )}
       {subtitle}
       {corner}
       {children}

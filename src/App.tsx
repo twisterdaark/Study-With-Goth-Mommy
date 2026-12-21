@@ -15,7 +15,7 @@ import { line } from './lib/lines'
 import { say } from './lib/voice'
 import { Home } from './pages/Home'
 import { SettingsPage } from './pages/Settings'
-import { CourseLayout } from './pages/CourseLayout'
+import { CourseLayout, isPlayer } from './pages/CourseLayout'
 import { Overview } from './pages/Overview'
 import { Materials } from './pages/Materials'
 import { Bank } from './pages/Bank'
@@ -59,6 +59,8 @@ function Shell() {
   const home = loc.pathname === '/'
   // A lesson brings her into the lesson itself (beside the board), so the side column and dock step aside.
   const teaching = loc.pathname.includes('/lesson/')
+  // The board lesson player owns the whole screen: no top bar (its own bar has a back pill).
+  const player = isPlayer(loc.pathname, loc.search)
   const solo = home || teaching
   const wide = useMedia('(min-width: 1080px)')
   useEffect(installOnce, [])
@@ -74,23 +76,25 @@ function Shell() {
   // Course pages animate their own tabs, so the page fade is keyed on the top level of the path only.
   const section = loc.pathname.split('/').slice(0, 3).join('/')
   return (
-    <div className={`app ${home ? 'is-home' : ''} ${teaching ? 'is-teaching' : ''} ${!solo && !wide ? 'with-dock' : ''}`}>
+    <div className={`app ${home ? 'is-home' : ''} ${teaching ? 'is-teaching' : ''} ${player ? 'is-player' : ''} ${!solo && !wide ? 'with-dock' : ''}`}>
       <Backdrop bright={home} />
-      <header className="topbar">
-        <Link to="/" className="brand">
-          <img src={moon} alt="" className="brand-moon" />
-          <span>Study with Baddies</span>
-        </Link>
-        <SyncChip />
-        <nav>
-          <NavLink to="/" end>
-            Courses
-          </NavLink>
-          <NavLink to="/settings">
-            Settings{!inClaude && !settings.apiKey && <span className="dot" title="API key needed" />}
-          </NavLink>
-        </nav>
-      </header>
+      {!player && (
+        <header className="topbar">
+          <Link to="/" className="brand">
+            <img src={moon} alt="" className="brand-moon" />
+            <span>Study with Baddies</span>
+          </Link>
+          <SyncChip />
+          <nav>
+            <NavLink to="/" end>
+              Courses
+            </NavLink>
+            <NavLink to="/settings">
+              Settings{!inClaude && !settings.apiKey && <span className="dot" title="API key needed" />}
+            </NavLink>
+          </nav>
+        </header>
+      )}
       <div className={`layout ${solo || !wide ? 'solo' : ''}`}>
         <main key={section} className="route-in">
           <Routes>

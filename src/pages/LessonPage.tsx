@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { BoardLesson } from '../components/board/BoardLesson'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BackPill, BoardLesson } from '../components/board/BoardLesson'
 import { boardFor } from '../lib/board'
 import { nameOf, useSettings } from '../lib/settings'
+import { useMedia } from '../lib/motion'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
@@ -24,7 +25,10 @@ export function LessonPage() {
   const { course, units, lessons } = data
   const { lessonId } = useParams()
   const settings = useSettings()
-  const [view, setView] = useState<'board' | 'notes'>('board')
+  // The board lesson owns the whole screen; the notes (?view=notes) are a normal page again, so Back returns to the board.
+  const [params, setParams] = useSearchParams()
+  const view: 'board' | 'notes' = params.get('view') === 'notes' ? 'notes' : 'board'
+  const setView = (v: 'board' | 'notes') => setParams(v === 'notes' ? { view: 'notes' } : {})
   const boardJob = useJob()
   const tried = useRef('')
 
@@ -56,6 +60,27 @@ export function LessonPage() {
   const prev = ordered[idx - 1]
   const next = ordered[idx + 1]
 
+  if (view === 'board')
+    return (
+      <div className="lesson-player">
+        {lesson.board ? (
+          <BoardLesson
+            key={lesson.id}
+            data={data}
+            lesson={lesson}
+            prev={prev}
+            next={next}
+            onNotes={() => setView('notes')}
+            onRedo={() => {
+              void db.lessons.update(lesson.id, { board: null, boardAt: null }).then(makeIt)
+            }}
+          />
+        ) : (
+          <Preparing job={boardJob} lesson={lesson} courseName={course.name} courseId={course.id} onRetry={makeIt} onNotes={() => setView('notes')} />
+        )}
+      </div>
+    )
+
   return (
     <div className="stack lesson">
       <div className="lesson-head">
@@ -67,33 +92,19 @@ export function LessonPage() {
         </p>
         <h2 className="lesson-title">{lesson.title}</h2>
         <div className="view-switch" role="tablist">
-          <button role="tab" aria-selected={view === 'board'} className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} data-sfx="page">
+          <button role="tab" aria-selected={false} onClick={() => setView('board')} data-sfx="page">
             Lesson
           </button>
-          <button role="tab" aria-selected={view === 'notes'} className={view === 'notes' ? 'on' : ''} onClick={() => setView('notes')} data-sfx="page">
+          <button role="tab" aria-selected className="on" data-sfx="page">
             Notes
           </button>
         </div>
       </div>
 
-      {view === 'board' ? (
-        lesson.board ? (
-          <BoardLesson
-            key={lesson.id}
-            data={data}
-            lesson={lesson}
-            next={next}
-            onNotes={() => setView('notes')}
-            onRedo={() => {
-              void db.lessons.update(lesson.id, { board: null, boardAt: null }).then(makeIt)
-            }}
-          />
-        ) : (
-          <Preparing job={boardJob} lesson={lesson} onRetry={makeIt} onNotes={() => setView('notes')} />
-        )
-      ) : (
-        <Notes data={data} unit={unit} lesson={lesson} />
-      )}
+      <button className="back-to-board self-start" onClick={() => setView('board')} data-sfx="page">
+        <span aria-hidden>▶</span> Back to the lesson
+      </button>
+      <Notes data={data} unit={unit} lesson={lesson} />
 
       <nav className="row pager">
         {prev ? (
@@ -123,45 +134,64 @@ export function LessonPage() {
 }
 
 /** While she writes the lesson's board script: a board with her chalk going, and how far she's got. */
-function Preparing({ job, lesson, onRetry, onNotes }: { job: Job; lesson: Lesson; onRetry: () => void; onNotes: () => void }) {
+function Preparing({
+  job,
+  lesson,
+  courseName,
+  courseId,
+  onRetry,
+  onNotes,
+}: {
+  job: Job
+  lesson: Lesson
+  courseName: string
+  courseId: string
+  onRetry: () => void
+  onNotes: () => void
+}) {
   const s = useSettings()
+  const wide = useMedia('(min-width: 900px)')
   return (
-    <div className={`lesson-stage prep board-${s.boardStyle}`}>
-      <div className="board">
-        <div className="board-frame" aria-hidden />
-        <div className="board-over center">
-          {job.error ? (
-            <>
-              <p className="error">{job.error}</p>
-              <div className="row wrap center-x">
-                <button onClick={onRetry}>Try again</button>
-                <button className="secondary" onClick={onNotes}>
-                  Read the notes instead
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <svg className="chalk-scribble" viewBox="0 0 220 90" aria-hidden>
-                <path d="M10,60 C30,20 50,80 70,40 S110,20 120,55 S160,70 175,30 S205,40 210,55" pathLength={1} />
-                <path d="M30,78 L190,78" pathLength={1} />
-              </svg>
-              <p className="prep-title">{nameOf(s)} is preparing “{lesson.title}”</p>
-              <p className="muted small">
-                {job.chars ? `Writing the board… ${job.chars.toLocaleString()} characters so far` : 'Reading your materials and planning the parts, diagrams and examples…'}
-              </p>
-              {job.busy && (
-                <button className="ghost small" onClick={job.stop}>
-                  Stop
-                </button>
-              )}
-              {!job.busy && (
-                <button onClick={onRetry} className="small">
-                  Make this lesson
-                </button>
-              )}
-            </>
-          )}
+    <div className={`lesson-stage prep ${wide ? 'wide' : 'narrow'} board-${s.boardStyle}`}>
+      <header className="lp-top">
+        <BackPill name={courseName} to={`/c/${courseId}`} />
+      </header>
+      <div className="lp-board">
+        <div className="board">
+          <div className="board-over center">
+            {job.error ? (
+              <>
+                <p className="error">{job.error}</p>
+                <div className="row wrap center-x">
+                  <button onClick={onRetry}>Try again</button>
+                  <button className="secondary" onClick={onNotes}>
+                    Read the notes instead
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <svg className="chalk-scribble" viewBox="0 0 220 90" aria-hidden>
+                  <path d="M10,60 C30,20 50,80 70,40 S110,20 120,55 S160,70 175,30 S205,40 210,55" pathLength={1} />
+                  <path d="M30,78 L190,78" pathLength={1} />
+                </svg>
+                <p className="prep-title">{nameOf(s)} is preparing “{lesson.title}”</p>
+                <p className="muted small">
+                  {job.chars ? `Writing the board… ${job.chars.toLocaleString()} characters so far` : 'Reading your materials and planning the parts, diagrams and examples…'}
+                </p>
+                {job.busy && (
+                  <button className="ghost small" onClick={job.stop}>
+                    Stop
+                  </button>
+                )}
+                {!job.busy && (
+                  <button onClick={onRetry} className="small">
+                    Make this lesson
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
