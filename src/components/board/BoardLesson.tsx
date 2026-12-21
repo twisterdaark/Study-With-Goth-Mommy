@@ -19,6 +19,7 @@ import { ConfirmButton } from '../Confirm'
 import { Markdown } from '../Markdown'
 import { MommyRig } from '../MommyRig'
 import { Toggle } from '../Toggle'
+import { CallMode, callTurn, type MicStart, PhoneIcon, placeCall } from '../CallMode'
 import { BoardView } from './BoardView'
 import './board.css'
 
@@ -352,7 +353,12 @@ export function BoardLesson({
 
   // ---- asking her ----
   const [input, setInput] = useState('')
-  const mic = useMic((t) => setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)))
+  // A call with her takes the mic: while it's on, what you say goes to the call, not into this box.
+  const [call, setCall] = useState<MicStart | null>(null)
+  const onCall = useRef(false)
+  onCall.current = !!call
+  const callLast = useRef<{ q: string; text: string } | null>(null)
+  const mic = useMic((t) => !onCall.current && setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)))
   const ask = async (question: string) => {
     const q = question.trim()
     if (!q || answer?.busy) return
@@ -392,6 +398,25 @@ export function BoardLesson({
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void ask(input)
+  }
+  /** Call her: the lesson pauses (it picks up from this step afterwards), and the mic starts from this click. */
+  const startCall = () => {
+    const started = placeCall()
+    ++token.current
+    reading.current?.stop()
+    ctrl.current?.abort()
+    setPencil(false)
+    setAnswer(null)
+    setStatus('asking')
+    callLast.current = null
+    setCall(started)
+  }
+  const callFrame = (q: string, first: boolean) => {
+    if (!first) return callTurn(q)
+    const { part: p } = posRef.current
+    const st = ps[p]?.steps[Math.max(0, upto)]
+    const board = (ps[p]?.steps ?? []).filter((x) => x.step <= upto).flatMap((x) => x.items.map(itemText))
+    return lessonQuestion({ lesson: lesson.title, part: ps[p]?.title ?? '', board, said: st?.say ?? '', circled, question: q })
   }
   const usePencil = () => {
     if (!pencil) {
@@ -608,14 +633,42 @@ export function BoardLesson({
           aria-label={`Ask ${me}`}
         />
         {mic.available && (
-          <button type="button" className={`icon-btn ${mic.listening ? 'on rec' : ''}`} onClick={mic.toggle} title={mic.listening ? 'Stop listening' : 'Talk to her'}>
+          <button type="button" className={`icon-btn ${mic.listening && !call ? 'on rec' : ''}`} onClick={mic.toggle} title={mic.listening ? 'Stop listening' : 'Talk to her'}>
             <Icon d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" />
           </button>
         )}
+        <button type="button" className="icon-btn call-start" onClick={startCall} title={`Call ${me}: talk it through out loud`} aria-label={`Call ${me}`}>
+          <PhoneIcon size={20} />
+        </button>
         <button type="submit" className="icon-btn send" disabled={!input.trim() || !!answer?.busy} title="Send" data-sfx-off>
           <Icon d="M4 12 20 4l-6 16-3-7z" />
         </button>
       </form>
+      {call && (
+        <CallMode
+          course={data.course}
+          materials={data.materials}
+          started={call}
+          history={qa}
+          lesson
+          topic={`${lesson.title}${part ? ` · Part ${pos.part + 1}` : ''}`}
+          frame={callFrame}
+          onTurn={(q, sent, reply) => {
+            callLast.current = { q, text: reply }
+            setCircled([])
+            setQa((h): ChatTurn[] => [...h, { role: 'user' as const, text: sent }, { role: 'assistant' as const, text: reply }].slice(-12))
+          }}
+          after={{ label: 'Continue the lesson ▶', run: () => play(posRef.current.part, posRef.current.step) }}
+          onClose={(continued) => {
+            setCall(null)
+            if (continued) return
+            // Still paused: the last thing she said stays up, with "Continue the lesson" under it.
+            const last = callLast.current
+            if (last) setAnswer({ q: last.q, text: last.text, busy: false, error: '' })
+            else setStatus('ready')
+          }}
+        />
+      )}
       <div className="ask-chips">
         <button className="ask-chip" onClick={() => play(pos.part, pos.step)} disabled={!part}>
           Say that again
