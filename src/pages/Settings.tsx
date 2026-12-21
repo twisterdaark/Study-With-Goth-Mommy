@@ -4,16 +4,11 @@ import { Slider } from '../components/Slider'
 import { Toggle } from '../components/Toggle'
 import { download, exportAll, importAll } from '../lib/backup'
 import { inClaude } from '../lib/claude'
-import { type Effort, MODELS, type Voice, saveSettings, useSettings } from '../lib/settings'
+import { VOICES } from '../lib/girls'
+import { type Effort, MODELS, saveSettings, useSettings, voiceOf } from '../lib/settings'
 import { sfx, syncAmbience } from '../lib/sfx'
 import { say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 
-const VOICES: { id: Voice; label: string; note: string }[] = [
-  { id: 'buttery', label: 'Velvet', note: 'Low, warm and smooth. Her default.' },
-  { id: 'rounded', label: 'Candlelight', note: 'Soft and round.' },
-  { id: 'airy', label: 'Whisper', note: 'Light and breathy.' },
-  { id: 'glassy', label: 'Crystal', note: 'Clear and bright.' },
-]
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
@@ -97,8 +92,15 @@ export function SettingsPage() {
         />
         {companion.voice === 'claude' && (
           <>
-            <h3 className="sub">Which voice</h3>
-            <Picks value={s.voice} options={VOICES} onPick={(v) => saveSettings({ voice: v })} />
+            <h3 className="sub">Which voice (female voices only)</h3>
+            <Picks
+              value={voiceOf(s)}
+              options={VOICES}
+              onPick={(v) => {
+                saveSettings({ voices: { ...s.voices, [s.girl]: v } })
+                void say('Mm, how about this voice, darling?', { force: true, mood: 'happy' })
+              }}
+            />
           </>
         )}
         <Slider

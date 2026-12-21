@@ -1,21 +1,28 @@
 import { useSyncExternalStore } from 'react'
+import { GIRLS, isGirl, isVoice, type GirlId, type Voice } from './girls'
+export type { GirlId, Voice } from './girls'
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type Persona = 'goth' | 'plain'
 
 export type Tier = 'default' | 'complex'
-export type Voice = 'buttery' | 'airy' | 'glassy' | 'rounded'
 
 export interface Settings {
   /** Inside Claude: which model family answers ("complex" thinks harder and uses more of your plan). */
   modelTier: Tier
-  /** Mommy's speaking voice and whether she speaks at all. */
-  voice: Voice
+  /** Which girl tutors you. */
+  girl: GirlId
+  /** Names you gave each girl (empty: her own name). */
+  names: Partial<Record<GirlId, string>>
+  /** Each girl's speaking voice (female voices only). */
+  voices: Partial<Record<GirlId, Voice>>
+  /** Whether she speaks at all. */
   muted: boolean
   rate: number
   apiKey: string
   model: string
   effort: Effort
+  /** "plain": a plain tutor, in looks and in how she talks. */
   persona: Persona
   /** Name the tutor uses for the student. */
   studentName: string
@@ -47,7 +54,9 @@ const KEY = 'swgm.settings'
 
 const DEFAULTS: Settings = {
   modelTier: 'default',
-  voice: 'buttery',
+  girl: 'goth',
+  names: {},
+  voices: {},
   muted: false,
   rate: 0.95,
   apiKey: '',
@@ -68,13 +77,38 @@ const DEFAULTS: Settings = {
 let current: Settings = load()
 const listeners = new Set<() => void>()
 
+/** Brings settings saved by older versions up to date (the old single `voice` could be a male voice). */
+function migrate(raw: Record<string, unknown>): Partial<Settings> {
+  const out = { ...raw } as Record<string, unknown>
+  if ('voice' in out) {
+    const v = out.voice
+    delete out.voice
+    if (isVoice(v)) out.voices = { ...(out.voices as object), goth: v }
+  }
+  const voices = { ...((out.voices as Record<string, unknown>) ?? {}) }
+  for (const k of Object.keys(voices)) if (!isGirl(k) || !isVoice(voices[k])) delete voices[k]
+  if (out.voices !== undefined || Object.keys(voices).length) out.voices = voices
+  if (out.girl !== undefined && !isGirl(out.girl)) delete out.girl
+  return out as Partial<Settings>
+}
+
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS }
+    return raw ? { ...DEFAULTS, ...migrate(JSON.parse(raw)) } : { ...DEFAULTS }
   } catch {
     return { ...DEFAULTS }
   }
+}
+
+/** The voice the current girl speaks with: always one of Claude's female voices. */
+export function voiceOf(s: Settings, girl: GirlId = s.girl): Voice {
+  const v = s.voices[girl]
+  return isVoice(v) ? v : GIRLS[girl].voice
+}
+/** What she's called: your name for her, or her own. */
+export function nameOf(s: Settings, girl: GirlId = s.girl): string {
+  return (s.names[girl] ?? '').trim() || GIRLS[girl].name
 }
 
 export function getSettings(): Settings {
@@ -99,7 +133,7 @@ export function onSettingsChange(cb: (s: Settings) => void) {
 }
 /** Applies settings pulled from the cloud copy without echoing them back. */
 export function applyRemoteSettings(remote: Partial<Settings>) {
-  const { apiKey: _ignored, ...rest } = remote
+  const { apiKey: _ignored, ...rest } = migrate(remote as Record<string, unknown>)
   void _ignored
   current = { ...current, ...rest }
   try {

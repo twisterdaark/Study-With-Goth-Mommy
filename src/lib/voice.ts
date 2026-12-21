@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getDictation, inClaude, type Tts, useAgain } from './claude'
-import { getSettings, saveSettings } from './settings'
+import { GIRLS, type GirlId } from './girls'
+import { getSettings, saveSettings, voiceOf } from './settings'
 
 // ---------- Mommy's speech bubble, voice and lip-sync ----------
 
@@ -85,96 +86,148 @@ export function mouthNow(t = performance.now()): { open: number; shape: MouthSha
 }
 
 // --- Claude's voice ---
+// One fixed voice: the source (Claude's voice or the device's) is settled before she first speaks and then kept for
+// the session, so she never changes voice halfway through. Only female voices are ever used.
 let tts: Tts | null = null
 /** The viewer turned reading aloud off for this app: no voice of any kind until they allow it again. */
 let denied = false
+/** The source she has spoken with this session. Once set, it doesn't change by itself. */
+let locked: 'claude' | 'device' | null = null
 function deny() {
   denied = true
+  stopAll()
   set({ voice: 'none', speaking: false, deviceVoiceAvailable: false, voiceNote: 'Reading aloud is turned off for this app in its Permissions menu.' })
+}
+function attachTts(t: Tts) {
+  tts = t
+  t.onState(({ state: st, reason }) => {
+    // Speech from the device voice reports through its own events.
+    if (state.voice !== 'claude') return
+    const speaking = st !== 'idle'
+    set({ speaking, mood: speaking ? (state.mood === 'idle' ? 'speaking' : state.mood) : state.mood === 'speaking' ? 'idle' : state.mood })
+    if (!speaking && reason === 'not_granted') deny()
+    else if (!speaking && reason === 'unavailable') set({ voiceNote: "Claude's voice isn't available just now." })
+  })
+  t.onLine?.(({ line }) => {
+    lip.line = line
+    lip.ms = 0
+    lip.stamp = performance.now()
+  })
+  t.onPosition?.(({ ms, line }) => {
+    lip.line = line
+    lip.ms = ms
+    lip.stamp = performance.now()
+  })
+}
+function deviceNote() {
+  return inClaude
+    ? "Claude's voice isn't offered in this window. It works in Chrome or Edge at claude.ai, and in the main window of an up-to-date Claude desktop app (not a popped-out window)."
+    : "Claude's voice only works when the app is opened inside Claude."
 }
 async function loadTts() {
   const t = await useAgain<Tts>('tts')
-  if (t && t !== tts) {
-    tts = t
-    t.onState(({ state: st, reason }) => {
-      const speaking = st !== 'idle'
-      set({ speaking, mood: speaking ? (state.mood === 'idle' ? 'speaking' : state.mood) : state.mood === 'speaking' ? 'idle' : state.mood })
-      if (!speaking && reason === 'not_granted') deny()
-      else if (!speaking && reason === 'unavailable') set({ voiceNote: "Claude's voice isn't available just now." })
-    })
-    t.onLine?.(({ line }) => {
-      lip.line = line
-      lip.ms = 0
-      lip.stamp = performance.now()
-    })
-    t.onPosition?.(({ ms, line }) => {
-      lip.line = line
-      lip.ms = ms
-      lip.stamp = performance.now()
-    })
+  if (denied) return
+  if (t && t !== tts) attachTts(t)
+  // Claude's voice wins, unless she has already spoken in the device voice this session.
+  if (t && locked !== 'device') {
     set({ voice: 'claude', voiceNote: '' })
-  } else if (!t && !denied) {
+    return
+  }
+  if (!t) {
     const device = typeof speechSynthesis !== 'undefined'
-    set({
-      voice: device && getSettings().deviceVoice ? 'device' : 'none',
-      deviceVoiceAvailable: device,
-      voiceNote: inClaude
-        ? "Claude's voice isn't offered in this window. It works in Chrome or Edge at claude.ai, and in the main window of an up-to-date Claude desktop app (not a popped-out window)."
-        : "Claude's voice only works when the app is opened inside Claude.",
-    })
+    set({ voice: device && getSettings().deviceVoice ? 'device' : 'none', deviceVoiceAvailable: device, voiceNote: deviceNote() })
   }
 }
-void loadTts()
+/** Settles once the voice source is known (the first load, and the second ask after the first click). */
+let settled: Promise<void> = loadTts()
 // Ask once more after the first click: some windows only offer the voice after the page has been used.
 if (typeof window !== 'undefined') {
   window.addEventListener(
     'pointerdown',
     () => {
-      if (state.voice !== 'claude') void loadTts()
+      if (state.voice !== 'claude') settled = loadTts()
     },
     { once: true, capture: true },
   )
 }
 
-// --- the device's own voice (only when the viewer turns it on) ---
+// --- the device's own voice (only when the viewer turns it on, and only a female one) ---
+const FEMALE =
+  /female|woman|zira|aria|jenny|sonia|libby|hazel|susan|heera|linda|catherine|natasha|clara|emma|ava\b|michelle|\bana\b|jane|nancy|sara\b|samantha|victoria|karen|moira|tessa|fiona|allison|serena|kate\b|veena|joanna|salli|kimberly|ivy|kendra|\bamy\b|olivia|elsa|maisie|abbi|bella|hollie|mia\b|google us english/i
+const MALE =
+  /\bmale\b|david|mark\b|george|\bguy\b|ryan|christopher|eric\b|roger|steffan|brian|andrew|daniel|\balex\b|fred\b|\btom\b|james|william|liam|thomas|oliver|arthur|aaron|gordon|rishi|reed|ralph|albert|junior|bruce|\blee\b|ravi|sean|connor|mitchell|prabhat|matthew|justin|joey|kevin|russell|\bmale voice/i
 let devVoice: SpeechSynthesisVoice | null = null
-function pickDeviceVoice() {
-  if (typeof speechSynthesis === 'undefined') return null
-  const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en'))
-  const pref = [/aria/i, /jenny/i, /sonia/i, /libby/i, /hazel/i, /zira/i, /samantha/i, /female/i, /susan/i, /google uk english female/i]
-  for (const re of pref) {
-    const v = vs.find((x) => re.test(x.name))
-    if (v) return v
-  }
-  return vs[0] ?? null
+let devFor: GirlId | null = null
+function femaleVoices(): SpeechSynthesisVoice[] {
+  if (typeof speechSynthesis === 'undefined') return []
+  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en') && FEMALE.test(v.name) && !MALE.test(v.name))
 }
-if (typeof speechSynthesis !== 'undefined') {
-  devVoice = pickDeviceVoice()
-  speechSynthesis.addEventListener?.('voiceschanged', () => {
-    devVoice = pickDeviceVoice()
-  })
+function pickDeviceVoice(girl: GirlId): SpeechSynthesisVoice | null {
+  const vs = femaleVoices()
+  if (!vs.length) return null
+  // Natural (online) voices sound far better on Edge and Windows 11.
+  const natural = vs.filter((v) => /natural|online|neural/i.test(v.name))
+  for (const pool of [natural, vs])
+    for (const re of GIRLS[girl].deviceVoices) {
+      const v = pool.find((x) => re.test(x.name))
+      if (v) return v
+    }
+  return natural[0] ?? vs[0]
+}
+/** The device voice for the current girl, chosen once and then kept, so it never changes mid-session. */
+async function deviceVoiceFor(girl: GirlId): Promise<SpeechSynthesisVoice | null> {
+  if (devVoice && devFor === girl) return devVoice
+  let v = pickDeviceVoice(girl)
+  if (!v && typeof speechSynthesis !== 'undefined') {
+    // The list of voices often arrives a moment after the page loads.
+    await new Promise<void>((res) => {
+      const done = () => {
+        speechSynthesis.removeEventListener?.('voiceschanged', done)
+        res()
+      }
+      speechSynthesis.addEventListener?.('voiceschanged', done)
+      setTimeout(done, 1500)
+    })
+    v = pickDeviceVoice(girl)
+  }
+  devVoice = v
+  devFor = girl
+  if (!v) set({ voiceNote: "This device has no female English voice to fall back on, so she'll stay quiet here." })
+  return v
 }
 /** Turn the device-voice fallback on or off (only used when Claude's voice isn't offered). */
 export function setDeviceVoice(on: boolean) {
   saveSettings({ deviceVoice: on })
   if (state.voice === 'claude' || denied) return
+  if (!on) stopAll()
   set({ voice: on && state.deviceVoiceAvailable ? 'device' : 'none' })
 }
 
-function speakDevice(lines: string[]): Promise<void> {
+/** Silence both engines, so two voices can never overlap. */
+function stopAll() {
+  tts?.stop().catch(() => {})
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+}
+
+let gen = 0
+async function speakDevice(lines: string[], my: number): Promise<void> {
   const s = getSettings()
+  const voice = await deviceVoiceFor(s.girl)
+  if (!voice || my !== gen) return
   speechSynthesis.cancel()
   return new Promise((resolve) => {
     let i = 0
     const next = () => {
+      if (my !== gen) return resolve()
       if (i >= lines.length) {
         set({ speaking: false, mood: state.mood === 'speaking' ? 'idle' : state.mood })
         resolve()
         return
       }
       const u = new SpeechSynthesisUtterance(lines[i])
-      if (devVoice) u.voice = devVoice
-      u.pitch = 0.82
+      u.voice = voice
+      u.lang = voice.lang
+      u.pitch = GIRLS[s.girl].pitch
       u.rate = Math.max(0.6, Math.min(1.4, s.rate * 0.95))
       lip.devText = lines[i]
       lip.devChar = 0
@@ -189,7 +242,7 @@ function speakDevice(lines: string[]): Promise<void> {
         next()
       }
       u.onerror = () => {
-        set({ speaking: false })
+        if (my === gen) set({ speaking: false })
         resolve()
       }
       speechSynthesis.speak(u)
@@ -261,6 +314,10 @@ export function poke(where: 'head' | 'body' | 'hand') {
 }
 
 async function voiceOut(lines: string[], gap = false) {
+  const my = ++gen
+  // Wait until we know which voice she has, so the first words aren't in a different voice from the rest.
+  await Promise.race([settled, new Promise((r) => setTimeout(r, 2500))])
+  if (my !== gen || denied) return
   const s = getSettings()
   lip.lines = lines
   lip.line = 0
@@ -269,9 +326,12 @@ async function voiceOut(lines: string[], gap = false) {
   lip.start = performance.now()
   lip.rate = s.rate
   if (state.voice === 'claude' && tts) {
+    locked = 'claude'
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+    const voice = voiceOf(s)
     try {
       await tts.speak(
-        lines.map((l, i) => ({ text: l, voice: s.voice, rate: s.rate, language: 'en', id: String(i), gapBeforeMs: gap && i === 1 ? 250 : undefined })),
+        lines.map((l, i) => ({ text: l, voice, rate: s.rate, language: 'en', id: String(i), gapBeforeMs: gap && i === 1 ? 250 : undefined })),
       )
     } catch (e) {
       const code = (e as { code?: string })?.code
@@ -279,7 +339,9 @@ async function voiceOut(lines: string[], gap = false) {
       if (code === 'not_granted') deny()
     }
   } else if (state.voice === 'device') {
-    await speakDevice(lines)
+    locked = 'device'
+    tts?.stop().catch(() => {})
+    await speakDevice(lines, my)
   }
 }
 
@@ -299,8 +361,8 @@ export async function say(text: string, opts: { mood?: Mood; speak?: boolean; fo
 }
 
 export function stopSpeaking() {
-  tts?.stop().catch(() => {})
-  if (typeof speechSynthesis !== 'undefined' && state.voice === 'device') speechSynthesis.cancel()
+  gen++
+  stopAll()
   set({ speaking: false })
 }
 
