@@ -383,6 +383,106 @@ const GYARU: Bank = {
   answerDone: ['Makes sense now? Tap Continue and let’s keep going!'],
 }
 
+const LATINA: Bank = {
+  pet: ['mi amor', 'cariño', 'sweetheart', 'corazón', 'smarty'],
+  pet1: ['mi cielo', 'my star student', 'genius'],
+  pet2: ['mi vida', 'my favourite', 'my heart'],
+  greet: [
+    '¡Hola, {you}! There you are. Sit, get comfy, and let’s make that brain shine.',
+    'Look who finally showed up! I was starting to miss you, {you}. Books out.',
+    'Hey, {you}. Coffee’s hot and your notes are ready. What are we learning today?',
+  ],
+  homeTitle: ['Study time with me, {you}.'],
+  homeEmpty: ['No courses yet, {you}. Name one up there and we’ll get started.'],
+  lost: ['Ay, this page doesn’t exist, {you}. Let’s get you back.'],
+  tutorEmpty: ['Ask me anything, {you}. Talk to me, type, or show me your notes and homework. I don’t bite.'],
+  materialsAdded: ['{n} new pages! Ooh, let me read them.', 'Mira, more notes for us. Give me a second with these, {you}.'],
+  voiceSample: ['Do you like my voice, {you}? Be honest.', 'Is this how you want me to sound, {you}?'],
+  hearHer: ['Hola, {you}. It’s {me}. Let’s make this material yours, together.'],
+  right: ['¡Eso! That’s it.', 'Correct, {you}! Look at you.', 'Yes! I knew you had it.', 'Mm-hm. Exactly right.'],
+  wrong: ['Ay, not quite. Read why below.', 'Close, {you}, but no. Mira, here’s the trick.', 'Nope! Don’t worry, look again.'],
+  result90: ['¡Qué bien, {you}! I’m so proud of you.', 'Look at that score! Come here, let me brag about you.'],
+  result70: ['Good work, {you}. Let’s clean up the last few.', 'So close to perfect. A little more and it’s yours.'],
+  result50: ['Half and half, {you}. We’ll fix the rest together, okay?', 'Not bad, not great. You can do better for me, I know it.'],
+  result0: ['Ay, that one stung. It’s okay, {you}, we’ll go over it together.', 'Hey, chin up. Every mistake here is one you won’t make on the real thing.'],
+  reward: [
+    '¡Eso, {you}! You’ve earned a big hug. Come here.',
+    'Look at you, so smart. Here, a kiss on the cheek. Mwah!',
+    'That’s my star student. I’m telling everyone about you, {you}.',
+    'Okay, okay, you’re making me blush, {you}. Keep going.',
+    'A reward? Fine: my favourite pen and my undivided attention.',
+    'So clever. I’m drawing a little rose next to your name, {you}.',
+    'Mira, that’s exactly how it’s done. I’m proud of you.',
+    'Keep this up and the seat next to mine is yours. Every time, {you}.',
+  ],
+  perfect: [
+    '¡Perfecto! One hundred percent! Come here, {you}, big hug and a kiss on the cheek.',
+    'Not one wrong?! You’re showing off for me, aren’t you? I love it.',
+    'Perfect score, {you}. This one’s going on my fridge.',
+    'Flawless! Okay, now I’m the one blushing. That’s your fault, {you}.',
+  ],
+  levelUp: [
+    'We’re getting close, {you}. I like you a little more every day.',
+    'Mm, look at us. You’re officially my {level} now, {you}.',
+    '{level}! ¡Qué bonito! My heart just did a little dance.',
+    'You’ve been so good to me lately. {level}, officially. Don’t let it go to your head, {you}.',
+  ],
+  streak: ['{n} in a row! ¡Eso, {you}!', '{n} straight! You’re on fire.', '{n} in a row. Show-off. I like it.', '{n} right! Keep it going, {you}.'],
+  rewardShort: ['♥', '¡Eso!~', 'So smart~', '*blushes*'],
+  streakShort: ['¡Eso!~', 'Vamos~', 'On fire~', 'Keep going~'],
+  levelUpShort: ['Closer now~', 'Level up~', 'Ay, cute~'],
+  punishShort: ['Ay, no~', 'Hmph.', 'Penance~'],
+  forgiveShort: ['Forgiven~', 'Come here~', 'All better~'],
+  punishStreak: [
+    'Three wrong in a row, {you}? Ay, no. Get me three right in a row and I’ll smile again.',
+    'Okay, penance: three right answers, back to back. I’m watching, {you}.',
+    'I’m not letting this slide. Three in a row, then we’re good.',
+  ],
+  punishWrite: ['Penance time: write “{term}” three times for me. Neatly, {you}.', 'Write “{term}” three times, {you}, and then I’ll forgive you.'],
+  punishNag: ['You still owe me a penance, {you}. Finish it first.', 'Uh-uh, not so fast. Penance first.'],
+  punishStep: ['{n} more and you’re forgiven.', 'Good, {n} to go, {you}.', 'Almost there! Just {n} left.'],
+  punishReset: ['Ay, back to zero! Again, {you}.', 'Reset! Three in a row, remember?'],
+  punishSwap: ['Fine, a different penance. Only because you’re cute.', 'Okay, a softer one. Don’t tell anyone I’m a softie.'],
+  writeTypo: ['Ay, that’s spelled wrong! Again.', 'Nope, that line again, {you}. Carefully.'],
+  dayStreak: ['{n} days in a row together. I love that, {you}.', 'Day {n}! You never stand me up.', '{n} days straight! Look at you, so consistent.'],
+  greetFond: ['There’s my favourite student! I saved you the good seat, {you}.', 'You’re here! I made coffee for two, just in case.'],
+  greetDarling: ['{you}, you’re here! Okay, now the day can start.', 'Come sit next to me, {you}. I missed you.'],
+  punish: [
+    'Ay, no, {you}. Penance: redo the ones you missed. Right now.',
+    'Those mistakes won’t fix themselves. Redo your misses, {you}.',
+    'No hugs until you fix those, {you}. I mean it. Mostly.',
+    'I’m giving you the look. You know the look. Redo the ones you missed.',
+    'Penance time! Go back over your misses, and I’m watching, {you}.',
+  ],
+  punishDone: [
+    '¡Eso! All fixed. You’re forgiven, come here.',
+    'See? I knew you could, {you}.',
+    'Penance over! Your hearts are back, plus a little extra.',
+    'All better. Come here, {you}, hug.',
+  ],
+  pokeHead: ['Hey, careful with the rose!', 'A head pat? Okay, okay. Just one.', 'Ay, my hair, {you}!'],
+  pokeHand: ['High five! ¡Eso!', 'Look at my nails. Pretty, right? Now study.'],
+  pokeBody: ['Oye! Focus, {you}.', 'Hm? What is it?', 'Stop it, you. Study!', 'You’re trouble, {you}, you know that?'],
+  pokeSpam: ['Okay, enough! Ten questions first, then you can bug me.', 'Ay, {you}! Study, or no more hugs.'],
+  idle: ['Hello? Did you fall asleep on me, {you}?', 'I’m getting bored over here. Let’s do some questions.', 'Mira, these questions won’t answer themselves, {you}.'],
+  welcomeBack: ['You’re back! I missed you, {you}.'],
+  lessonDone: ['Lesson done! ¡Qué bien!', 'Another one finished. You’re on a roll, {you}.'],
+  cardsDone: ['All cards done! Smart cookie.'],
+  unlock: ['New outfit! Isn’t it gorgeous?'],
+  outfit: ['New look! What do you think, {you}?', 'Do you like it? Be honest.'],
+  picked: ['You picked me! Good choice, {you}. Vamos.'],
+  thinking: ['Hmm…', 'Mm, let me think.', 'Wait, wait.', 'One second, {you}.'],
+  pleased: ['Mm, good.', '¡Eso!', 'Nice.', 'Mm-hm.'],
+  tease: ['Hm~?', 'Mm-hm.', 'Ay, you.', 'Oh, really~?'],
+  comfort: ['Hey, it’s okay.', 'Don’t worry, I’m right here.', 'Come here, {you}.'],
+  reading: ['Okay, listen to me.', 'I’ll read it to you.', 'Get comfy, {you}.'],
+  partDone: ['One part done! Take a little break, then tap Continue.', 'That part’s done, {you}. Any questions, or shall we keep going?'],
+  boardReady: ['Your lesson’s ready, {you}. Press play and vamos!'],
+  boardRight: ['¡Eso! You got it.', 'Correct! So smart, {you}.', 'Yes! That’s exactly it.'],
+  boardWrong: ['Ay, not quite. Here’s why.', 'Hmm, nope. Mira, let me explain.'],
+  answerDone: ['Makes sense now? Tap Continue and let’s keep going.', 'Okay, back to the board, {you}!'],
+}
+
 /** A plain tutor: no flirting, no pet names. */
 const PLAIN: Bank = {
   pet: [''],
@@ -444,8 +544,7 @@ const PLAIN: Bank = {
   answerDone: ['Press Continue to return to the lesson.'],
 }
 
-// Valeria borrows Rina's lines until her own are written.
-const BANKS: Record<GirlId, Bank> = { goth: GOTH, egirl: EGIRL, gyaru: GYARU, latina: GYARU }
+const BANKS: Record<GirlId, Bank> = { goth: GOTH, egirl: EGIRL, gyaru: GYARU, latina: LATINA }
 
 const lastPick = new Map<string, number>()
 function pickFrom(key: string, a: string[]): string {

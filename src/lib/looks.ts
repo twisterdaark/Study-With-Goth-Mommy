@@ -120,14 +120,21 @@ const RINA_FACE: FaceStyle = {
   blushLines: false,
 }
 const VALE_FACE: FaceStyle = {
-  lipTop: '#7a1420',
-  lipLow: ['#7e1822', '#c23a46', '#a02631'],
-  sheen: 'rgba(255, 220, 220, 0.45)',
-  iris: ['#3a1c0c', '#a8683a'],
-  blush: [220, 110, 100],
+  lipTop: '#801c18',
+  lipLow: ['#761c1c', '#a02826', '#88221d'],
+  sheen: 'rgba(255, 175, 165, 0.6)',
+  iris: ['#4a2618', '#b8743f'],
+  blush: [225, 105, 90],
   lashes: true,
   sparkle: false,
   blushLines: false,
+}
+/** Plain Valeria: nude rose lips instead of her red lipstick. */
+const VALE_PLAIN_FACE: FaceStyle = {
+  ...VALE_FACE,
+  lipTop: '#a84a3c',
+  lipLow: ['#9a4238', '#c4604e', '#ae5042'],
+  sheen: 'rgba(255, 205, 190, 0.55)',
 }
 
 /** A girl in her own drawing (nothing recoloured). */
@@ -151,7 +158,7 @@ export const LOOKS: Record<LookId, Look> = {
   'goth-plain': own('goth-plain', 'goth', 'goth-plain', 'Plain', PLAIN_FACE('#b07476', ['#3a2a5c', '#a690d0']), [], true),
   'egirl-plain': own('egirl-plain', 'egirl', 'egirl-plain', 'Plain', KIKI_FACE, [], true),
   'gyaru-plain': own('gyaru-plain', 'gyaru', 'gyaru-plain', 'Plain', RINA_FACE, [], true),
-  'latina-plain': own('latina-plain', 'latina', 'latina-plain', 'Plain', VALE_FACE, [], true),
+  'latina-plain': own('latina-plain', 'latina', 'latina-plain', 'Plain', VALE_PLAIN_FACE, [], true),
 }
 
 export const lookFor = (girl: GirlId, persona: Persona): Look => {
