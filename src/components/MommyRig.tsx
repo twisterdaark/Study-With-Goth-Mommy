@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drawFace, EXPRESSIONS, type Expression, type Eyes, type Face, faceKey, type Lips } from '../lib/face'
 import { type Framing, rigOf } from '../lib/art'
-import { drawAccessories, type Look, lookOf, mixPalette, type Palette, paletteOf, rgb, useLook } from '../lib/looks'
+import { drawAccessories, type Look, lookOf, mixPalette, type Palette, paletteOf, rgb, useLook, wornOn } from '../lib/looks'
+import { useWorn } from '../lib/rewards'
 import { bend, buildMesh, limitPose, type Pose } from '../lib/rigMesh'
 import type { Rig } from '../lib/rigs'
 import { getSettings } from '../lib/settings'
@@ -187,10 +188,14 @@ function RigCanvas({
   // read live inside the draw loop, so changing them doesn't rebuild the WebGL scene
   const lookRef = useRef(look)
   const moodRef = useRef(fixedMood)
+  // the rewards you asked her to wear (drawn with her accessories)
+  const worn = useWorn()
+  const wornRef = useRef(worn)
   useLayoutEffect(() => {
     lookRef.current = look
     moodRef.current = fixedMood
-  }, [look, fixedMood])
+    wornRef.current = worn
+  }, [look, fixedMood, worn])
   const patRef = useRef(0)
 
   useEffect(() => {
@@ -299,20 +304,27 @@ function RigCanvas({
     }
     if (rig.mask) mimg.src = rig.mask
 
-    // each look's accessories, drawn once into their own texture
+    // each look's accessories (and what she's wearing for you), drawn into their own texture; redrawn when that changes
     const accTex = new Map<string, WebGLTexture>()
     const accFor = (lk: Look) => {
-      let t = accTex.get(lk.id)
+      const key = `${lk.id}|${wornRef.current.join(',')}`
+      let t = accTex.get(key)
       if (t) return t
+      for (const [k, old] of accTex) {
+        if (k.startsWith(`${lk.id}|`)) {
+          gl.deleteTexture(old)
+          accTex.delete(k)
+        }
+      }
       t = tex(3)
-      if (lk.extras.length) {
+      if (lk.extras.length || wornOn(lk, wornRef.current).length) {
         const c = document.createElement('canvas')
         c.width = AB.x1 - AB.x0
         c.height = AB.y1 - AB.y0
-        drawAccessories(c.getContext('2d')!, rig, lk, AB)
+        drawAccessories(c.getContext('2d')!, rig, lk, AB, wornRef.current)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c)
       } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, blank)
-      accTex.set(lk.id, t)
+      accTex.set(key, t)
       return t
     }
     const packed = new Map<string, LookGL>()

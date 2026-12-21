@@ -2,7 +2,8 @@ import { ART, READY, hasFull, rigOf } from '../art'
 import { describe, expect, it } from 'vitest'
 import { EXPRESSIONS } from '../face'
 import { GIRL_IDS } from '../girls'
-import { LOOKS, lookFor, mixHex, paletteOf, tintSkin } from '../looks'
+import { LOOKS, lookFor, mixHex, paletteOf, tintSkin, wornOn } from '../looks'
+import { ACCESSORIES } from '../rewards'
 import { BUST, FULL } from '../rigs'
 
 describe('looks', () => {
@@ -65,5 +66,17 @@ describe('looks', () => {
       expect(LOOKS[`${g}-plain`].art).toBe(`${g}-plain`)
       expect(LOOKS[`${g}-plain`].extras).not.toContain('glasses')
     }
+  })
+  it('puts on every reward she is asked to wear, except a second copy of something painted on her', () => {
+    for (const l of Object.values(LOOKS)) {
+      const on = wornOn(l, ACCESSORIES)
+      expect(on).toContain('hair-ribbon')
+      expect(on).toContain('beret')
+      // her plain looks have glasses painted on; Kiki has her own choker, and cat-ear headphones in her e-girl look
+      expect(on.includes('glasses')).toBe(!l.plain)
+      expect(on.includes('choker')).toBe(l.girl !== 'egirl')
+      expect(on.includes('cat-ears-headband')).toBe(l.id !== 'egirl')
+    }
+    expect(wornOn(LOOKS.goth, [])).toEqual([])
   })
 })

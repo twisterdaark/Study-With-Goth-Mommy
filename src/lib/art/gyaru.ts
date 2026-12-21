@@ -54,6 +54,8 @@ export const bust: Rig = {
     lobe: { x: 635, y: 400 },
     pendant: { x: 556, y: 800, r: 30 },
     clip: { x: 640, y: 300 },
+    // her star clips sit on the clip spot, so a ribbon goes on the other side of her head
+    bow: { x: 327, y: 318 },
     split: [
       { x: 391, y: 165 },
       { x: 560, y: 1280 },
@@ -102,6 +104,7 @@ export const full: Rig | null = {
     lobe: { x: 576, y: 151 },
     pendant: { x: 505, y: 300, r: 13 },
     clip: { x: 585, y: 95 },
+    bow: { x: 447, y: 97 },
     split: [
       { x: 495, y: 20 },
       { x: 522, y: 235 },

@@ -65,6 +65,7 @@ export const full: Rig | null = {
     lobe: { x: 584, y: 158 },
     pendant: { x: 548, y: 335, r: 15 },
     clip: { x: 586, y: 102 },
+    bow: { x: 432, y: 120 },
     split: [
       { x: 498, y: 15 },
       { x: 535, y: 262 },
