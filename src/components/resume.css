@@ -2,7 +2,9 @@
   max-width: min(440px, calc(100vw - 1.6rem)); padding: 0.45rem 0.5rem 0.45rem 0.55rem; border-radius: 999px; text-decoration: none; color: var(--text);
   background: linear-gradient(180deg, rgba(58, 30, 62, 0.94), rgba(30, 16, 36, 0.94)); border: 1px solid rgba(240, 182, 200, 0.35);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 22px rgba(200, 80, 130, 0.22); backdrop-filter: blur(10px);
-  animation: rp-in 0.5s var(--spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both; transition: transform 0.25s var(--spring), box-shadow 0.25s; }
+  animation: rp-in 0.5s var(--spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards; transition: transform 0.25s var(--spring), box-shadow 0.25s, translate 0.35s var(--out, ease), opacity 0.25s, visibility 0s; }
+/* scrolling down: it slides away so it never sits over what you're reading; scrolling up brings it back */
+.resume-pill.tucked { translate: 0 calc(100% + 1.4rem); opacity: 0; visibility: hidden; pointer-events: none; transition: translate 0.35s var(--out, ease), opacity 0.25s, visibility 0s 0.35s; }
 .resume-pill:hover { color: #fff; transform: translateX(-50%) translateY(-3px); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 28px rgba(220, 90, 150, 0.35); }
 .with-dock .resume-pill { bottom: calc(var(--dock-h, 78px) + 0.6rem); }
 @keyframes rp-in { from { opacity: 0; transform: translate(-50%, 18px) scale(0.92); } }

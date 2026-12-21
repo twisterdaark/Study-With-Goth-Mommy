@@ -168,7 +168,7 @@ export function progressIn(hearts: number) {
   const next = nextLevel(level)
   const into = hearts - level.at
   const span = next ? next.at - level.at : 0
-  return { level, next, into, span, toNext: next ? next.at - hearts : 0, frac: next ? Math.min(1, into / span) : 1 }
+  return { level, next, into, span, toNext: next ? next.at - hearts : 0, frac: next ? Math.max(0, Math.min(1, into / span)) : 1 }
 }
 export function bandOf(score: number): Band {
   return score >= 0.9 ? '90' : score >= 0.7 ? '70' : score >= 0.5 ? '50' : '0'

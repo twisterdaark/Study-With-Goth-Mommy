@@ -652,7 +652,9 @@ export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[];
   const p = r.penance
   if (!p) return null
   const me = nameOf(s)
-  const left = p.goal - p.progress
+  // Shown clamped, so a stray count can never read 5/3 or draw more lines than asked for.
+  const done = Math.max(0, Math.min(p.goal, p.progress))
+  const left = p.goal - done
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
@@ -680,14 +682,14 @@ export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[];
           <p className="small muted">{penanceHow(p, me)}</p>
         </div>
       </div>
-      <div className="rw-pen-steps" aria-label={`${p.progress} of ${p.goal} done`}>
+      <div className="rw-pen-steps" aria-label={`${done} of ${p.goal} done`}>
         {Array.from({ length: p.goal }, (_, i) => (
-          <span key={i} className={i < p.progress ? 'on' : ''}>
+          <span key={i} className={i < done ? 'on' : ''}>
             <RwIcon name="heart" size={16} />
           </span>
         ))}
         <span className="small muted">
-          {p.progress}/{p.goal}
+          {done}/{p.goal}
           {left > 0 ? ` · ${left} to go` : ''}
         </span>
       </div>
@@ -699,7 +701,7 @@ export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[];
             </p>
           )}
           <div className="rw-lines" aria-hidden>
-            {Array.from({ length: p.progress }, (_, i) => (
+            {Array.from({ length: done }, (_, i) => (
               <span key={i}>{p.term}</span>
             ))}
           </div>

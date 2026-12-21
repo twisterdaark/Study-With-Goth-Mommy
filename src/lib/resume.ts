@@ -90,7 +90,7 @@ export function attemptStatus(a: Attempt, now = Date.now()): AttemptStatus {
   const expired = left === 0
   const when = left == null ? ago(touchedAt(a), now) : expired ? 'Time’s up' : `${Math.max(1, Math.ceil(left / 60))} min left`
   const kind = a.mode === 'exam' ? 'Exam' : 'Quiz'
-  return { answered, total, frac: total ? answered / total : 0, expired, when, meta: `${kind} · ${answered} of ${total} answered · ${when}` }
+  return { answered, total, frac: total ? Math.min(1, answered / total) : 0, expired, when, meta: `${kind} · ${answered} of ${total} answered · ${when}` }
 }
 
 /** The time now, updated every half minute, so "12 min ago" and "38 min left" stay true on a page left open. */

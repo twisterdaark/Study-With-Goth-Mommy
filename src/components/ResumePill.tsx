@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { attemptNoun, attemptStatus, useLastUnfinished, useNow } from '../lib/resume'
 import { isLessonPath } from '../pages/CourseLayout'
@@ -6,10 +7,32 @@ import './resume.css'
 /** "Back to your lesson" (or "Back to your quiz"): a pill on every page but the one it leads to (and the home page
  *  and the course page, which have their own Continue), so leaving a lesson or a quiz for Settings or the question bank
  *  never loses your place. Whichever of the two you were in last wins. */
+/** True while you scroll down a page (the pill steps out of the way of what you're reading); it comes back when you
+ *  scroll up, stop near the top, or reach the end of the page (where the layout leaves it room). */
+function useTucked(path: string) {
+  const [tucked, setTucked] = useState(false)
+  useEffect(() => {
+    setTucked(false)
+    let last = window.scrollY
+    const on = () => {
+      const y = window.scrollY
+      const end = y + window.innerHeight >= document.documentElement.scrollHeight - 60
+      if (end || y < 60) setTucked(false)
+      else if (y > last + 8) setTucked(true)
+      else if (y < last - 8) setTucked(false)
+      last = y
+    }
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [path])
+  return tucked
+}
+
 export function ResumePill() {
   const last = useLastUnfinished()
   const loc = useLocation()
   const now = useNow()
+  const tucked = useTucked(loc.pathname)
   if (!last) return null
   const { course } = last
   const path = loc.pathname
@@ -22,7 +45,7 @@ export function ResumePill() {
     if (path === to || path === `/c/${course.id}/${a.mode === 'exam' ? 'exams' : 'practice'}`) return null
     const st = attemptStatus(a, now)
     return (
-      <Link className="resume-pill" to={to} data-sfx="page" title={`${course.name}: ${a.title} (${st.meta})`}>
+      <Link className={`resume-pill ${tucked ? 'tucked' : ''}`} to={to} data-sfx="page" title={`${course.name}: ${a.title} (${st.meta})`}>
         <span className="rp-play" aria-hidden>
           ▶
         </span>
@@ -41,7 +64,7 @@ export function ResumePill() {
 
   const { lesson, progress } = last
   return (
-    <Link className="resume-pill" to={`/c/${course.id}/lesson/${lesson.id}`} data-sfx="page" title={`${course.name}: ${lesson.title}`}>
+    <Link className={`resume-pill ${tucked ? 'tucked' : ''}`} to={`/c/${course.id}/lesson/${lesson.id}`} data-sfx="page" title={`${course.name}: ${lesson.title}`}>
       <span className="rp-play" aria-hidden>
         ▶
       </span>

@@ -224,7 +224,7 @@ function Resume({ data, here, mode }: { data: CourseData; here: Lesson | null; m
           <span className="ovr-prog">
             <span className="ovr-label">{pr.label}</span>
             <span className="ovr-bar" aria-hidden>
-              <span style={{ width: `${Math.round(pr.frac * 100)}%` }} />
+              <span style={{ width: `${Math.round(Math.max(0, Math.min(1, pr.frac)) * 100)}%` }} />
             </span>
           </span>
         ) : (
@@ -266,7 +266,7 @@ function AttemptBanner({ courseId, attempt: a }: { courseId: string; attempt: At
             {st.answered} of {st.total} answered
           </span>
           <span className="ovr-bar" aria-hidden>
-            <span style={{ width: `${Math.round(st.frac * 100)}%` }} />
+            <span style={{ width: `${Math.round(Math.max(0, Math.min(1, st.frac)) * 100)}%` }} />
           </span>
         </span>
       </div>
@@ -335,7 +335,7 @@ function LessonRow({
         </Link>
         {pr.state === 'wip' && (
           <div className="ov-lbar" aria-hidden>
-            <span style={{ width: `${Math.round(pr.frac * 100)}%` }} />
+            <span style={{ width: `${Math.round(Math.max(0, Math.min(1, pr.frac)) * 100)}%` }} />
           </div>
         )}
       </div>
@@ -585,7 +585,7 @@ export function Overview() {
 
       <details className="card">
         <summary>Course settings</summary>
-        <div className="row" style={{ marginTop: '0.75rem' }}>
+        <div className="row wrap ov-set" style={{ marginTop: '0.75rem' }}>
           <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Course name" />
           <button className="secondary" onClick={() => db.courses.update(course.id, { name: name.trim() || course.name })}>
             Rename

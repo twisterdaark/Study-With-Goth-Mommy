@@ -77,7 +77,7 @@ export function Progress() {
                 </td>
                 <td>
                   <div className="bar">
-                    <span style={{ width: `${(r.mastery ?? 0) * 100}%` }} className={r.mastery == null ? '' : r.mastery >= 0.8 ? 'good' : r.mastery >= 0.6 ? 'mid' : 'bad'} />
+                    <span style={{ width: `${Math.max(0, Math.min(1, r.mastery ?? 0)) * 100}%` }} className={r.mastery == null ? '' : r.mastery >= 0.8 ? 'good' : r.mastery >= 0.6 ? 'mid' : 'bad'} />
                   </div>
                   <span className="small muted">{pct(r.mastery)}</span>
                 </td>
@@ -94,7 +94,7 @@ export function Progress() {
           <div className="history">
             {exams.map((a) => (
               <Link key={a.id} to={`/c/${course.id}/attempt/${a.id}`} className="col" title={`${a.title}: ${pct(a.score)}`}>
-                <span style={{ height: `${Math.max(4, (a.score ?? 0) * 100)}%` }} />
+                <span style={{ height: `${Math.max(4, Math.min(100, (a.score ?? 0) * 100))}%` }} />
                 <small>{letter(a.score!)}</small>
               </Link>
             ))}
