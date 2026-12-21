@@ -28,13 +28,24 @@ export const bust: Rig = {
   lid: '#c47c78',
   // the head circle reaches both cat-ear tips (y 108 and 201) and the tops of her pigtails inside 0.9 r
   head: { pivot: { x: 540, y: 565 }, center: { x: 470, y: 370 }, r: 315 },
+  // the ends of her pigtails (the head carries the rest); her hoodie sleeves stay still
   hair: [
-    { x0: 0, y0: 430, x1: 240, y1: 1120, lag: 1 },
-    { x0: 800, y0: 400, x1: 1024, y1: 1120, lag: 1.2 },
+    { x0: 235, y0: 420, x1: 330, y1: 600, lag: 1 },
+    { x0: 600, y0: 400, x1: 700, y1: 590, lag: 1.2 },
   ],
-  chest: { l: { x: 465, y: 835 }, r: { x: 655, y: 832 }, radius: 112 },
+  chest: { l: { x: 462, y: 845 }, r: { x: 662, y: 840 }, radius: 112, rx: 100, ry: 100 },
   // the whole waving hand, fingertips to the heel of her palm (the sleeve cuff stays put)
-  hand: { pivot: { x: 350, y: 705 }, box: { x0: 280, y0: 488, x1: 440, y1: 715 } },
+  hand: {
+    pivot: { x: 350, y: 705 },
+    box: { x0: 280, y0: 488, x1: 440, y1: 715 },
+    shape: [{ x: 290, y: 548 }, { x: 310, y: 503 }, { x: 347, y: 488 }, { x: 400, y: 508 }, { x: 438, y: 582 }, { x: 420, y: 632 }, { x: 404, y: 672 }, { x: 386, y: 702 }, { x: 350, y: 714 }, { x: 322, y: 706 }, { x: 308, y: 665 }, { x: 301, y: 612 }, { x: 288, y: 575 }],
+    gap: 40,
+    follow: 0.6,
+  },
+  rigid: [
+    [{ x: 100, y: 700 }, { x: 300, y: 690 }, { x: 380, y: 740 }, { x: 385, y: 900 }, { x: 350, y: 1120 }, { x: 90, y: 1120 }],
+    [{ x: 720, y: 700 }, { x: 900, y: 690 }, { x: 960, y: 1120 }, { x: 700, y: 1120 }, { x: 690, y: 900 }],
+  ],
   torsoTop: 600,
   look: {
     c: { x: 471, y: 397 },
@@ -69,10 +80,22 @@ export const full: Rig | null = {
   skinShade: '#e6aca0',
   lid: '#c48080',
   head: { pivot: { x: 530, y: 268 }, center: { x: 505, y: 150 }, r: 185 },
-  // her left pigtail only: under the right one are her sleeve and the book, which stay rigid
-  hair: [{ x0: 368, y0: 150, x1: 400, y1: 290, lag: 1 }],
-  chest: { l: { x: 450, y: 405 }, r: { x: 570, y: 400 }, radius: 62 },
-  hand: { pivot: { x: 300, y: 392 }, box: { x0: 220, y0: 285, x1: 318, y1: 398 } },
+  // both pigtails, fading out just below their tips (her sleeve and the book below them stay still)
+  hair: [
+    { x0: 368, y0: 150, x1: 420, y1: 255, lag: 1 },
+    { x0: 630, y0: 130, x1: 690, y1: 235, lag: 1.3 },
+  ],
+  chest: { l: { x: 450, y: 405 }, r: { x: 572, y: 400 }, radius: 62, rx: 58, ry: 56 },
+  hand: {
+    pivot: { x: 300, y: 392 },
+    box: { x0: 220, y0: 285, x1: 318, y1: 398 },
+    shape: [{ x: 226, y: 300 }, { x: 262, y: 288 }, { x: 285, y: 300 }, { x: 298, y: 340 }, { x: 303, y: 395 }, { x: 285, y: 405 }, { x: 255, y: 385 }, { x: 232, y: 360 }, { x: 225, y: 330 }],
+  },
+  // her raised arm, and her other arm with the book
+  rigid: [
+    [{ x: 215, y: 400 }, { x: 330, y: 385 }, { x: 395, y: 335 }, { x: 405, y: 450 }, { x: 330, y: 600 }, { x: 240, y: 760 }, { x: 175, y: 720 }, { x: 180, y: 520 }],
+    [{ x: 640, y: 290 }, { x: 720, y: 330 }, { x: 775, y: 560 }, { x: 720, y: 760 }, { x: 520, y: 760 }, { x: 520, y: 560 }, { x: 600, y: 520 }],
+  ],
   torsoTop: 290,
   look: {
     c: { x: 503.4, y: 175.6 },
