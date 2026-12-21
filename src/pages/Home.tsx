@@ -1,41 +1,61 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Emote, SpeechBubble, VoiceButtons } from '../components/Companion'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import moon from '../assets/art/moon.svg'
 import { ConfirmButton } from '../components/Confirm'
-import { JobStatus, useJob } from '../components/Job'
-import { MommyRig } from '../components/MommyRig'
+import { JobStatus } from '../components/Job'
 import { ScenePicker } from '../components/ScenePicker'
-import { generateOutline } from '../lib/ai'
 import { inClaude } from '../lib/claude'
-import { db, deleteCourse, uid } from '../lib/db'
-import { ACCEPT, fileToMaterials, formatBytes, textToMaterial } from '../lib/files'
-import { courseStats, type HomeData, isNotes, provisionalName, recommend, type Recommendation, upNext } from '../lib/home'
+import { type Course, db, deleteCourse, type Lesson } from '../lib/db'
+import { type HomeData, nextInCourse, recommend, type Recommendation, upNext } from '../lib/home'
 import { useLine } from '../lib/lines'
 import { useMedia } from '../lib/motion'
-import { FULL } from '../lib/rigs'
+import { lessonProgress, tally } from '../lib/progress'
 import { nameOf, useSettings } from '../lib/settings'
-import { murmur, useMic } from '../lib/voice'
-import { saveOutline } from './Overview'
+import { sfx } from '../lib/sfx'
+import { useSyncStatus } from '../lib/sync'
+import { setMuted, useCompanion } from '../lib/voice'
+import { CardComposer, NewCourseModal, PlusIcon, Sheet } from './HomeCreate'
+import { useCreate } from './useCreateCourse'
+import { HerStage } from './HomeStage'
 import './home.css'
 
-// How much of her full-length picture to show: to the knees beside the panel, head and shoulders in the
-// compact row on narrow screens.
-const WIDE_VIEW = { x: 130, y: 0, w: 764, h: 1180 }
-const COMPACT_VIEW = { x: 200, y: 20, w: 600, h: 600 }
+/** A narrow pane, a phone or a tall tablet: she sits at the top and the cards stack under her (same as home.css). */
+const NARROW = '(max-width: 760px), (max-width: 1100px) and (max-aspect-ratio: 4/5)'
 
-const SUGGESTIONS: { text: string; upload?: boolean }[] = [
-  { text: 'Bode plots for my controls exam on Friday' },
-  { text: 'Make my lecture slides into a course', upload: true },
-  { text: 'Organic chemistry reactions, from the very start' },
-  { text: 'Supply and demand, explained from zero' },
-]
+/** How many courses the "Your courses" card lists before "Show all". */
+const FIRST_COURSES = 3
 
-/** How many course cards show before "Show all". */
-const FIRST_COURSES = 4
+// ---------- which cards are open (kept between visits) ----------
+
+type PanelId = 'new' | 'courses' | 'recs'
+const PANELS_KEY = 'swgm.home.panels'
+const PANEL_DEFAULTS: Record<PanelId, boolean> = { new: true, courses: true, recs: false }
+
+function usePanels() {
+  const [open, setOpen] = useState<Record<PanelId, boolean>>(() => {
+    try {
+      return { ...PANEL_DEFAULTS, ...JSON.parse(localStorage.getItem(PANELS_KEY) ?? '{}') }
+    } catch {
+      return { ...PANEL_DEFAULTS }
+    }
+  })
+  const set = (id: PanelId, v: boolean) =>
+    setOpen((o) => {
+      const next = { ...o, [id]: v }
+      try {
+        localStorage.setItem(PANELS_KEY, JSON.stringify(next))
+      } catch {
+        // private mode: it just won't be remembered
+      }
+      return next
+    })
+  return [open, set] as const
+}
 
 export function Home() {
-  const narrow = useMedia('(max-width: 760px)')
+  const narrow = useMedia(NARROW)
+  const settings = useSettings()
   const data = useLiveQuery(async (): Promise<HomeData> => {
     const [courses, units, lessons, questions, attempts] = await Promise.all([
       db.courses.orderBy('updatedAt').reverse().toArray(),
@@ -46,420 +66,351 @@ export function Home() {
     ])
     return { courses, units, lessons, questions, attempts }
   }, [])
-  // The course being built right now: shown as a card that is still filling in, and kept out of the suggestions.
+  // The course being built right now: shown as a row that is still filling in, and kept out of the suggestions.
   const [building, setBuilding] = useState('')
+  const create = useCreate(setBuilding)
+  const [open, setOpen] = usePanels()
+  const [modal, setModal] = useState<'new' | 'rooms' | null>(null)
+  const [flash, setFlash] = useState<PanelId | null>(null)
+  const greet = useLine('homeTitle')
+
+  const settled = useMemo(() => (data ? { ...data, courses: data.courses.filter((c) => c.id !== building) } : null), [data, building])
+  const next = useMemo(() => (settled ? upNext(settled) : null), [settled])
+  const recs = useMemo(() => (settled ? recommend(settled) : []), [settled])
+  // A call is about the lesson you're on, else your newest course, else anything.
+  const callAbout = next?.course ?? settled?.courses[0] ?? null
+
+  // A job started from the window shows its progress in the "New course" card, so that card opens.
+  useEffect(() => {
+    if (create.job.busy) setOpen('new', true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [create.job.busy])
+
+  const show = (id: PanelId) => {
+    setOpen(id, true)
+    setFlash(id)
+    window.setTimeout(() => document.getElementById(`hp-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60)
+    window.setTimeout(() => setFlash(null), 1300)
+  }
 
   return (
     <div className="page home">
-      <div className="home-grid">
-        <HerStage narrow={narrow} />
-        <div className="home-main">
-          <NewCourse onBuilding={setBuilding} />
-          {data && <HomeLists data={data} building={building} />}
-        </div>
+      <HomeTop onCourses={() => show('courses')} onRooms={() => setModal('rooms')} onNew={() => setModal('new')} />
+      <HerStage narrow={narrow} course={callAbout} />
+
+      <div className="hcol">
+        <Panel id="new" label="New course" open={open.new} flash={flash === 'new'} onToggle={() => setOpen('new', !open.new)}>
+          <h1 className="hn-ask">What do you want to learn next?</h1>
+          <CardComposer c={create} />
+          <JobStatus job={create.job} />
+          {create.warn.map((w, i) => (
+            <p key={i} className="notice error small">
+              {w}
+            </p>
+          ))}
+          {!inClaude && !settings.apiKey && (
+            <p className="notice small">
+              You’re using the website copy, which needs an Anthropic API key in <Link to="/settings">Settings</Link>. Open the
+              app inside Claude to use your own Claude plan instead.
+            </p>
+          )}
+          <button type="button" className="hn-ways" onClick={() => setModal('new')} data-sfx="soft">
+            <span aria-hidden>✦</span> Ideas and more ways to start
+          </button>
+          {next && <UpNext next={next} lessons={settled!.lessons} />}
+        </Panel>
+
+        <Panel id="courses" label="Your courses" open={open.courses} flash={flash === 'courses'} onToggle={() => setOpen('courses', !open.courses)}>
+          {data && <CourseList data={data} building={building} />}
+        </Panel>
+
+        <Panel id="recs" label="Recommended for you" open={open.recs} flash={flash === 'recs'} onToggle={() => setOpen('recs', !open.recs)}>
+          {recs.length ? (
+            <div className="hr-list">
+              {recs.map((r) => (
+                <RecRow key={r.id} r={r} />
+              ))}
+            </div>
+          ) : (
+            <p className="hm-empty">Once we’ve started a course, I’ll suggest what to do next: practice, flashcards, a mock exam.</p>
+          )}
+        </Panel>
       </div>
-      <HomeScenes />
+
+      {modal === 'new' && <NewCourseModal c={create} lead={`${greet} Give me a topic, a class or an exam, or hand me your notes and slides.`} onClose={() => setModal(null)} />}
+      {modal === 'rooms' && <Rooms onClose={() => setModal(null)} />}
     </div>
   )
 }
 
-/** Her, big beside the panel on wide screens; a compact portrait beside her speech bubble on narrow ones. */
-function HerStage({ narrow }: { narrow: boolean }) {
+// ---------- the round buttons at the top ----------
+
+function HomeTop({ onCourses, onRooms, onNew }: { onCourses: () => void; onRooms: () => void; onNew: () => void }) {
+  const s = useSettings()
+  const c = useCompanion()
+  const sync = useSyncStatus()
+  const me = nameOf(s)
+  const syncLabel = { connecting: 'Opening your library…', saving: 'Saving…', saved: 'Saved to your Claude account', error: 'Not saved yet, retrying', off: '' }[sync]
   return (
-    <aside className={`hs ${narrow ? 'compact' : ''}`}>
-      {!narrow && (
-        <div className="hs-say">
-          <SpeechBubble className="tail-down" />
-        </div>
-      )}
-      <div className="hs-figure">
-        <MommyRig key={narrow ? 'n' : 'w'} rig={FULL} view={narrow ? COMPACT_VIEW : WIDE_VIEW} className="hs-rig" />
-        <Emote className="full" />
-      </div>
-      {narrow ? (
-        <div className="hs-side">
-          <SpeechBubble className="tail-left" />
-          <VoiceButtons compact />
-        </div>
-      ) : (
-        <div className="hs-voice">
-          <VoiceButtons compact />
-        </div>
-      )}
-    </aside>
+    <div className="ht">
+      <Link to="/" className="ht-brand" aria-label="Study with Baddies" title={syncLabel || 'Study with Baddies'}>
+        <img src={moon} alt="" />
+        <span className="ht-name">Study with Baddies</span>
+        {sync !== 'off' && <span className={`ht-sync ${sync}`} aria-label={syncLabel} />}
+      </Link>
+      <nav className="ht-icons" aria-label="Home">
+        <button type="button" className="ht-btn" onClick={onCourses} title="Your courses" aria-label="Your courses" data-sfx="soft">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>
+            <path d="M5 4.5v15M9 4.5v15M13.2 5.2l3.9 14.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <path d="M3.5 19.5h17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
+        <button type="button" className="ht-btn" onClick={onRooms} title="Where shall we study?" aria-label="Change the room" data-sfx="soft">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>
+            <path d="M5 20V10a7 7 0 0 1 14 0v10z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M12 3v17M5 13h14" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </button>
+        {c.voiceAvailable && (
+          <button
+            type="button"
+            className={`ht-btn ${s.muted ? 'off' : ''}`}
+            data-sfx-off
+            onClick={() => {
+              sfx.toggle(s.muted)
+              setMuted(!s.muted)
+            }}
+            title={s.muted ? `Unmute ${me}` : `Mute ${me}`}
+            aria-label={s.muted ? `Unmute ${me}` : `Mute ${me}`}
+            aria-pressed={s.muted}
+          >
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>
+              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+              {s.muted ? (
+                <path d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+              ) : (
+                <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+              )}
+            </svg>
+          </button>
+        )}
+        <Link className="ht-btn" to="/settings" title="Settings" aria-label="Settings" data-sfx="soft">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
+            <path
+              d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </svg>
+          {!inClaude && !s.apiKey && <span className="ht-dot" title="API key needed" />}
+        </Link>
+        <button type="button" className="ht-btn ht-new" onClick={onNew} title="New course" aria-label="New course" data-sfx="soft">
+          <PlusIcon size={20} />
+        </button>
+      </nav>
+    </div>
   )
 }
 
-// ---------- the new-course box ----------
+// ---------- a floating card with a label and a chevron that folds it away ----------
 
-function NewCourse({ onBuilding }: { onBuilding: (id: string) => void }) {
-  const settings = useSettings()
-  const nav = useNavigate()
-  const job = useJob()
-  const greet = useLine('homeTitle')
-  const [text, setText] = useState('')
-  const [files, setFiles] = useState<File[]>([])
-  const [drag, setDrag] = useState(false)
-  const [warn, setWarn] = useState<string[]>([])
-  const area = useRef<HTMLTextAreaElement>(null)
-  const picker = useRef<HTMLInputElement>(null)
-  const alive = useRef(true)
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
-  const mic = useMic((t) => setText((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)))
-
-  // The box grows with what you type or paste, up to about half the screen.
-  useLayoutEffect(() => {
-    const el = area.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight + 2, Math.max(160, window.innerHeight * 0.45))}px`
-  }, [text])
-
-  const addFiles = (list: FileList | File[] | null) => {
-    const add = Array.from(list ?? [])
-    if (!add.length) return
-    setFiles((f) => [...f, ...add.filter((a) => !f.some((x) => x.name === a.name && x.size === a.size))])
-    area.current?.focus()
-  }
-
-  const ready = !!(text.trim() || files.length) && !job.busy
-  const submit = () => {
-    if (!ready) return
-    if (mic.listening) mic.toggle()
-    const raw = text.trim()
-    const notes = isNotes(raw)
-    // A short line is the topic (and the course's source when there are no files); long text is notes.
-    const topic = notes ? '' : raw
-    const picked = files
-    const name = provisionalName(raw, picked)
-    setWarn([])
-    murmur('thinking', 'thinking')
-    const label = picked.length
-      ? `Reading ${picked.length === 1 ? picked[0].name : `${picked.length} files`} and building your course`
-      : notes
-        ? 'Reading your notes and building your course'
-        : `Building “${name}”`
-    void job.run(label, async (opts) => {
-      const id = uid()
-      const now = Date.now()
-      await db.courses.add({ id, name, description: topic, overview: '', createdAt: now, updatedAt: now })
-      onBuilding(id)
-      try {
-        if (notes) await db.materials.add(textToMaterial('Pasted notes', raw, id))
-        const errs: string[] = []
-        for (const f of picked) {
-          try {
-            await db.materials.bulkAdd(await fileToMaterials(f, id))
-          } catch (e) {
-            errs.push(e instanceof Error ? e.message : String(e))
-          }
-        }
-        setWarn(errs)
-        const materials = await db.materials.where({ courseId: id }).sortBy('addedAt')
-        if (!materials.length && !topic) throw new Error("I couldn't read any of those files. Try PDF, PowerPoint, Word, photos or text.")
-        // With files, what you typed is a note on them; without, it is the whole topic.
-        const outline = await generateOutline(materials, materials.length ? topic : '', opts, { name, description: topic })
-        await saveOutline(id, outline)
-        const title = outline.courseTitle.trim()
-        if (title && title.length <= 80) await db.courses.update(id, { name: title })
-      } catch (e) {
-        // Nothing half-built is left behind; what you typed and picked stays in the box to try again.
-        await deleteCourse(id)
-        throw e
-      } finally {
-        onBuilding('')
-      }
-      setText('')
-      setFiles([])
-      murmur('pleased', 'proud', { speak: false })
-      if (alive.current) nav(`/c/${id}`)
-    })
-  }
-
+function Panel({ id, label, open, flash, onToggle, children }: { id: PanelId; label: string; open: boolean; flash: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <section className="hp">
-      <p className="eyebrow">New course</p>
-      <h1 className="hp-title">What do you want to learn next?</h1>
-      <p className="hp-lead">
-        {greet} Give me a topic, a class or an exam, or hand me your notes and slides, and I’ll build you a course we can
-        study together.
-      </p>
-
-      <form
-        className={`hc ${drag ? 'over' : ''} ${job.busy ? 'busy' : ''}`}
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
-        onDragOver={(e) => {
-          e.preventDefault()
-          setDrag(true)
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDrag(false)
-          addFiles(e.dataTransfer.files)
-        }}
-      >
-        <textarea
-          ref={area}
-          className="hc-input"
-          rows={2}
-          value={text}
-          disabled={job.busy}
-          aria-label="What do you want to learn?"
-          placeholder={
-            mic.listening
-              ? 'Speak, and your words appear here…'
-              : files.length
-                ? 'Anything I should know? e.g. “Midterm covers weeks 1-6” (optional)'
-                : 'Type a topic, class or exam, or paste your notes…'
-          }
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              submit()
-            }
-          }}
-          onPaste={(e) => {
-            if (e.clipboardData.files.length) {
-              e.preventDefault()
-              addFiles(e.clipboardData.files)
-            }
-          }}
-        />
-        {files.length > 0 && (
-          <div className="hc-files">
-            {files.map((f, i) => (
-              <span key={`${f.name}-${f.size}`} className="hc-file">
-                <FileGlyph name={f.name} />
-                <span className="clamp1">{f.name}</span>
-                <span className="muted">{formatBytes(f.size)}</span>
-                <button
-                  type="button"
-                  className="chip-x"
-                  aria-label={`Remove ${f.name}`}
-                  disabled={job.busy}
-                  onClick={() => setFiles((all) => all.filter((_, j) => j !== i))}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        {mic.listening && (
-          <p className="listening hc-listening">
-            <span className="rec-dot" /> Listening… {mic.partial && <em>{mic.partial}</em>}
-          </p>
-        )}
-        <div className="hc-tools">
-          {mic.available && (
-            <button
-              type="button"
-              className={`icon-btn hc-tool ${mic.listening ? 'on' : ''}`}
-              aria-pressed={mic.listening}
-              title={mic.listening ? 'Stop listening' : 'Say it instead of typing'}
-              onClick={mic.toggle}
-              disabled={job.busy}
-            >
-              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
-                <rect x="9" y="3" width="6" height="11" rx="3" fill={mic.listening ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" />
-                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-              {mic.listening ? 'Stop' : 'Record'}
-            </button>
-          )}
-          <button type="button" className="icon-btn hc-tool" title="Add files or photos" onClick={() => picker.current?.click()} disabled={job.busy}>
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
-              <path
-                d="M20.5 11.5 12.6 19.4a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            Upload
-          </button>
-          <input
-            ref={picker}
-            type="file"
-            multiple
-            accept={ACCEPT}
-            hidden
-            onChange={(e) => {
-              addFiles(e.target.files)
-              e.target.value = ''
-            }}
-          />
-          <span className="grow hc-hint">{drag ? 'Drop to add' : ''}</span>
-          <button type="submit" className="hc-send" disabled={!ready} aria-label="Build my course" title="Build my course (Enter)" data-sfx="sparkle">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
-              <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </div>
-      </form>
-
-      <JobStatus job={job} />
-      {warn.map((w, i) => (
-        <p key={i} className="notice error small">
-          {w}
-        </p>
-      ))}
-      {!inClaude && !settings.apiKey && (
-        <p className="notice small">
-          You’re using the website copy, which needs an Anthropic API key in <Link to="/settings">Settings</Link>. Open the
-          app inside Claude to use your own Claude plan instead.
-        </p>
-      )}
-
-      <div className="hc-chips" aria-label="Ideas">
-        {SUGGESTIONS.map((s) => (
-          <button
-            key={s.text}
-            type="button"
-            className="hc-chip"
-            disabled={job.busy}
-            data-sfx="soft"
-            onClick={() => {
-              if (s.upload) return picker.current?.click()
-              setText(s.text)
-              area.current?.focus()
-            }}
-          >
-            <span aria-hidden>{s.upload ? '⇪' : '✦'}</span> {s.text}
-          </button>
-        ))}
+    <section id={`hp-${id}`} className={`hpanel hpanel-${id} ${open ? 'open' : ''} ${flash ? 'flash' : ''}`}>
+      <button type="button" className="hpanel-head" aria-expanded={open} aria-controls={`hpb-${id}`} onClick={onToggle} data-sfx="soft">
+        <span className="hpanel-label">{label}</span>
+        <svg className="hpanel-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+          <path d="M6.5 14.5 12 9l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div className="hpanel-body" id={`hpb-${id}`} inert={!open}>
+        <div className="hpanel-in">{children}</div>
       </div>
     </section>
   )
 }
 
-function FileGlyph({ name }: { name: string }) {
-  const e = name.split('.').pop()?.toLowerCase() ?? ''
-  const label = ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(e) ? 'IMG' : e.slice(0, 4).toUpperCase() || 'FILE'
+// ---------- up next ----------
+
+function UpNext({ next, lessons }: { next: NonNullable<ReturnType<typeof upNext>>; lessons: Lesson[] }) {
+  // The lesson as stored now (upNext may have been worked out from an older copy).
+  const lesson = lessons.find((l) => l.id === next.lesson.id) ?? next.lesson
+  const p = lessonProgress(lesson)
+  const going = next.started || p.state === 'wip'
+  const to = `/c/${next.course.id}/lesson/${lesson.id}`
   return (
-    <span className="hc-file-kind" aria-hidden>
-      {label}
-    </span>
+    <div className="hn" aria-label="Up next">
+      <span className="hn-mark" aria-hidden>
+        {going ? '❧' : '✦'}
+      </span>
+      <div className="hn-text">
+        <p className="hn-line">
+          <span className="hn-k">Up next</span>{' '}
+          <Link className="hn-title" to={to}>
+            {lesson.title}
+          </Link>
+        </p>
+        <p className="hn-sub">
+          {going && p.state === 'wip' && <span className="hn-part">{p.label}</span>}
+          <span className="clamp1">
+            {next.unit.title} · {next.course.name}
+          </span>
+        </p>
+      </div>
+      <Link className="hn-go" to={to} data-sfx="page">
+        {going ? 'Continue' : 'Start'} <span aria-hidden>→</span>
+      </Link>
+    </div>
   )
 }
 
-// ---------- up next, your courses, recommended ----------
+// ---------- your courses ----------
 
-function HomeLists({ data, building }: { data: HomeData; building: string }) {
+function CourseList({ data, building }: { data: HomeData; building: string }) {
   const emptyLine = useLine('homeEmpty')
   const [all, setAll] = useState(false)
-  const stats = useMemo(() => courseStats(data), [data])
-  const settled = useMemo(() => ({ ...data, courses: data.courses.filter((c) => c.id !== building) }), [data, building])
-  const next = useMemo(() => upNext(settled), [settled])
-  const recs = useMemo(() => recommend(settled), [settled])
+  const byCourse = useMemo(() => {
+    const m = new Map<string, Lesson[]>()
+    for (const l of data.lessons) m.set(l.courseId, [...(m.get(l.courseId) ?? []), l])
+    return m
+  }, [data])
+  const unitCount = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const u of data.units) m.set(u.courseId, (m.get(u.courseId) ?? 0) + 1)
+    return m
+  }, [data])
   const shown = all ? data.courses : data.courses.slice(0, FIRST_COURSES)
 
+  if (!data.courses.length) return <p className="hm-empty">{emptyLine}</p>
   return (
     <>
-      {next && (
-        <section className="hn" aria-label="Up next">
-          <span className="hn-mark" aria-hidden>
-            {next.started ? '❧' : '✦'}
-          </span>
-          <div className="hn-text">
-            <p className="eyebrow">{next.started ? 'Pick up where we stopped' : 'Up next'}</p>
-            <Link className="hn-title" to={`/c/${next.course.id}/lesson/${next.lesson.id}`}>
-              {next.lesson.title}
-            </Link>
-            <span className="muted small clamp1">
-              {next.course.name} · Unit {next.unitIndex + 1}: {next.unit.title}
-            </span>
-          </div>
-          <Link className="btn hn-go" to={`/c/${next.course.id}/lesson/${next.lesson.id}`} data-sfx="page">
-            {next.started ? 'Continue' : 'Start'} <span aria-hidden>→</span>
-          </Link>
-        </section>
-      )}
-
-      <section className="home-section">
-        <div className="hl-head">
-          <h2 className="section-title">Your courses</h2>
-          {data.courses.length > FIRST_COURSES && (
-            <button className="ghost small hl-all" onClick={() => setAll(!all)} aria-expanded={all}>
-              {all ? 'Show fewer' : `Show all ${data.courses.length}`}
-            </button>
-          )}
-        </div>
-        {data.courses.length === 0 && (
-          <div className="empty card">
-            <p className="muted">{emptyLine}</p>
-          </div>
-        )}
-        <div className="grid hl-courses">
-          {shown.map((c) => {
-            const k = stats[c.id] ?? { lessons: 0, done: 0, questions: 0, units: 0 }
-            const pct = k.lessons ? Math.round((k.done / k.lessons) * 100) : 0
-            const busy = c.id === building
-            return (
-              <article key={c.id} className={`card course-card ${busy ? 'building' : ''}`} aria-busy={busy}>
-                {!busy && <Link className="cc-cover" to={`/c/${c.id}`} aria-label={`Open ${c.name}`} data-sfx="page" />}
-                <h3 className="cc-name">{c.name}</h3>
-                {busy ? (
-                  <p className="muted small cc-sub">Building the units and lessons…</p>
-                ) : (
-                  c.overview && <p className="muted small clamp cc-sub">{c.overview}</p>
-                )}
-                <div className="cc-progress">
-                  <span>{busy ? 'Writing the outline' : `${k.done} of ${k.lessons} lesson${k.lessons === 1 ? '' : 's'} done`}</span>
-                  {!busy && <span className="muted">{pct}%</span>}
-                </div>
-                <div className={`bar wide cc-bar ${busy ? 'cc-wait' : ''}`}>
-                  <span style={{ width: busy ? '35%' : `${pct}%` }} className={busy ? '' : 'good'} />
-                </div>
-                <div className="row course-meta">
-                  <span className="small muted grow">
-                    {busy ? 'Lessons appear here when she’s done' : `${k.lessons} lesson${k.lessons === 1 ? '' : 's'} · ${k.questions} question${k.questions === 1 ? '' : 's'}`}
-                  </span>
-                  {!busy && (
-                    <span className="cc-del">
-                      <ConfirmButton className="ghost small cc-del-btn" ask={`Delete “${c.name}”?`} yes="Delete" onConfirm={() => deleteCourse(c.id)}>
-                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden>
-                          <path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                        <span className="sr-only">Delete {c.name}</span>
-                      </ConfirmButton>
-                    </span>
-                  )}
-                  <span className="go" aria-hidden>
-                    ›
-                  </span>
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      </section>
-
-      {recs.length > 0 && (
-        <section className="home-section">
-          <h2 className="section-title">Recommended for you</h2>
-          <div className="grid hr-grid">
-            {recs.map((r) => (
-              <RecCard key={r.id} r={r} />
-            ))}
-          </div>
-        </section>
+      <ul className="hm-list">
+        {shown.map((c, i) => (
+          <CourseRow key={c.id} c={c} i={i} data={data} lessons={byCourse.get(c.id) ?? []} units={unitCount.get(c.id) ?? 0} busy={c.id === building} />
+        ))}
+      </ul>
+      {data.courses.length > FIRST_COURSES && (
+        <button type="button" className="hm-all" onClick={() => setAll(!all)} aria-expanded={all} data-sfx="soft">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
+            <path d="M3.5 6.5c2.8-1.2 5.6-1.2 8.5.5v12c-2.9-1.7-5.7-1.7-8.5-.5zM20.5 6.5c-2.8-1.2-5.6-1.2-8.5.5v12c2.9-1.7 5.7-1.7 8.5-.5z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
+          {all ? 'Show fewer' : `Show all ${data.courses.length}`}
+        </button>
       )}
     </>
   )
 }
+
+function CourseRow({ c, i, data, lessons, units, busy }: { c: Course; i: number; data: HomeData; lessons: Lesson[]; units: number; busy: boolean }) {
+  const [menu, setMenu] = useState(false)
+  const t = tally(lessons)
+  const frac = t.total ? lessons.reduce((s, l) => s + lessonProgress(l).frac, 0) / t.total : 0
+  const next = busy ? null : nextInCourse(data, c)
+  const sub = busy
+    ? 'Building the units and lessons…'
+    : next
+      ? `${next.lesson.title} · ${next.unit.title}`
+      : units === 0
+        ? 'No lessons yet: open it to finish setting it up'
+        : 'Every lesson done'
+  return (
+    <li className={`hm-row ${busy ? 'building' : ''} ${menu ? 'menu-open' : ''}`} style={{ animationDelay: `${0.04 * i}s` }} aria-busy={busy}>
+      {!busy && <Link className="hm-cover" to={`/c/${c.id}`} aria-label={`Open ${c.name}`} data-sfx="page" />}
+      <span className="hm-icon" aria-hidden>
+        {busy ? '✧' : t.total && t.done === t.total ? '✓' : '❧'}
+      </span>
+      <div className="hm-text">
+        <span className="hm-name clamp1">{c.name}</span>
+        <span className="hm-sub clamp1">{sub}</span>
+        <span className="hm-meta">
+          {busy ? (
+            'Writing the outline'
+          ) : (
+            <>
+              {t.done} of {t.total} lesson{t.total === 1 ? '' : 's'} done
+              {t.wip > 0 && <span className="hm-wip"> · {t.wip} in progress</span>}
+            </>
+          )}
+        </span>
+        <span className={`hm-bar ${busy ? 'wait' : ''}`} aria-hidden>
+          <span style={{ width: busy ? '35%' : `${Math.round(frac * 100)}%` }} />
+        </span>
+      </div>
+      {!busy && (
+        <RowMenu open={menu} setOpen={setMenu} name={c.name}>
+          <Link className="hm-menu-item" to={`/c/${c.id}/materials`} data-sfx="page">
+            Materials
+          </Link>
+          <Link className="hm-menu-item" to={`/c/${c.id}/progress`} data-sfx="page">
+            Progress
+          </Link>
+          <ConfirmButton className="hm-menu-item danger cc-del-btn" ask={`Delete “${c.name}”?`} yes="Delete" onConfirm={() => deleteCourse(c.id)}>
+            Delete course
+          </ConfirmButton>
+        </RowMenu>
+      )}
+    </li>
+  )
+}
+
+/** The ⋯ on a course row: its actions slide over the row. Closes on a click elsewhere or Escape. */
+function RowMenu({ open, setOpen, name, children }: { open: boolean; setOpen: (v: boolean) => void; name: string; children: ReactNode }) {
+  const btn = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (!box.current?.contains(t) && !btn.current?.contains(t)) setOpen(false)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      btn.current?.focus()
+    }
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open, setOpen])
+  return (
+    <>
+      {open && (
+        <div className="hm-menu" role="group" aria-label={`${name}: more`} ref={box}>
+          {children}
+        </div>
+      )}
+      <button
+        ref={btn}
+        type="button"
+        className="hm-more"
+        aria-expanded={open}
+        aria-label={open ? 'Close' : `More for ${name}`}
+        title={open ? 'Close' : 'More'}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? (
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+            <path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+            <circle cx="6" cy="12" r="1.6" fill="currentColor" />
+            <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+            <circle cx="18" cy="12" r="1.6" fill="currentColor" />
+          </svg>
+        )}
+      </button>
+    </>
+  )
+}
+
+// ---------- recommended ----------
 
 const REC_GLYPH: Record<Recommendation['kind'], string> = {
   practise: '✎',
@@ -470,31 +421,35 @@ const REC_GLYPH: Record<Recommendation['kind'], string> = {
   setup: '✦',
 }
 
-function RecCard({ r }: { r: Recommendation }) {
+function RecRow({ r }: { r: Recommendation }) {
   return (
-    <Link to={r.to} className={`card rec rec-${r.kind}`} data-sfx="page">
-      <span className="rec-head">
-        <span className="rec-glyph" aria-hidden>
-          {REC_GLYPH[r.kind]}
-        </span>
-        <span className="eyebrow">{r.tag}</span>
+    <Link to={r.to} className={`rec rec-${r.kind}`} data-sfx="page">
+      <span className="rec-glyph" aria-hidden>
+        {REC_GLYPH[r.kind]}
       </span>
-      <strong className="rec-title">{r.title}</strong>
-      <span className="muted small rec-why">{r.why}</span>
-      <span className="go rec-go" aria-hidden>
+      <span className="rec-text">
+        <span className="rec-tag">{r.tag}</span>
+        <strong className="rec-title">{r.title}</strong>
+        <span className="rec-why">{r.why}</span>
+      </span>
+      <span className="rec-go" aria-hidden>
         ›
       </span>
     </Link>
   )
 }
 
-function HomeScenes() {
-  const settings = useSettings()
+// ---------- the room picker ----------
+
+function Rooms({ onClose }: { onClose: () => void }) {
+  const s = useSettings()
   return (
-    <section className="home-section">
-      <h2 className="section-title">Where shall we study?</h2>
-      <p className="muted small">Pick a room. It fills the background, and {nameOf(settings)} sits in it with you.</p>
-      <ScenePicker />
-    </section>
+    <Sheet label="Where shall we study?" onClose={onClose} className="rooms">
+      <div className="rooms-in">
+        <h2 className="nm-title">Where shall we study?</h2>
+        <p className="nm-lead">Pick a room. It fills the background, and {nameOf(s)} sits in it with you.</p>
+        <ScenePicker />
+      </div>
+    </Sheet>
   )
 }
