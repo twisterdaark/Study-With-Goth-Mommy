@@ -26,7 +26,7 @@ Default model is Claude Opus 5.5; Sonnet 5.5 and Haiku 5.5 are cheaper options i
 ## Use it
 
 The app is deployed to GitHub Pages from `main`:
-`https://twisterdaark.github.io/study-with-goth-mommy/`
+`https://twisterdaark.github.io/Study-With-Goth-Mommy/`
 
 Run it locally:
 
