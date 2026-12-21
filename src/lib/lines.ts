@@ -566,12 +566,22 @@ export function petPack(pack: 1 | 2): string[] {
 }
 
 /** Fills {you} and {me} in any text (used for room lines). */
+/** Puts the student's name (or pet name) in. With neither (plain tutor, no name set) the name and its comma go away:
+ *  "Hi, {you}. What's up?" becomes "Hi. What's up?", never "Hi, . What's up?". */
+export function noName(text: string, you: string): string {
+  if (you) return text.replace(/\{you,\}/g, `, ${you}`).replace(/\{you\}/g, you)
+  return text
+    .replace(/\{you,\}/g, '')
+    .replace(/,\s*\{you\}/g, '')
+    .replace(/\{you\},?\s*/g, '')
+}
+
 export function fill(text: string): string {
   const s = getSettings()
   const bank = s.persona === 'plain' ? PLAIN : BANKS[s.girl]
   const pet = pickFrom(`${s.girl}-pet`, petsOf(bank))
   const you = s.studentName.trim() || pet
-  return text.replace(/\{you\}/g, you).replace(/\{me\}/g, nameOf(s))
+  return noName(text, you).replace(/\{me\}/g, nameOf(s))
 }
 
 /** A line for the current girl (or the plain tutor), with {you}, {me}, {n} and {score} filled in. */
@@ -588,9 +598,7 @@ export function line(key: LineKey, vars: { n?: number | string; score?: string; 
   const student = s.studentName.trim()
   const pet = pickFrom(`${s.girl}-pet`, petsOf(bank))
   const you = student && (plain || Math.random() < 0.5) ? student : pet || student
-  return pickFrom(`${s.girl}-${plain}-${key}`, options)
-    .replace(/\{you,\}/g, you ? `, ${you}` : '')
-    .replace(/\{you\}/g, you)
+  return noName(pickFrom(`${s.girl}-${plain}-${key}`, options), you)
     .replace(/\{me\}/g, nameOf(s))
     .replace(/\{n\}/g, String(vars.n ?? ''))
     .replace(/\{score\}/g, vars.score ?? '')

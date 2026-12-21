@@ -650,7 +650,10 @@ function RigCanvas({
       cancelAnimationFrame(raf)
       io.disconnect()
       document.removeEventListener('visibilitychange', vis)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      // Free the GPU context only once the canvas is really gone: React's development double-run reuses it.
+      window.setTimeout(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }, 0)
     }
   }, [rig, v.x, v.y, v.w, v.h])
 
