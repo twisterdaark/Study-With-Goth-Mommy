@@ -99,7 +99,8 @@
 .fs-link:hover > span[aria-hidden]:last-child { transform: translateX(3px); }
 
 @media (max-width: 560px) {
-  .fs-intro { grid-template-columns: 1fr; gap: 0.9rem; padding: 1.2rem 1.1rem; }
+  .fs-intro { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; padding: 1.2rem 1.1rem; }
+  .fs-features { grid-template-columns: minmax(0, 1fr); }
   .fs-sigil { width: 70px; height: 70px; font-size: 2.7rem; }
   .fs-intro-title { font-size: 1.6rem; }
   .fs-tools { position: relative; top: auto; padding: 0.7rem 0.75rem; }

@@ -189,6 +189,12 @@ a.rw-meter.dock:hover { border-color: rgba(240, 182, 200, 0.5); transform: trans
 
 @media (max-width: 560px) {
   .rw-toasts { top: 58px; }
+  /* phones: a slimmer toast covers less of the page under it */
+  .rw-toast { gap: 0.55rem; padding: 0.5rem 0.6rem 0.55rem; border-radius: 14px; }
+  .rw-toast-ico { width: 32px; height: 32px; }
+  .rw-toast-ico svg { width: 18px; height: 18px; }
+  .rw-toast p { font-size: 0.98rem; line-height: 1.3; }
+  .rw-toast p.rw-toast-note { font-size: 0.8rem; }
   .rw-pops { top: 62px; right: 12px; }
   .rw-panel-head { gap: 0.8rem; }
   .rw-big-heart svg { width: 74px; height: 74px; }

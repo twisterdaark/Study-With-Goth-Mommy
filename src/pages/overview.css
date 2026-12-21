@@ -193,3 +193,7 @@ ol.lessons.ov-lessons { list-style: none; padding: 0; margin: 0.6rem 0 0; gap: 0
 .ov-lside .ov-badge { margin-top: 0; }
 .ov-lside .ql-pill { background: rgba(30, 18, 40, 0.85); }
 .ov-uquiz { margin: 0.7rem 0 0.1rem; }
+/* Course settings: the name box takes the room, the buttons keep their words (they wrap below on a phone) */
+.ov-set > input { flex: 1 1 14rem; min-width: 0; }
+.ov-set > button { flex: none; }
+.ov-set > .confirm { flex: 0 1 auto; min-width: 0; max-width: 100%; }

@@ -385,7 +385,7 @@ function CourseRow({ c, i, data, lessons, units, busy }: { c: Course; i: number;
           )}
         </span>
         <span className={`hm-bar ${busy ? 'wait' : ''}`} aria-hidden>
-          <span style={{ width: busy ? '35%' : `${Math.round(frac * 100)}%` }} />
+          <span style={{ width: busy ? '35%' : `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%` }} />
         </span>
       </div>
       {!busy && (
