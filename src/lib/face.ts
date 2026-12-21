@@ -1,6 +1,6 @@
 // Her face drawings: eyes, lids, lips, blush and little effects (hearts, sparkles, Zzz), redrawn over the picture in
 // picture pixels for blinks, expressions and talking. Colours come from the current look's palette.
-import { heartPath, type Palette } from './looks'
+import { heartPath, mixHex, type Palette } from './looks'
 import type { Feature, Pt, Rig } from './rigs'
 import type { Mood, MouthShape } from './voice'
 
@@ -282,11 +282,19 @@ function drawEye(ctx: Ctx, rig: Rig, e: Feature, kind: Eyes, outer: 1 | -1, pal:
 }
 
 // ---------- mouth ----------
+// Her lips are drawn the way her picture paints them: a dark line where they part with little flicks at the corners, a
+// thin upper lip with a cupid's bow, a fuller lower lip with one soft shine on it, and (when she opens) a shaded mouth
+// with a hint of upper teeth and tongue. Every size is a share of the painted mouth's width (`w`), so the drawn mouth
+// is as wide as her own and never opens wider than her face allows.
 
 function hideLips(ctx: Ctx, w: number, h: number, pal: Palette) {
   ctx.save()
   ctx.filter = 'blur(1.6px)'
-  ctx.fillStyle = pal.skin
+  const g = ctx.createRadialGradient(0, h * 0.06, 1, 0, h * 0.06, w * 0.62)
+  g.addColorStop(0, pal.skin)
+  g.addColorStop(0.75, pal.skin)
+  g.addColorStop(1, mixHex(pal.skin, pal.skinShade, 0.5))
+  ctx.fillStyle = g
   ctx.beginPath()
   ctx.ellipse(0, h * 0.06, w * 0.6, h * 0.78, 0, 0, Math.PI * 2)
   ctx.fill()
@@ -308,45 +316,281 @@ function shine(ctx: Ctx, pal: Palette, x: number, y: number, rx: number, ry: num
   ctx.fill()
 }
 
-/** Closed lips along a mouth line from (x0, y0) to (x1, y1) that bows by `bow` (negative = smiles). */
-function closedLips(ctx: Ctx, pal: Palette, x0: number, y0: number, x1: number, y1: number, bow: number, lipT: number, lipB: number) {
-  const mx = (x0 + x1) / 2
-  const my = (y0 + y1) / 2 + bow
-  // lower lip
+/** The line art of her lips: dark, a touch warmer than her lip colour. */
+const inkOf = (pal: Palette) => mixHex(pal.lipTop, '#1a070d', 0.72)
+
+/** A mouth, in shares of the painted mouth's width. Corners at x = ±hw; y grows down from the parting line. */
+interface MouthGeo {
+  hw: number
+  /** Corner heights (negative = raised, a smile). */
+  yl: number
+  yr: number
+  /** How far the opening drops at the middle (0 = closed lips). */
+  gap: number
+  /** Upper and lower lip thickness at their fullest. */
+  tU: number
+  tL: number
+  /** Roundness of the top and bottom of the opening (1 = gentle curve, 0.5 = round like an oval). */
+  pT: number
+  pB: number
+  /** How far the middle of the parting line sits below the corners' line. */
+  sag: number
+  /** Share of the opening above the parting line (an 'o' opens up as well as down). */
+  up: number
+  /** Upper teeth showing (height), tongue on/off. */
+  teeth: number
+  tongue: boolean
+  /** Little dark flicks at the corners of a smile. */
+  flick: number
+}
+
+const N = 28
+const bump = (s: number, p: number) => Math.pow(Math.max(0, 1 - (2 * s - 1) ** 2), p)
+
+function drawLips(ctx: Ctx, pal: Palette, w: number, m: MouthGeo) {
+  const hw = m.hw * w
+  const X = (s: number) => -hw + 2 * hw * s
+  const corner = (s: number) => m.yl * w + (m.yr - m.yl) * w * s
+  // the parting line (top of the opening) and the bottom of the opening
+  const T = (s: number) => corner(s) + m.sag * w * bump(s, 1)
+  const topOf = (s: number) => T(s) - m.up * m.gap * w * bump(s, m.pT)
+  const B = (s: number) => T(s) + (1 - m.up) * m.gap * w * bump(s, m.pB)
+  // upper lip: fullest either side of a little dip in the middle (the cupid's bow)
+  const U = (s: number) => topOf(s) - m.tU * w * bump(s, 0.6) * (1 - 0.32 * Math.exp(-(((s - 0.5) / 0.075) ** 2)))
+  const L = (s: number) => B(s) + m.tL * w * bump(s, 0.75)
+  const pts = (f: (s: number) => number, rev = false) => {
+    const out: [number, number][] = []
+    for (let i = 0; i <= N; i++) {
+      const s = rev ? 1 - i / N : i / N
+      out.push([X(s), f(s)])
+    }
+    return out
+  }
+  const trace = (a: [number, number][], move = true) => {
+    a.forEach(([x, y], i) => (i === 0 && move ? ctx.moveTo(x, y) : ctx.lineTo(x, y)))
+  }
+  const ink = inkOf(pal)
+  const open = m.gap * w > 0.6
+  const ymid = T(0.5)
+  // a round mouth ('o', a yawn) is ringed by her lips all the way round: the opening pushed out along its normals
+  const ring = m.up > 0.2
+  let rim: [number, number][] = []
+  if (ring) {
+    const poly = [...pts(topOf), ...pts(B, true).slice(1, -1)]
+    const n = poly.length
+    const cy = (topOf(0.5) + B(0.5)) / 2
+    const tc = Math.min(m.tU, m.tL) * 0.45
+    rim = poly.map(([x, y], i) => {
+      const [x0, y0] = poly[(i - 1 + n) % n]
+      const [x1, y1] = poly[(i + 1) % n]
+      let nx = y1 - y0
+      let ny = -(x1 - x0)
+      const l = Math.hypot(nx, ny) || 1
+      nx /= l
+      ny /= l
+      if (nx * x + ny * (y - cy) < 0) {
+        nx = -nx
+        ny = -ny
+      }
+      const top = i <= N
+      const sv = top ? i / N : 1 - (i - N) / N
+      const full = top ? m.tU * (1 - 0.3 * Math.exp(-(((sv - 0.5) / 0.08) ** 2))) : m.tL
+      const t = w * (tc + (full - tc) * bump(sv, 0.8))
+      return [x + nx * t, y + ny * t]
+    })
+    ctx.save()
+    ctx.filter = 'blur(0.45px)'
+    ctx.beginPath()
+    trace(rim)
+    ctx.closePath()
+    const y0 = topOf(0.5) - m.tU * w
+    const y1 = B(0.5) + m.tL * w
+    const g = ctx.createLinearGradient(0, y0, 0, y1)
+    g.addColorStop(0, mixHex(pal.lipTop, pal.lipLow[1], 0.3))
+    g.addColorStop(0.3, pal.lipTop)
+    g.addColorStop(0.55, pal.lipLow[0])
+    g.addColorStop(0.85, pal.lipLow[1])
+    g.addColorStop(1, pal.lipLow[2])
+    ctx.fillStyle = g
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // the open mouth: dark at the top, warmer toward the tongue
+  if (open) {
+    ctx.save()
+    ctx.beginPath()
+    trace(pts(topOf))
+    trace(pts(B, true), false)
+    ctx.closePath()
+    const g = ctx.createLinearGradient(0, ymid, 0, B(0.5))
+    g.addColorStop(0, mixHex('#2a0910', pal.lipTop, 0.12))
+    g.addColorStop(1, mixHex('#6a1f2c', pal.lipLow[0], 0.25))
+    ctx.fillStyle = g
+    ctx.fill()
+    ctx.clip()
+    const gap = B(0.5) - topOf(0.5)
+    if (m.tongue && gap > w * 0.07) {
+      // the tongue, resting low and soft-edged
+      const ty = B(0.5) + gap * 0.06
+      const tg = ctx.createLinearGradient(0, ty - gap * 0.4, 0, ty + gap * 0.1)
+      tg.addColorStop(0, '#9c3a4c')
+      tg.addColorStop(1, '#c9606f')
+      ctx.save()
+      ctx.filter = 'blur(0.7px)'
+      ctx.fillStyle = tg
+      ctx.beginPath()
+      ctx.ellipse(0, ty, hw * 0.6, gap * 0.4, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    if (m.teeth > 0) {
+      // a row of upper teeth under the lip, softly shaded where they meet the dark
+      const th = Math.min(m.teeth * w, gap * 0.45)
+      ctx.beginPath()
+      const s0 = 0.1
+      for (let i = 0; i <= N; i++) {
+        const s = s0 + ((1 - 2 * s0) * i) / N
+        const y = topOf(s) - 1
+        if (i === 0) ctx.moveTo(X(s), y)
+        else ctx.lineTo(X(s), y)
+      }
+      for (let i = N; i >= 0; i--) {
+        const s = s0 + ((1 - 2 * s0) * i) / N
+        ctx.lineTo(X(s), topOf(s) + th * bump((s - s0) / (1 - 2 * s0), 0.3))
+      }
+      ctx.closePath()
+      const tg = ctx.createLinearGradient(0, ymid, 0, ymid + th)
+      tg.addColorStop(0, '#fbf3f1')
+      tg.addColorStop(0.7, '#f1e4e3')
+      tg.addColorStop(1, '#d6c0c0')
+      ctx.fillStyle = tg
+      ctx.fill()
+    }
+    // shadow cast by the upper lip into the mouth
+    ctx.strokeStyle = 'rgba(30, 6, 12, 0.35)'
+    ctx.lineWidth = w * 0.03
+    ctx.beginPath()
+    trace(pts(topOf))
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // the lips themselves, with soft outer edges
+  ctx.save()
+  ctx.filter = 'blur(0.45px)'
+  if (ring) ctx.globalAlpha = 0
   ctx.beginPath()
-  ctx.moveTo(x0, y0)
-  ctx.quadraticCurveTo(mx, my, x1, y1)
-  ctx.quadraticCurveTo(mx, my + lipB * 2.1, x0, y0)
+  trace(pts(topOf))
+  trace(pts(U, true), false)
   ctx.closePath()
-  ctx.fillStyle = lowGrad(ctx, pal, my, my + lipB * 1.3)
+  const ug = ctx.createLinearGradient(0, ymid - m.tU * w, 0, ymid)
+  ug.addColorStop(0, mixHex(pal.lipTop, pal.lipLow[1], 0.3))
+  ug.addColorStop(1, pal.lipTop)
+  ctx.fillStyle = ug
   ctx.fill()
-  // upper lip with a soft cupid's bow
   ctx.beginPath()
-  ctx.moveTo(x0, y0)
-  ctx.bezierCurveTo(x0 + (mx - x0) * 0.5, my - lipT * 1.1, mx - (x1 - x0) * 0.08, my - lipT * 1.3, mx, my - lipT * 0.85)
-  ctx.bezierCurveTo(mx + (x1 - x0) * 0.08, my - lipT * 1.3, x1 - (x1 - mx) * 0.5, my - lipT * 1.1, x1, y1)
-  ctx.quadraticCurveTo(mx, my, x0, y0)
+  trace(pts(B))
+  trace(pts(L, true), false)
   ctx.closePath()
-  ctx.fillStyle = pal.lipTop
+  const yb = B(0.5)
+  ctx.fillStyle = lowGrad(ctx, pal, yb, yb + m.tL * w)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(20, 6, 12, 0.75)'
-  ctx.lineWidth = 1.6
+  ctx.restore()
+
+  // line art: the parting line, thickest in the middle, and the corner flicks
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.fillStyle = ink
   ctx.beginPath()
-  ctx.moveTo(x0, y0)
-  ctx.quadraticCurveTo(mx, my, x1, y1)
-  ctx.stroke()
-  shine(ctx, pal, mx - (x1 - x0) * 0.06, my + lipB * 0.7, Math.abs(x1 - x0) * 0.08, lipB * 0.18)
+  const lw = w * (open ? 0.02 : 0.026)
+  trace(pts((s) => topOf(s) - lw * 0.5 * bump(s, 0.5)))
+  trace(pts((s) => topOf(s) + lw * 0.6 * bump(s, 0.5), true), false)
+  ctx.closePath()
+  ctx.fill()
+  if (open) {
+    // a faint line along the bottom of the opening
+    ctx.strokeStyle = mixHex(ink, pal.lipLow[0], 0.5)
+    ctx.globalAlpha = 0.5
+    ctx.lineWidth = w * 0.012
+    ctx.beginPath()
+    trace(pts(B).slice(4, N - 3))
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+  if (m.flick > 0) {
+    ctx.strokeStyle = ink
+    ctx.lineWidth = w * 0.018
+    for (const side of [-1, 1]) {
+      const s = side < 0 ? 0 : 1
+      const x = X(s)
+      const y = T(s)
+      const k = m.flick * w * (side < 0 ? 1 : 1) * (side > 0 && m.yr < m.yl ? 1.4 : 1)
+      ctx.beginPath()
+      ctx.moveTo(x - side * w * 0.02, y + w * 0.004)
+      ctx.quadraticCurveTo(x + side * k * 0.55, y + k * 0.05, x + side * k * 0.8, y - k * 0.6)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+
+  // one soft shine in the middle of the lower lip (clipped to it, so it never floats below), a glint on the upper one
+  ctx.save()
+  ctx.beginPath()
+  if (ring) trace(rim)
+  else {
+    trace(pts(B))
+    trace(pts(L, true), false)
+  }
+  ctx.closePath()
+  ctx.clip()
+  ctx.filter = 'blur(0.5px)'
+  const ss = 0.42
+  const sy = B(ss) + m.tL * w * bump(ss, ring ? 0.8 : 0.75) * (ring ? 0.5 : 0.42)
+  ctx.translate(X(ss), sy)
+  ctx.rotate(Math.atan2(B(ss + 0.02) - B(ss - 0.02), X(ss + 0.02) - X(ss - 0.02)))
+  shine(ctx, pal, 0, 0, hw * 0.2, m.tL * w * 0.17)
+  ctx.restore()
+  ctx.save()
+  ctx.globalAlpha = 0.55
+  const us = 0.63
+  shine(ctx, pal, X(us), (U(us) + topOf(us)) / 2, hw * 0.07, m.tU * w * 0.13)
+  ctx.restore()
+}
+
+/** Talking and open-mouthed shapes, opened `open` (0-1). */
+function mouthGeo(shape: MouthShape | 'yawn', open: number, full: number): MouthGeo {
+  const o = Math.max(0, Math.min(1, open))
+  const k = full
+  switch (shape) {
+    case 'a':
+      return { hw: 0.4, yl: -0.05, yr: -0.05, gap: 0.3 * o, tU: 0.068 * k, tL: 0.1 * k, pT: 0.9, pB: 0.62, sag: 0.03, up: 0.04, teeth: 0.05, tongue: true, flick: 0.05 }
+    case 'e':
+      return { hw: 0.42, yl: -0.045, yr: -0.045, gap: 0.16 * o, tU: 0.064 * k, tL: 0.095 * k, pT: 1, pB: 0.8, sag: 0.025, up: 0, teeth: 0.065, tongue: false, flick: 0.05 }
+    case 'o':
+      return { hw: 0.22 + 0.04 * o, yl: 0, yr: 0, gap: 0.3 * Math.max(o, 0.45), tU: 0.085 * k, tL: 0.11 * k, pT: 0.55, pB: 0.5, sag: 0, up: 0.3, teeth: 0, tongue: true, flick: 0 }
+    case 'yawn':
+      return { hw: 0.25, yl: 0, yr: 0, gap: 0.5 * Math.max(o, 0.2), tU: 0.07 * k, tL: 0.09 * k, pT: 0.5, pB: 0.5, sag: 0, up: 0.28, teeth: 0.02, tongue: true, flick: 0 }
+    case 'm':
+      return { hw: 0.36, yl: -0.025, yr: -0.025, gap: 0, tU: 0.075 * k, tL: 0.105 * k, pT: 1, pB: 1, sag: 0.02, up: 0, teeth: 0, tongue: false, flick: 0.04 }
+    default:
+      return { hw: 0.37, yl: -0.03, yr: -0.03, gap: 0.12 * o, tU: 0.066 * k, tL: 0.1 * k, pT: 1, pB: 0.8, sag: 0.022, up: 0, teeth: 0.04, tongue: false, flick: 0.045 }
+  }
 }
 
 function drawMouth(ctx: Ctx, rig: Rig, m: Feature, shape: Lips, open: number, pal: Palette, t: number) {
   if ((shape === 'rest' || shape === 'm' || shape === 'a' || shape === 'e') && open < 0.08) return
   inFrame(ctx, rig, m, () => {
     const { w, h } = m
+    const k = pal.lipFull ?? 1
     hideLips(ctx, w, h, pal)
     if (shape === 'pout') {
       // pursed, pushed-out lips with the corners turned down
       const ww = w * 0.2
       const y = h * 0.08
+      ctx.save()
+      ctx.filter = 'blur(0.45px)'
       ctx.beginPath()
       ctx.ellipse(0, y + h * 0.12, ww * 0.95, h * 0.27, 0, 0, Math.PI * 2)
       ctx.fillStyle = lowGrad(ctx, pal, y, y + h * 0.4)
@@ -358,7 +602,15 @@ function drawMouth(ctx: Ctx, rig: Rig, m: Feature, shape: Lips, open: number, pa
       ctx.quadraticCurveTo(0, y - h * 0.02, -ww * 1.1, y + h * 0.1)
       ctx.fillStyle = pal.lipTop
       ctx.fill()
-      shine(ctx, pal, -ww * 0.25, y + h * 0.2, ww * 0.22, h * 0.06)
+      ctx.restore()
+      ctx.strokeStyle = inkOf(pal)
+      ctx.lineWidth = w * 0.02
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(-ww * 0.95, y + h * 0.1)
+      ctx.quadraticCurveTo(0, y - h * 0.02, ww * 0.95, y + h * 0.1)
+      ctx.stroke()
+      shine(ctx, pal, -ww * 0.25, y + h * 0.22, ww * 0.22, h * 0.05)
       // little puffed-cheek marks
       ctx.strokeStyle = 'rgba(120, 40, 60, 0.45)'
       ctx.lineWidth = 1.6
@@ -375,6 +627,8 @@ function drawMouth(ctx: Ctx, rig: Rig, m: Feature, shape: Lips, open: number, pa
       const p = 1 + Math.sin(t * 5) * 0.05
       const ww = w * 0.17 * p
       const hh = h * 0.42 * p
+      ctx.save()
+      ctx.filter = 'blur(0.45px)'
       ctx.beginPath()
       ctx.moveTo(-ww, 0)
       ctx.bezierCurveTo(-ww * 1.05, hh * 0.9, ww * 1.05, hh * 0.9, ww, 0)
@@ -388,110 +642,63 @@ function drawMouth(ctx: Ctx, rig: Rig, m: Feature, shape: Lips, open: number, pa
       ctx.closePath()
       ctx.fillStyle = pal.lipTop
       ctx.fill()
+      ctx.restore()
       ctx.fillStyle = '#2a0912'
       ctx.beginPath()
       ctx.ellipse(0, 0, ww * 0.28, hh * 0.16, 0, 0, Math.PI * 2)
       ctx.fill()
-      ctx.strokeStyle = 'rgba(30, 8, 16, 0.45)'
-      ctx.lineWidth = 1.2
+      ctx.strokeStyle = 'rgba(30, 8, 16, 0.35)'
+      ctx.lineWidth = 1.1
       for (const sx of [-0.45, 0, 0.45]) {
         ctx.beginPath()
         ctx.moveTo(sx * ww, -hh * 0.5)
         ctx.lineTo(sx * ww * 1.1, -hh * 0.22)
-        ctx.moveTo(sx * ww, hh * 0.62)
+        ctx.moveTo(sx * ww, hh * 0.58)
         ctx.lineTo(sx * ww * 1.1, hh * 0.3)
         ctx.stroke()
       }
-      shine(ctx, pal, -ww * 0.3, hh * 0.42, ww * 0.25, hh * 0.1)
+      shine(ctx, pal, -ww * 0.3, hh * 0.4, ww * 0.25, hh * 0.09)
       return
     }
     if (shape === 'smirk') {
       // one corner up: the near side lifts
-      closedLips(ctx, pal, -w * 0.4, h * 0.02, w * 0.44, -h * 0.38, h * 0.02, h * 0.22, h * 0.24)
-      ctx.strokeStyle = 'rgba(20, 6, 12, 0.6)'
-      ctx.lineWidth = 1.6
-      ctx.beginPath()
-      ctx.moveTo(w * 0.44, -h * 0.38)
-      ctx.quadraticCurveTo(w * 0.52, -h * 0.42, w * 0.53, -h * 0.55)
-      ctx.stroke()
+      drawLips(ctx, pal, w, { hw: 0.38, yl: 0.0, yr: -0.2, gap: 0, tU: 0.066 * k, tL: 0.1 * k, pT: 1, pB: 1, sag: 0.03, up: 0, teeth: 0, tongue: false, flick: 0.05 })
       return
     }
     if (shape === 'flat' || shape === 'frown') {
-      const bow = shape === 'frown' ? -h * 0.2 : -h * 0.03
-      closedLips(ctx, pal, -w * 0.34, h * 0.04, w * 0.36, -h * 0.02, bow, h * 0.18, h * 0.2)
+      const frown = shape === 'frown'
+      drawLips(ctx, pal, w, { hw: 0.33, yl: frown ? 0.035 : 0, yr: frown ? 0.02 : -0.012, gap: 0, tU: 0.064 * k, tL: 0.095 * k, pT: 1, pB: 1, sag: frown ? -0.05 : 0.004, up: 0, teeth: 0, tongue: false, flick: 0 })
       return
     }
     if (shape === 'wavy') {
       // a flustered little wobble
-      ctx.strokeStyle = pal.lipTop
-      ctx.lineWidth = h * 0.16
+      ctx.strokeStyle = inkOf(pal)
+      ctx.lineWidth = w * 0.03
       ctx.lineCap = 'round'
       ctx.beginPath()
       const n = 3
       for (let i = 0; i <= n * 8; i++) {
-        const x = -w * 0.26 + (w * 0.52 * i) / (n * 8)
+        const x = -w * 0.24 + (w * 0.48 * i) / (n * 8)
         const y = Math.sin((i / 8) * Math.PI * 2 + t * 4) * h * 0.1
         if (i === 0) ctx.moveTo(x, y)
         else ctx.lineTo(x, y)
       }
       ctx.stroke()
-      shine(ctx, pal, 0, h * 0.18, w * 0.1, h * 0.06)
+      ctx.globalAlpha = 0.7
+      ctx.strokeStyle = pal.lipLow[1]
+      ctx.lineWidth = w * 0.035
+      ctx.beginPath()
+      for (let i = 0; i <= n * 8; i++) {
+        const x = -w * 0.2 + (w * 0.4 * i) / (n * 8)
+        const y = w * 0.035 + Math.sin((i / 8) * Math.PI * 2 + t * 4) * h * 0.08
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+      ctx.globalAlpha = 1
       return
     }
-    const sh: MouthShape = shape === 'yawn' ? 'o' : shape
-    const big = shape === 'yawn'
-    const ww = big ? w * 0.27 : sh === 'o' ? w * 0.34 : sh === 'e' ? w * 0.5 : w * 0.46
-    const lift = sh === 'o' ? 0 : h * 0.28 // smiling corners sit higher than the middle
-    const gap = big ? h * 1.25 * open : h * (sh === 'a' ? 0.85 : sh === 'o' ? 0.8 : 0.5) * Math.max(open, sh === 'o' ? 0.45 : 0)
-    const top = big ? -h * 0.3 : -h * 0.12
-    const cornerY = top - lift * 0.4
-    const lipT = h * 0.3
-    const lipB = h * 0.38
-
-    // the open mouth
-    ctx.beginPath()
-    ctx.moveTo(-ww, cornerY)
-    ctx.bezierCurveTo(-ww * 0.5, top + h * 0.05, ww * 0.5, top + h * 0.05, ww, cornerY)
-    ctx.bezierCurveTo(ww * 0.6, top + gap * 1.15, -ww * 0.6, top + gap * 1.15, -ww, cornerY)
-    ctx.closePath()
-    ctx.fillStyle = '#2a0912'
-    ctx.fill()
-    ctx.save()
-    ctx.clip()
-    if (sh !== 'o' && gap > h * 0.18) {
-      ctx.fillStyle = '#f1e3e0'
-      ctx.fillRect(-ww, top - h * 0.1, ww * 2, h * 0.22 + gap * 0.12)
-    }
-    ctx.fillStyle = '#8a2f43'
-    ctx.beginPath()
-    ctx.ellipse(0, top + gap * 1.05, ww * 0.55, gap * 0.42 + 1, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-
-    // upper lip with a cupid's bow
-    ctx.beginPath()
-    ctx.moveTo(-ww * 1.08, cornerY)
-    ctx.bezierCurveTo(-ww * 0.7, top - lipT * 0.9, -ww * 0.25, top - lipT * 1.25, 0, top - lipT * 0.85)
-    ctx.bezierCurveTo(ww * 0.25, top - lipT * 1.25, ww * 0.7, top - lipT * 0.9, ww * 1.08, cornerY)
-    ctx.bezierCurveTo(ww * 0.5, top + h * 0.05, -ww * 0.5, top + h * 0.05, -ww * 1.08, cornerY)
-    ctx.closePath()
-    ctx.fillStyle = pal.lipTop
-    ctx.fill()
-
-    // lower lip, with a soft sheen
-    const by = top + gap * 1.15
-    ctx.beginPath()
-    ctx.moveTo(-ww * 1.02, cornerY + h * 0.02)
-    ctx.bezierCurveTo(-ww * 0.6, by - h * 0.02, ww * 0.6, by - h * 0.02, ww * 1.02, cornerY + h * 0.02)
-    ctx.bezierCurveTo(ww * 0.7, by + lipB * 1.4, -ww * 0.7, by + lipB * 1.4, -ww * 1.02, cornerY + h * 0.02)
-    ctx.closePath()
-    ctx.fillStyle = lowGrad(ctx, pal, by, by + lipB * 1.2)
-    ctx.fill()
-    ctx.fillStyle = pal.sheen
-    ctx.beginPath()
-    ctx.ellipse(-ww * 0.15, by + lipB * 0.55, ww * 0.12, lipB * 0.16, 0, 0, Math.PI * 2)
-    ctx.ellipse(ww * 0.22, by + lipB * 0.5, ww * 0.08, lipB * 0.13, 0, 0, Math.PI * 2)
-    ctx.fill()
+    drawLips(ctx, pal, w, mouthGeo(shape === 'yawn' ? 'yawn' : shape, open, k))
   })
 }
 

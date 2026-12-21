@@ -33,6 +33,8 @@ export interface Anchors {
   pendant: Pt & { r: number }
   /** A spot on the hair for a hair clip. */
   clip: Pt
+  /** Where a worn hair ribbon goes, when the clip spot is taken by something painted (else the clip spot). */
+  bow?: Pt
   /** Split-dye line: hair on the left of a→b gets one colour, on the right the other. */
   split: [Pt, Pt]
 }
