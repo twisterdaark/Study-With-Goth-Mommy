@@ -7,6 +7,7 @@ import { Toggle } from '../components/Toggle'
 import { download, exportAll, importAll } from '../lib/backup'
 import { inClaude } from '../lib/claude'
 import { GIRL_IDS, GIRLS, type GirlId, VOICES } from '../lib/girls'
+import { READY } from '../lib/art'
 import { line } from '../lib/lines'
 import { lookFor } from '../lib/looks'
 import type { Mood } from '../lib/voice'
@@ -39,14 +40,14 @@ function Picks<T extends string>({ value, options, onPick }: { value: T; options
   )
 }
 
-const PORTRAIT = { x: 262, y: 30, w: 476, h: 476 }
+const PORTRAIT = { x: 236, y: 88, w: 536, h: 536 }
 const PORTRAIT_MOOD: Record<GirlId, Mood> = { goth: 'smug', egirl: 'wink', gyaru: 'happy', latina: 'smug' }
 
 /** Pick your tutor: a live portrait of each girl (in the plain look when the plain persona is on). */
 function TutorPicker({ s }: { s: Settings }) {
   return (
-    <div className="picks" role="radiogroup" aria-label="Your tutor" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))' }}>
-      {GIRL_IDS.map((id) => {
+    <div className="picks" role="radiogroup" aria-label="Your tutor" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(128px, 1fr))' }}>
+      {GIRL_IDS.filter((id) => READY[id]).map((id) => {
         const g = GIRLS[id]
         const on = s.girl === id
         return (

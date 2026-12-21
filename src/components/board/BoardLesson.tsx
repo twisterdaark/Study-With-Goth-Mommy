@@ -37,7 +37,7 @@ interface Answer {
 
 const SPEEDS = [0.75, 0.95, 1.15, 1.35, 1.6]
 /** Her head and shoulders for the lesson (picture pixels); the bottom fades out into the room. */
-const BUST_VIEW: RigView = { x: 0, y: -50, w: 1024, h: 800 }
+const BUST_VIEW: RigView = { x: 0, y: 64, w: 1024, h: 800 }
 const HINTS_KEY = 'swgm.lessonKeyHints'
 type Pop = 'menu' | 'speed' | 'keys' | null
 const speedLabel = (r: number) => `${Math.round((r / 0.95) * 10) / 10}x`
@@ -112,6 +112,8 @@ export function BoardLesson({
     }
   })
   const [cap, setCap] = useState({ text: '', said: 0, frac: 0 })
+  /** No voice is playing (muted, not offered in this window, or it failed): the captions carry the lesson. */
+  const [silent, setSilent] = useState(false)
 
   const answersRef = useRef(answers)
   const posRef = useRef(pos)
@@ -379,9 +381,15 @@ export function BoardLesson({
       if (!pr) return
       const l = capLines.current.find((x) => x.id === pr.id)
       if (!l) return
-      let n = Math.min(l.text.length, Math.max(0, pr.chars))
-      const sp = l.text.indexOf(' ', n)
-      n = n === 0 ? 0 : sp < 0 ? l.text.length : sp
+      const word = (k: number) => {
+        const sp = l.text.indexOf(' ', k)
+        return k === 0 ? 0 : sp < 0 ? l.text.length : sp
+      }
+      // The clock moves with time; the words light up only as her voice says them (none before she's heard, the
+      // whole line at once when no voice is playing at all).
+      const n = word(Math.min(l.text.length, Math.max(0, pr.chars)))
+      const lit = pr.mode === 'silent' ? l.text.length : pr.heard ? n : 0
+      setSilent(pr.mode === 'silent')
       // how far into the current step, for the clock and the progress bar
       const id = parseLineId(pr.id)
       let frac = 0
@@ -393,7 +401,7 @@ export function BoardLesson({
           frac = Math.min(1, (before + n) / total)
         }
       }
-      setCap((c) => (c.text === l.text && c.said === n && c.frac === frac ? c : { text: l.text, said: n, frac }))
+      setCap((c) => (c.text === l.text && c.said === lit && c.frac === frac ? c : { text: l.text, said: lit, frac }))
     }, 110)
     return () => window.clearInterval(t)
   }, [ps])
@@ -514,8 +522,18 @@ export function BoardLesson({
     </div>
   )
 
+  // Say so when she can't be heard, instead of pretending: the captions carry the lesson then.
+  const voiceOff = silent && status === 'playing' && !s.muted
   const hint =
-    status === 'question' ? 'Pick an answer on the board.' : status === 'paused' ? 'Paused. Press play when you’re ready.' : status === 'ready' && !fresh ? 'Press play to pick up where you left off.' : ''
+    status === 'question'
+      ? 'Pick an answer on the board.'
+      : status === 'paused'
+        ? 'Paused. Press play when you’re ready.'
+        : status === 'ready' && !fresh
+          ? 'Press play to pick up where you left off.'
+          : voiceOff
+            ? `🔇 Her voice isn’t playing. ${companion.voiceNote || 'Captions only for now.'}`
+            : ''
   const showCap = !!(s.captions && cap.text && status !== 'asking')
 
   // The caption box on phones is a few lines tall: keep the word she's on in view.

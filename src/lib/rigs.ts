@@ -1,6 +1,5 @@
 // Where things are on each Goth Mommy picture, for the animation rig (image pixel coordinates).
 import bustSrc from '../assets/art/mommy-bust-cut.webp'
-import bustMask from '../assets/art/mommy-bust-mask.webp'
 import fullSrc from '../assets/art/mommy-full-cut.webp'
 import fullMask from '../assets/art/mommy-full-mask.webp'
 
@@ -72,38 +71,37 @@ export interface Rig {
 
 export const BUST: Rig = {
   src: bustSrc,
-  mask: bustMask,
   w: 1024,
-  h: 1115,
+  h: 1280,
   angle: -27.4,
   unit: 1,
-  eyeL: { x: 405, y: 266, w: 56, h: 24 },
-  eyeR: { x: 537, y: 198, w: 78, h: 27 },
-  mouth: { x: 516, y: 323, w: 100, h: 32 },
-  cheekL: { x: 409, y: 314 },
-  cheekR: { x: 569, y: 231 },
-  brow: { x: 545, y: 152, r: 60 },
-  faceBox: { x0: 270, y0: 0, x1: 730, y1: 470 },
+  eyeL: { x: 405, y: 431, w: 56, h: 24 },
+  eyeR: { x: 537, y: 363, w: 78, h: 27 },
+  mouth: { x: 516, y: 488, w: 100, h: 32 },
+  cheekL: { x: 409, y: 479 },
+  cheekR: { x: 569, y: 396 },
+  brow: { x: 545, y: 317, r: 60 },
+  faceBox: { x0: 270, y0: 165, x1: 730, y1: 635 },
   skin: '#e9c6b9',
   skinShade: '#ddb0a8',
   lid: '#a8767a',
-  head: { pivot: { x: 560, y: 440 }, center: { x: 490, y: 240 }, r: 250 },
+  head: { pivot: { x: 560, y: 605 }, center: { x: 490, y: 405 }, r: 285 },
   hair: [
-    { x0: 0, y0: 300, x1: 260, y1: 1115, lag: 1 },
-    { x0: 760, y0: 300, x1: 1024, y1: 1115, lag: 1.2 },
+    { x0: 0, y0: 465, x1: 260, y1: 1280, lag: 1 },
+    { x0: 760, y0: 465, x1: 1024, y1: 1280, lag: 1.2 },
   ],
-  chest: { l: { x: 452, y: 830 }, r: { x: 676, y: 828 }, radius: 150 },
-  hand: { pivot: { x: 330, y: 700 }, box: { x0: 235, y0: 360, x1: 460, y1: 700 } },
-  torsoTop: 430,
+  chest: { l: { x: 452, y: 995 }, r: { x: 676, y: 993 }, radius: 150 },
+  hand: { pivot: { x: 330, y: 865 }, box: { x0: 235, y0: 525, x1: 460, y1: 865 } },
+  torsoTop: 595,
   look: {
-    c: { x: 471, y: 232 },
+    c: { x: 471, y: 397 },
     ear: 153,
     earDrop: 62,
     top: 215,
-    lobe: { x: 633, y: 243 },
-    pendant: { x: 548, y: 586, r: 30 },
-    clip: { x: 618, y: 132 },
-    split: [{ x: 391, y: 0 }, { x: 560, y: 1115 }],
+    lobe: { x: 633, y: 408 },
+    pendant: { x: 548, y: 751, r: 30 },
+    clip: { x: 618, y: 297 },
+    split: [{ x: 391, y: 165 }, { x: 560, y: 1280 }],
   },
 }
 

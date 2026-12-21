@@ -458,7 +458,8 @@ export function CallMode({ course, materials, started, history = [], topic, less
       const i = capLines.current.findIndex((x) => x.id === pr.id)
       if (i < 0) return
       const l = capLines.current[i]
-      let n = Math.min(l.text.length, Math.max(0, pr.chars))
+      // Words light up only as her voice says them; with no voice at all, the whole line just shows.
+      let n = pr.mode === 'silent' ? l.text.length : pr.heard ? Math.min(l.text.length, Math.max(0, pr.chars)) : 0
       const sp = l.text.indexOf(' ', n)
       n = n === 0 ? 0 : sp < 0 ? l.text.length : sp
       setCap((c) => (c.index === i && c.said === n ? c : { index: i, said: n }))
@@ -698,7 +699,7 @@ function CallFace({ phase, label, onTap }: { phase: Phase; label: string; onTap:
   )
 }
 /** Her head and shoulders, for the round call portrait. */
-const PORTRAIT = { x: 190, y: 10, w: 600, h: 600 }
+const PORTRAIT = { x: 192, y: 88, w: 620, h: 620 }
 
 /** Your voice: bars that dance while words are coming in. */
 function Wave({ active }: { active: boolean }) {

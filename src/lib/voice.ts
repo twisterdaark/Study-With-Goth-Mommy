@@ -73,7 +73,7 @@ export function useCompanion(): Companion {
 export const companionNow = () => state
 
 // --- lip-sync: what letter she is on right now ---
-const lip = { lines: [] as string[], line: 0, ms: 0, stamp: 0, start: 0, rate: 1, devText: '', devChar: -1 }
+const lip = { lines: [] as string[], line: 0, ms: 0, stamp: 0, start: 0, rate: 1, devText: '', devChar: -1, pos: false }
 /** Letters per second at pace 1 (Claude's voices are close to this). */
 const CPS = 14.5
 
@@ -135,6 +135,7 @@ function attachTts(t: Tts) {
   t.onPosition?.(({ ms }) => {
     lip.ms = ms
     lip.stamp = performance.now()
+    if (ms > 0) lip.pos = true
   })
 }
 function deviceNote() {
@@ -391,16 +392,32 @@ export function lineMs(text: string, rate = rateNow()) {
   return Math.max(1400, (text.length / (CPS * rate)) * 1000 + 350)
 }
 
-/** Where the current reading is: which line, and roughly how many letters of it have been said. */
-export function readingProgress(t = performance.now()): { id: string; index: number; chars: number } | null {
+/**
+ * Where the current reading is: which line, and roughly how many letters of it have been said. `heard` is true once
+ * her voice has really started on this line (captions only light words up then); `mode` 'silent' means no voice is
+ * playing at all (muted, not offered here, or it failed).
+ */
+export function readingProgress(t = performance.now()): { id: string; index: number; chars: number; heard: boolean; mode: 'claude' | 'device' | 'silent' } | null {
   if (!live) return null
   const l = live.lines[live.index]
   if (!l) return null
+  const mode = live.mode
+  const at = (ms: number) => Math.floor((ms / 1000) * CPS * rateNow())
+  if (mode === 'claude') {
+    // Only count what has actually played: with position reports, wait for the first one; without them, run from
+    // the moment the line's audio started.
+    const withPos = !!tts?.onPosition
+    if (!lip.stamp || (withPos && !lip.pos)) return { id: l.id, index: live.index, chars: 0, heard: false, mode }
+    const ms = withPos ? lip.ms + Math.min(400, t - lip.stamp) : t - lip.stamp
+    return { id: l.id, index: live.index, chars: at(live.paused ? lip.ms : ms), heard: true, mode }
+  }
+  if (mode === 'device') {
+    if (lip.devChar < 0) return { id: l.id, index: live.index, chars: 0, heard: false, mode }
+    return { id: l.id, index: live.index, chars: lip.devChar + Math.floor(((t - lip.stamp) / 1000) * CPS * lip.rate), heard: true, mode }
+  }
   let ms = live.heard
-  if (live.mode === 'claude') ms = lip.stamp ? lip.ms + Math.min(400, t - lip.stamp) : 0
-  else if (!live.paused) ms += t - live.lineStart
-  if (live.mode === 'device' && lip.devChar >= 0) return { id: l.id, index: live.index, chars: lip.devChar + Math.floor(((t - lip.stamp) / 1000) * CPS * lip.rate) }
-  return { id: l.id, index: live.index, chars: Math.floor((ms / 1000) * CPS * rateNow()) }
+  if (!live.paused) ms += t - live.lineStart
+  return { id: l.id, index: live.index, chars: at(ms), heard: false, mode }
 }
 
 function enterLine(r: Live, i: number) {
@@ -409,6 +426,7 @@ function enterLine(r: Live, i: number) {
   r.heard = 0
   lip.line = i
   lip.ms = 0
+  lip.pos = false
   lip.stamp = r.mode === 'claude' ? 0 : performance.now()
   lip.start = performance.now()
   const l = r.lines[i]
@@ -477,6 +495,7 @@ async function playClaude(r: Live, from: number, my: number) {
       return playSilent(r, r.index, my)
     }
     // Rate limits, a network hiccup, a busy microphone: carry on silently from where she was, so nothing is lost.
+    set({ voiceNote: `Claude's voice stopped working just now (${err?.code ?? 'error'}${err?.reason ? `: ${err.reason}` : ''}). Lessons carry on with captions.` })
     set({ emote: { text: err?.code === 'rate_limited' ? '(I need a breather. Reading on silently.)' : '(My voice cut out. Reading on silently.)', at: Date.now() } })
     playSilent(r, Math.min(r.index + 1, r.lines.length), my)
   }
@@ -505,8 +524,12 @@ async function playDevice(r: Live, from: number, my: number) {
     u.rate = Math.max(0.6, Math.min(1.4, s.rate * 0.95))
     enterLine(r, i)
     lip.devText = text
-    lip.devChar = 0
+    lip.devChar = -1
     lip.rate = u.rate
+    u.onstart = () => {
+      if (lip.devChar < 0) lip.devChar = 0
+      lip.stamp = performance.now()
+    }
     u.onboundary = (e) => {
       lip.devChar = e.charIndex
       lip.stamp = performance.now()

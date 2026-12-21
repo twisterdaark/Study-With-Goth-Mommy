@@ -298,7 +298,8 @@ export function BoardView({
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!pencil) return
     const p = at(e)
-    if (tool === 'note') return placeNote(p)
+    // A note goes down when you let go, so the click doesn't take the focus away from its text box.
+    if (tool === 'note') return e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tool === 'eraser') {
       erasing.current = true
@@ -318,7 +319,8 @@ export function BoardView({
     drawing.current.pts.push(at(e))
     redraw()
   }
-  const up = () => {
+  const up = (e: React.PointerEvent) => {
+    if (tool === 'note' && e.type === 'pointerup') return placeNote(at(e))
     if (erasing.current) {
       erasing.current = false
       return
@@ -468,8 +470,9 @@ function StickyNote({ note, editing, onEdit, onSave, onDelete }: { note: MyNote;
     setText(note.text)
     const t = box.current
     if (t) {
-      t.focus()
+      t.focus({ preventScroll: true })
       t.setSelectionRange(t.value.length, t.value.length)
+      t.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
   }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
   const tilt = ((note.createdAt % 7) - 3) * 0.45

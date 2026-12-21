@@ -18,3 +18,7 @@ export const ART: Record<ArtId, Record<Framing, Rig>> = {
 }
 
 export const rigOf = (art: ArtId, framing: Framing): Rig => ART[art][framing]
+
+/** Drawings that are finished and rigged. A girl whose own drawing isn't ready yet isn't offered (she'd only be a copy
+ *  of Mommy); a look whose drawing isn't ready falls back to the girl's own. */
+export const READY: Record<ArtId, boolean> = { goth: true, 'goth-plain': true, egirl: false, gyaru: false, latina: false }

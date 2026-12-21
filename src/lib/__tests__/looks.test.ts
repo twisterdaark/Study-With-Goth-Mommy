@@ -1,3 +1,4 @@
+import { READY } from '../art'
 import { describe, expect, it } from 'vitest'
 import { EXPRESSIONS } from '../face'
 import { GIRL_IDS } from '../girls'
@@ -6,17 +7,24 @@ import { BUST, FULL } from '../rigs'
 
 describe('looks', () => {
   it('draws every girl in her own picture, not a recolour', () => {
-    for (const g of GIRL_IDS) expect(lookFor(g, 'goth').art).toBe(g)
+    for (const g of GIRL_IDS) expect(LOOKS[g].art).toBe(g)
     for (const l of Object.values(LOOKS)) expect(l.recolor).toBe(false)
   })
-  it('gives every girl her own look and a plain look', () => {
+  it('gives every girl her own look and a plain look, once her drawing is ready', () => {
     for (const g of GIRL_IDS) {
+      expect(LOOKS[g].id).toBe(g)
+      expect(LOOKS[`${g}-plain`].plain).toBe(true)
+      if (!READY[g]) {
+        // not drawn yet: Mommy stands in, never a copy of her under another name
+        expect(lookFor(g, 'goth').id).toBe('goth')
+        continue
+      }
       expect(lookFor(g, 'goth').id).toBe(g)
-      expect(lookFor(g, 'plain').id).toBe(`${g}-plain`)
-      // plain means reading glasses: drawn into Mommy's plain picture, an accessory on the others
       const p = lookFor(g, 'plain')
-      expect(p.art === 'goth-plain' || p.extras.includes('glasses')).toBe(true)
+      // a plain look only shows once it has its own drawing
+      expect(p.id === `${g}-plain` ? READY[p.art] && p.art !== LOOKS[g].art : p.id === g).toBe(true)
     }
+    expect(lookFor('goth', 'plain').id).toBe('goth-plain')
   })
   it('only ever adds clothing: every recoloured look covers the neckline opening', () => {
     for (const l of Object.values(LOOKS)) if (l.recolor) expect(l.cover).toBeDefined()

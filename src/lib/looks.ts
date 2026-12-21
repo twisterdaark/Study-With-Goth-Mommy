@@ -1,7 +1,7 @@
 // How each tutor looks. Every look is made from the same picture (so all of her animation keeps working): the
 // shader recolours her hair, skin, outfit, lips, eyes and jewellery by region masks, and accessories are drawn on top
 // in picture space so they move with her. Looks only ever add clothing, never take any away.
-import type { ArtId } from './art'
+import { type ArtId, READY } from './art'
 import type { GirlId } from './girls'
 import type { Pt, Rig } from './rigs'
 import { getSettings, type Persona, type Settings, useSettings } from './settings'
@@ -153,7 +153,12 @@ export const LOOKS: Record<LookId, Look> = {
   'latina-plain': own('latina-plain', 'latina', 'latina', 'Plain', VALE_FACE, ['glasses'], true),
 }
 
-export const lookFor = (girl: GirlId, persona: Persona): Look => LOOKS[persona === 'plain' ? (`${girl}-plain` as const) : girl]
+export const lookFor = (girl: GirlId, persona: Persona): Look => {
+  // A girl whose drawing isn't finished yet is shown as Mommy, and a plain look waits for its own drawing.
+  const g: GirlId = READY[girl] ? girl : 'goth'
+  const plain = LOOKS[`${g}-plain` as const]
+  return persona === 'plain' && READY[plain.art] && plain.art !== LOOKS[g].art ? plain : LOOKS[g]
+}
 /** The look of the tutor you picked, as she should appear right now. */
 export const lookOf = (s: Settings = getSettings()): Look => lookFor(s.girl, s.persona)
 

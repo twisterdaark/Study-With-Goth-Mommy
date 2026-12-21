@@ -130,7 +130,7 @@ export function Companion() {
   )
 }
 
-export const FACE = { x: 300, y: 70, w: 400, h: 400 }
+export const FACE = { x: 300, y: 235, w: 400, h: 400 }
 
 /** Narrow screens: a dock along the bottom with her face and her last line; tap to open her panel. */
 export function Dock() {

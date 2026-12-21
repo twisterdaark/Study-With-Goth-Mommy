@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { GIRLS, isGirl, isVoice, type GirlId, type Voice } from './girls'
+import { type ArtId, READY } from './art'
 export type { GirlId, Voice } from './girls'
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -130,6 +131,8 @@ function migrate(raw: Record<string, unknown>): Partial<Settings> {
   for (const k of Object.keys(voices)) if (!isGirl(k) || !isVoice(voices[k])) delete voices[k]
   if (out.voices !== undefined || Object.keys(voices).length) out.voices = voices
   if (out.girl !== undefined && !isGirl(out.girl)) delete out.girl
+  // A girl whose drawing isn't finished yet can't be picked: Mommy teaches until she's ready.
+  if (isGirl(out.girl) && !READY[out.girl as ArtId]) delete out.girl
   return out as Partial<Settings>
 }
 
