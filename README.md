@@ -1,4 +1,6 @@
-# ☾ Study with Goth Mommy
+# ☾ Study with Baddies
+
+(Formerly "Study with Goth Mommy".) Pick your tutor: Goth Mommy, an E-Girl or a Gyaru, and name her whatever you like.
 
 A personal study app. Give it your college materials (lecture slides, readings, notes, photos of the whiteboard) and it builds a course for you:
 
@@ -7,14 +9,14 @@ A personal study app. Give it your college materials (lecture slides, readings, 
 - **Practice** with instant feedback, picking unseen and weakest questions first.
 - **Timed exams** (quiz, unit test, midterm, final, essay paper presets, or your own), graded at the end. Essays and short answers are marked against a rubric with written feedback.
 - **Flashcards** from every lesson's key terms.
-- **Ask Mommy**: a tutor chat that has read all your materials.
+- **Ask her**: a tutor chat that has read all your materials.
 - **Progress**: lessons studied, mastery per unit, exam history, and your weakest area.
 
 The tutor has a warm goth persona by default; switch to a plain tutor in Settings.
 
 ## Two ways to run it
 
-**Inside Claude (recommended).** The app also lives as a Claude artifact. There it runs on your own Claude plan's usage, with no API key and no extra bill, and Mommy gets her voice (she reads lessons, results and replies aloud, with a mute button), a microphone button for talking instead of typing, and file and photo attachments in chat. Your courses are saved to your private space in the app, so they follow you between devices.
+**Inside Claude (recommended).** The app also lives as a Claude artifact. There it runs on your own Claude plan's usage, with no API key and no extra bill, and your tutor gets her voice (she reads lessons, results and replies aloud, with a mute button), a microphone button for talking instead of typing, and file and photo attachments in chat. Your courses are saved to your private space in the app, so they follow you between devices.
 
 **On GitHub Pages.** The same build works as a plain website with an Anthropic API key (billed separately from a Claude subscription). Voice and the microphone only work inside Claude.
 

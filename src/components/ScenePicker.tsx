@@ -1,3 +1,4 @@
+import { fill } from '../lib/lines'
 import { saveSettings, useSettings } from '../lib/settings'
 import { say } from '../lib/voice'
 import { SCENES, Scene } from './Scene'
@@ -18,7 +19,7 @@ export function ScenePicker() {
           onClick={() => {
             if (s.scene === sc.id) return
             saveSettings({ scene: sc.id })
-            void say(sc.line, { mood: 'happy' })
+            void say(fill(sc.line), { mood: 'happy' })
           }}
         >
           <span className="scene-thumb">

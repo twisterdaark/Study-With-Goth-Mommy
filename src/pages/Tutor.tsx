@@ -5,7 +5,7 @@ import { Markdown } from '../components/Markdown'
 import { chatStream } from '../lib/ai'
 import { db, uid } from '../lib/db'
 import { ACCEPT, base64ToBlob, fileToMaterial, fileToText, isImageFile } from '../lib/files'
-import { useSettings } from '../lib/settings'
+import { useLine } from '../lib/lines'
 import { sfx } from '../lib/sfx'
 import { murmur, say, setMood, stopSpeaking, useCompanion, useMic } from '../lib/voice'
 import { useCourse } from './CourseLayout'
@@ -30,8 +30,8 @@ interface Attachment {
 }
 
 export function Tutor() {
+  const emptyLine = useLine('tutorEmpty')
   const { course, materials } = useCourse()
-  const settings = useSettings()
   const companion = useCompanion()
   const history = useLiveQuery(() => db.chats.where({ courseId: course.id }).sortBy('createdAt'), [course.id]) ?? []
   const [input, setInput] = useState('')
@@ -131,9 +131,7 @@ export function Tutor() {
       {history.length === 0 && streaming == null && (
         <div className="card">
           <p className="lead-sm">
-            {settings.persona === 'goth'
-              ? 'Ask me anything about your materials, darling. Talk to me, type to me, or hand me your notes and homework to look over.'
-              : 'Ask anything about your materials, or attach your notes and homework for review.'}
+            {emptyLine}
           </p>
           <div className="row wrap">
             {STARTERS.map((s) => (

@@ -1,11 +1,30 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getDictation, inClaude, type Tts, useAgain } from './claude'
 import { GIRLS, type GirlId } from './girls'
+import { line, type LineKey } from './lines'
 import { getSettings, saveSettings, voiceOf } from './settings'
 
 // ---------- Mommy's speech bubble, voice and lip-sync ----------
 
-export type Mood = 'idle' | 'speaking' | 'thinking' | 'proud' | 'gentle' | 'happy' | 'tease' | 'surprised' | 'sad'
+export type Mood =
+  | 'idle'
+  | 'speaking'
+  | 'thinking'
+  | 'proud'
+  | 'gentle'
+  | 'happy'
+  | 'tease'
+  | 'surprised'
+  | 'sad'
+  | 'pout'
+  | 'blush'
+  | 'smug'
+  | 'wink'
+  | 'love'
+  | 'kiss'
+  | 'sleepy'
+  | 'excited'
+  | 'stern'
 /** Where her voice comes from in this window. */
 export type VoiceKind = 'loading' | 'claude' | 'device' | 'none'
 
@@ -158,11 +177,28 @@ const MALE =
   /\bmale\b|david|mark\b|george|\bguy\b|ryan|christopher|eric\b|roger|steffan|brian|andrew|daniel|\balex\b|fred\b|\btom\b|james|william|liam|thomas|oliver|arthur|aaron|gordon|rishi|reed|ralph|albert|junior|bruce|\blee\b|ravi|sean|connor|mitchell|prabhat|matthew|justin|joey|kevin|russell|\bmale voice/i
 let devVoice: SpeechSynthesisVoice | null = null
 let devFor: GirlId | null = null
+const allVoices = () => (typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices())
 function femaleVoices(): SpeechSynthesisVoice[] {
-  if (typeof speechSynthesis === 'undefined') return []
-  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en') && FEMALE.test(v.name) && !MALE.test(v.name))
+  return allVoices().filter((v) => v.lang.toLowerCase().startsWith('en') && FEMALE.test(v.name) && !MALE.test(v.name))
+}
+/** The device's English voices that aren't known to be male, for picking by hand. */
+export function deviceVoiceChoices(): { name: string; lang: string; female: boolean }[] {
+  return allVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith('en') && !MALE.test(v.name))
+    .map((v) => ({ name: v.name, lang: v.lang, female: FEMALE.test(v.name) }))
+    .sort((a, b) => Number(b.female) - Number(a.female) || a.name.localeCompare(b.name))
+}
+/** What the device offers, for the sound check in Settings. */
+export function deviceVoiceReport() {
+  const all = allVoices()
+  return { total: all.length, english: all.filter((v) => v.lang.toLowerCase().startsWith('en')).length, female: femaleVoices().length, chosen: devVoice?.name ?? '' }
 }
 function pickDeviceVoice(girl: GirlId): SpeechSynthesisVoice | null {
+  const own = getSettings().deviceVoiceName
+  if (own) {
+    const v = allVoices().find((x) => x.name === own)
+    if (v) return v
+  }
   const vs = femaleVoices()
   if (!vs.length) return null
   // Natural (online) voices sound far better on Edge and Windows 11.
@@ -194,6 +230,12 @@ async function deviceVoiceFor(girl: GirlId): Promise<SpeechSynthesisVoice | null
   devFor = girl
   if (!v) set({ voiceNote: "This device has no female English voice to fall back on, so she'll stay quiet here." })
   return v
+}
+/** Use a device voice you picked yourself ('' to let her pick). */
+export function chooseDeviceVoice(name: string) {
+  saveSettings({ deviceVoiceName: name })
+  devVoice = null
+  devFor = null
 }
 /** Turn the device-voice fallback on or off (only used when Claude's voice isn't offered). */
 export function setDeviceVoice(on: boolean) {
@@ -285,32 +327,41 @@ function toLines(text: string): string[] {
 }
 
 // --- her little sounds ---
-const MURMURS = {
-  thinking: ['Hmm…', 'Mm, let me see.', 'Hmm, let me think, darling.', 'One moment, sweetheart.'],
-  pleased: ['Mm-hmm.', 'Ooh, lovely.', 'Mmm, good.', 'Ahh, there we go.'],
-  tease: ['Hehe.', 'Ara ara.', 'Mm, hehe.', 'Oh my.'],
-  comfort: ['Shh, shh.', 'Aww, darling.', 'Mm, come here.'],
-  greet: ['Hello, darling.', 'Welcome back, sweetheart.', 'There you are.'],
-  poke: ['Hm? Yes, darling?', 'Ah! Hehe, focus, sweetheart.', 'Mm? Need something?', 'Ara ara, so restless.', 'Hehe, that tickles.', 'Eyes on your notes, darling.'],
-  reading: ['Mm, let me read this to you.', 'Come, listen.', 'Settle in, darling.'],
+export type MurmurKind = 'thinking' | 'pleased' | 'tease' | 'comfort' | 'greet' | 'poke' | 'reading'
+const MURMUR_LINE: Record<MurmurKind, LineKey> = {
+  thinking: 'thinking',
+  pleased: 'pleased',
+  tease: 'tease',
+  comfort: 'comfort',
+  greet: 'welcomeBack',
+  poke: 'pokeBody',
+  reading: 'reading',
 }
-export type MurmurKind = keyof typeof MURMURS
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 
 /** Show a short reaction above her head and, if her voice is on, say it. */
-export function murmur(kind: MurmurKind, mood?: Mood, opts: { speak?: boolean } = {}) {
-  const text = pick(MURMURS[kind])
+export function murmur(kind: MurmurKind | LineKey, mood?: Mood, opts: { speak?: boolean } = {}) {
+  const text = line((MURMUR_LINE as Record<string, LineKey>)[kind] ?? (kind as LineKey))
   set({ emote: { text, at: Date.now() }, ...(mood ? { mood } : {}) })
   const s = getSettings()
   if (opts.speak === false || !s.murmurs || s.muted || state.speaking || !state.voiceAvailable) return
   void voiceOut([text])
 }
 
-/** She reacts when you click or tap her. */
+const pokeTimes: number[] = []
+/** She reacts when you click or tap her. Poke her too often and she tells you off. */
 export function poke(where: 'head' | 'body' | 'hand') {
-  const moods: Mood[] = where === 'head' ? ['happy', 'tease'] : where === 'hand' ? ['happy'] : ['tease', 'surprised', 'happy']
+  const now = Date.now()
+  pokeTimes.push(now)
+  while (pokeTimes.length && now - pokeTimes[0] > 6000) pokeTimes.shift()
   set({ pokes: state.pokes + 1 })
-  murmur('poke', pick(moods))
+  if (pokeTimes.length >= 6) {
+    pokeTimes.length = 0
+    murmur('pokeSpam', 'pout')
+    return
+  }
+  const moods: Mood[] = where === 'head' ? ['happy', 'blush', 'tease'] : where === 'hand' ? ['happy', 'wink'] : ['tease', 'surprised', 'blush', 'smug']
+  murmur(where === 'head' ? 'pokeHead' : where === 'hand' ? 'pokeHand' : 'pokeBody', pick(moods))
 }
 
 async function voiceOut(lines: string[], gap = false) {
@@ -355,7 +406,7 @@ export async function say(text: string, opts: { mood?: Mood; speak?: boolean; fo
   if (opts.speak === false || !state.voiceAvailable || (s.muted && !opts.force)) return
   const lines = toLines(speakable(text))
   if (!lines.length) return
-  const pre = opts.murmur && s.murmurs && Math.random() < 0.6 ? [pick(MURMURS[opts.murmur])] : []
+  const pre = opts.murmur && s.murmurs && Math.random() < 0.6 ? [line(MURMUR_LINE[opts.murmur])] : []
   if (pre.length) set({ emote: { text: pre[0], at: Date.now() } })
   await voiceOut([...pre, ...lines], pre.length > 0)
 }

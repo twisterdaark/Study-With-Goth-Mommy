@@ -27,6 +27,15 @@ const EXPRESSIONS: Record<Mood, Omit<Face, 'open' | 'mouth'> & { mouth?: MouthSh
   tease: { eyes: 'wink', blush: 0.45, brow: 0, tilt: -2.5 },
   surprised: { eyes: 'open', blush: 0.3, brow: 1, tilt: 1, mouth: 'o', open: 0.6 },
   sad: { eyes: 'half', blush: 0, brow: -0.4, tilt: 4 },
+  pout: { eyes: 'half', blush: 0.5, brow: -0.3, tilt: 3 },
+  blush: { eyes: 'happy', blush: 1, brow: 0.1, tilt: 2 },
+  smug: { eyes: 'half', blush: 0.3, brow: 0.2, tilt: -3 },
+  wink: { eyes: 'wink', blush: 0.5, brow: 0.1, tilt: -2.5 },
+  love: { eyes: 'happy', blush: 1, brow: 0.3, tilt: -1.5, mouth: 'a', open: 0.45 },
+  kiss: { eyes: 'closed', blush: 0.9, brow: 0.1, tilt: 2, mouth: 'o', open: 0.2 },
+  sleepy: { eyes: 'half', blush: 0.1, brow: -0.1, tilt: 5 },
+  excited: { eyes: 'happy', blush: 0.7, brow: 0.6, tilt: -1, mouth: 'a', open: 0.7 },
+  stern: { eyes: 'half', blush: 0, brow: -0.5, tilt: 0 },
 }
 
 // ---------- drawing her eyes and lips (canvas 2D, in picture coordinates) ----------

@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { nameOf, useSettings } from '../lib/settings'
 import { type Attempt, type Course, db, type Lesson, type Material, type Question, type Unit } from '../lib/db'
 
 export interface CourseData {
@@ -49,6 +50,7 @@ function Tabs({ tabs, courseId }: { tabs: [string, string][]; courseId: string }
 
 export function CourseLayout() {
   const { courseId = '' } = useParams()
+  const settings = useSettings()
   const loc = useLocation()
   const data = useLiveQuery(async () => {
     const course = await db.courses.get(courseId)
@@ -73,7 +75,7 @@ export function CourseLayout() {
     ['practice', 'Practice'],
     ['exams', 'Exams'],
     ['cards', 'Flashcards'],
-    ['tutor', 'Ask Mommy'],
+    ['tutor', `Ask ${nameOf(settings)}`],
     ['progress', 'Progress'],
   ]
   return (

@@ -10,7 +10,7 @@ export const SCENES: { id: SceneId; name: string; note: string; line: string }[]
   { id: 'library', name: 'The Old Library', note: 'Shelves, candles and a ticking clock', line: 'Back to the old library. Mm, I love the smell of old books.' },
   { id: 'cathedral', name: 'Moonlit Cathedral', note: 'Stained glass and quiet moonbeams', line: 'The cathedral. Quiet, holy, and all ours tonight.' },
   { id: 'attic', name: 'Rainy Attic', note: 'Rain on the window, a warm lamp', line: 'Rain on the window and tea on the desk. Cosy, isn’t it?' },
-  { id: 'graveyard', name: 'Graveyard Garden', note: 'Full moon, fog and fireflies', line: 'Under the full moon with the fireflies. Don’t be scared, darling, I’m right here.' },
+  { id: 'graveyard', name: 'Graveyard Garden', note: 'Full moon, fog and fireflies', line: 'Under the full moon with the fireflies. Don’t be scared, {you}, I’m right here.' },
   { id: 'parlour', name: 'Velvet Parlour', note: 'A crackling fire, velvet drapes', line: 'By the fire, in the velvet chairs. Come, sit close.' },
 ]
 

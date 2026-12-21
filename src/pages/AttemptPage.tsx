@@ -9,6 +9,7 @@ import { isWritten, letter, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
 import { useCountUp } from '../lib/motion'
 import { sfx } from '../lib/sfx'
+import { line } from '../lib/lines'
 import { say } from '../lib/voice'
 import { type CourseData, useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
@@ -96,7 +97,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
       if (good) sfx.right()
       else sfx.wrong()
       if (q && isWritten(q) && r.feedback) say(`${Math.round(r.score * 100)} out of 100. ${r.feedback}`, { mood: good ? 'proud' : 'gentle' })
-      else say(good ? 'That’s right, darling.' : 'Not quite, sweetheart. Read why below.', { mood: good ? 'proud' : 'sad' })
+      else say(line(good ? 'right' : 'wrong'), { mood: good ? 'proud' : 'sad' })
     })
 
   return (
@@ -200,16 +201,8 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
   })
   const missed = attempt.answers.filter((a) => a.score != null && a.score < 0.7).map((a) => a.questionId).filter((id) => qmap.has(id))
   const s = attempt.score
-  const mood =
-    s == null
-      ? ''
-      : settings.persona === 'goth'
-        ? s >= 0.9
-          ? 'Look at you. Mommy is so proud, darling.'
-          : s >= 0.7
-            ? 'Good work, little one. Let’s polish the rough edges.'
-            : 'Shh, it’s alright. Every mistake here is one you won’t make on the real thing.'
-        : ''
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mood = useMemo(() => (s == null ? '' : line(s >= 0.9 ? 'result90' : s >= 0.7 ? 'result70' : s >= 0.5 ? 'result50' : 'result0')), [s, attempt.id, settings.girl, settings.persona])
 
   const shown = useCountUp(s)
 

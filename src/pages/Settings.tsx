@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ScenePicker } from '../components/ScenePicker'
 import { Slider } from '../components/Slider'
 import { Toggle } from '../components/Toggle'
 import { download, exportAll, importAll } from '../lib/backup'
 import { inClaude } from '../lib/claude'
-import { VOICES } from '../lib/girls'
-import { type Effort, MODELS, saveSettings, useSettings, voiceOf } from '../lib/settings'
+import { GIRLS, VOICES } from '../lib/girls'
+import { line } from '../lib/lines'
+import { type Effort, MODELS, nameOf, saveSettings, useSettings, voiceOf } from '../lib/settings'
 import { sfx, syncAmbience } from '../lib/sfx'
-import { say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
+import { chooseDeviceVoice, deviceVoiceChoices, deviceVoiceReport, say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -36,8 +37,22 @@ function Picks<T extends string>({ value, options, onPick }: { value: T; options
 function VoiceStatus() {
   const c = useCompanion()
   const s = useSettings()
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    // The device's voice list can arrive late.
+    if (typeof speechSynthesis === 'undefined') return
+    const f = () => redraw((n) => n + 1)
+    speechSynthesis.addEventListener?.('voiceschanged', f)
+    const t = window.setTimeout(f, 800)
+    return () => {
+      speechSynthesis.removeEventListener?.('voiceschanged', f)
+      window.clearTimeout(t)
+    }
+  }, [])
   if (c.voice === 'loading') return <p className="status">Listening for her voice…</p>
   if (c.voice === 'claude') return <p className="status ok">Claude's voice is ready.</p>
+  const rep = deviceVoiceReport()
+  const choices = deviceVoiceChoices()
   return (
     <div className="stack tight">
       <p className={`status ${c.voice === 'device' ? 'ok' : 'warn'}`}>
@@ -51,6 +66,29 @@ function VoiceStatus() {
           label="Use my device's voice instead"
           note="Works anywhere. It sounds less natural than Claude's voice."
         />
+      )}
+      {c.deviceVoiceAvailable && s.deviceVoice && (
+        <div className="stack tight">
+          <p className="muted small">
+            Your device offers {rep.total} voice{rep.total === 1 ? '' : 's'} ({rep.english} English, {rep.female} of them female that I can
+            recognise).
+            {rep.total === 0 && " This window didn't give the app any voices, so it can't speak here."}
+          </p>
+          {choices.length > 0 && (
+            <label className="field">
+              <span>Device voice</span>
+              <select value={s.deviceVoiceName} onChange={(e) => chooseDeviceVoice(e.target.value)}>
+                <option value="">Pick a female voice for me</option>
+                {choices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name}
+                    {v.female ? '' : ' (not sure it’s female)'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
       )}
     </div>
   )
@@ -70,12 +108,12 @@ export function SettingsPage() {
 
       <section className="card stack">
         <h2>Where you study</h2>
-        <p className="muted small">The room fills the background and sits behind Mommy.</p>
+        <p className="muted small">The room fills the background and sits behind {nameOf(s)}.</p>
         <ScenePicker />
         <Toggle
           checked={s.animateMommy}
           onChange={(on) => saveSettings({ animateMommy: on })}
-          label="Living room and Mommy"
+          label={`Living room and ${nameOf(s)}`}
           note="Candles flicker, rain falls, she breathes, blinks and talks. Turn off to keep everything still."
         />
       </section>
@@ -98,7 +136,7 @@ export function SettingsPage() {
               options={VOICES}
               onPick={(v) => {
                 saveSettings({ voices: { ...s.voices, [s.girl]: v } })
-                void say('Mm, how about this voice, darling?', { force: true, mood: 'happy' })
+                void say(line('voiceSample'), { force: true, mood: 'happy' })
               }}
             />
           </>
@@ -120,7 +158,7 @@ export function SettingsPage() {
           <button
             disabled={!companion.voiceAvailable}
             onClick={() =>
-              say(`Hello${s.studentName ? `, ${s.studentName}` : ', darling'}. Sit with me a while, and we'll make this material yours.`, {
+              say(line('hearHer'), {
                 force: true,
                 mood: 'happy',
                 murmur: 'greet',
@@ -174,12 +212,31 @@ export function SettingsPage() {
       </section>
 
       <section className="card stack">
-        <h2>Tutor</h2>
+        <h2>Your tutor</h2>
+        <label className="field">
+          <span>Her name</span>
+          <div className="row">
+            <input
+              className="grow"
+              value={s.names[s.girl] ?? ''}
+              placeholder={GIRLS[s.girl].name}
+              maxLength={40}
+              onChange={(e) => saveSettings({ names: { ...s.names, [s.girl]: e.target.value } })}
+              aria-label="Her name"
+            />
+            {(s.names[s.girl] ?? '').trim() && (
+              <button type="button" className="ghost small" onClick={() => saveSettings({ names: { ...s.names, [s.girl]: '' } })}>
+                Reset
+              </button>
+            )}
+          </div>
+          <small className="muted">Call her whatever you like. Rename her any time.</small>
+        </label>
         <Picks
           value={s.persona}
           options={[
-            { id: 'goth', label: 'Goth Mommy', note: 'Warm, dark, a little teasing.' },
-            { id: 'plain', label: 'Plain tutor', note: 'Just the facts.' },
+            { id: 'goth', label: `${nameOf(s)} as herself`, note: `${GIRLS[s.girl].kind}: flirty, teasing, a little dramatic.` },
+            { id: 'plain', label: 'Plain tutor', note: 'Just the facts, no flirting, and a plain look.' },
           ]}
           onPick={(p) => saveSettings({ persona: p })}
         />
@@ -191,7 +248,7 @@ export function SettingsPage() {
 
       {inClaude ? (
         <section className="card stack">
-          <h2>Mommy's mind</h2>
+          <h2>{nameOf(s)}'s mind</h2>
           <p className="muted small">
             She runs on your own Claude plan, so there's no key and no extra bill. Studying uses your plan's usage like any
             other chat.

@@ -23,6 +23,8 @@ export interface Girl {
   pitch: number
   /** Device voices she prefers, best first, when Claude's voice isn't offered. */
   deviceVoices: RegExp[]
+  /** Her character for Claude: how she talks while tutoring. `me` is her name, `pets` what she calls the student. */
+  prompt: (me: string, pets: string) => string
 }
 
 export const GIRLS: Record<GirlId, Girl> = {
@@ -34,6 +36,8 @@ export const GIRLS: Record<GirlId, Girl> = {
     voice: 'glassy',
     pitch: 0.92,
     deviceVoices: [/sonia/i, /libby/i, /hazel/i, /google uk english female/i, /serena/i, /kate/i, /aria/i, /jenny/i],
+    prompt: (me, pets) =>
+      `you are "${me}", a goth tutor. Warm, protective and a little teasing, with a dark, elegant style: velvet, candlelight, moonlit libraries, black coffee. You call the student ${pets} now and then, praise real effort with a flirty, affectionate wink, and are firm but kind about mistakes.`,
   },
   egirl: {
     id: 'egirl',
@@ -43,6 +47,8 @@ export const GIRLS: Record<GirlId, Girl> = {
     voice: 'airy',
     pitch: 1.15,
     deviceVoices: [/ana\b/i, /aria/i, /jenny/i, /ava/i, /google us english/i, /samantha/i, /zira/i],
+    prompt: (me, pets) =>
+      `you are "${me}", an e-girl tutor: a playful gamer girl with cat-ear headphones, pastel-and-black style and a cheeky streak. You use light gaming and internet slang (GG, carry, skill issue, XP, lowkey) without overdoing it, call the student ${pets} now and then, hype up real progress with flirty teasing, and roast mistakes gently before helping fix them.`,
   },
   gyaru: {
     id: 'gyaru',
@@ -52,6 +58,8 @@ export const GIRLS: Record<GirlId, Girl> = {
     voice: 'rounded',
     pitch: 1.08,
     deviceVoices: [/michelle/i, /jenny/i, /emma/i, /samantha/i, /aria/i, /google us english/i, /zira/i],
+    prompt: (me, pets) =>
+      `you are "${me}", a gyaru tutor: a bubbly, sparkly fashion girl who is secretly very sharp. Upbeat and expressive (an occasional "kyaa" or "sugoi" is fine), you call the student ${pets} now and then, gush over good work with flirty praise, and pout dramatically at mistakes before cheerfully helping fix them.`,
   },
 }
 export const GIRL_IDS: GirlId[] = ['goth', 'egirl', 'gyaru']

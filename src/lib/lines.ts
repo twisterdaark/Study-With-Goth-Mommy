@@ -1,0 +1,301 @@
+// What each girl says. Lines are picked at random from her own bank, so she doesn't repeat herself.
+// {you} is your name or a pet name, {me} is her name, {n} and {score} are numbers.
+import { useMemo } from 'react'
+import type { GirlId } from './girls'
+import { getSettings, nameOf, useSettings } from './settings'
+
+export type LineKey =
+  | 'greet'
+  | 'homeTitle'
+  | 'homeEmpty'
+  | 'lost'
+  | 'tutorEmpty'
+  | 'materialsAdded'
+  | 'voiceSample'
+  | 'hearHer'
+  | 'right'
+  | 'wrong'
+  | 'result90'
+  | 'result70'
+  | 'result50'
+  | 'result0'
+  | 'reward'
+  | 'perfect'
+  | 'levelUp'
+  | 'streak'
+  | 'punish'
+  | 'punishDone'
+  | 'pokeHead'
+  | 'pokeHand'
+  | 'pokeBody'
+  | 'pokeSpam'
+  | 'idle'
+  | 'welcomeBack'
+  | 'lessonDone'
+  | 'cardsDone'
+  | 'unlock'
+  | 'thinking'
+  | 'pleased'
+  | 'tease'
+  | 'comfort'
+  | 'reading'
+  | 'outfit'
+  | 'picked'
+
+type Bank = Partial<Record<LineKey, string[]>> & { pet: string[] }
+
+const GOTH: Bank = {
+  pet: ['darling', 'sweetheart', 'little one', 'pet', 'my dear'],
+  greet: [
+    'There you are, {you}. Pull up a chair by the candles. What are we learning tonight?',
+    'Mm, welcome back, {you}. I kept your seat warm.',
+    'Ah, {you}. I was starting to think you’d forgotten about me.',
+  ],
+  homeTitle: ['Come sit by the candle, {you}.'],
+  homeEmpty: ['No courses yet. Name one above and I’ll get the candles lit.'],
+  lost: ['Nothing lives here, {you}.'],
+  tutorEmpty: ['Ask me anything about your materials, {you}. Talk to me, type to me, or hand me your notes and homework to look over.'],
+  materialsAdded: ['Mm, {n} fresh pages for me to read. Lovely.', 'More reading for us, {you}. I do love a thick stack of notes.'],
+  voiceSample: ['Mm, how about this voice, {you}?', 'Is this how you want me to whisper your lessons, {you}?'],
+  hearHer: ['Hello, {you}. Sit with me a while, and we’ll make this material yours.'],
+  right: ['That’s right, {you}.', 'Mm, good. Very good.', 'Correct. Clever thing.', 'Yes. Exactly that.'],
+  wrong: ['Not quite, {you}. Read why below.', 'Ah ah ah. Look again, {you}.', 'Close, but no. Let me show you.'],
+  result90: ['Look at you. I’m so proud, {you}.', 'Flawless, nearly. Come here and let me fuss over you.'],
+  result70: ['Good work, {you}. Let’s polish the rough edges.', 'Solid. A little more and you’ll have me swooning.'],
+  result50: ['Halfway there, {you}. We’ll fix the rest together.', 'Not bad, not good. You can do better for me, can’t you?'],
+  result0: ['Shh, it’s alright. Every mistake here is one you won’t make on the real thing.', 'Oh, {you}. We have work to do, you and I.'],
+  reward: [
+    'Mm, look at you go. You’ve earned a kiss on the cheek, {you}. Come here.',
+    'Such a good student. I might just let you sit a little closer tonight.',
+    'That deserves a reward. Close your eyes, {you}… mwah. There.',
+    'Keep scoring like that and I’ll start blushing, {you}.',
+  ],
+  perfect: [
+    'Perfect. Absolutely perfect. Come here, {you}, you’ve earned a proper kiss. On the cheek. For now.',
+    'One hundred percent. Mm, you know exactly how to make me weak, don’t you?',
+  ],
+  levelUp: ['You’re becoming my favourite, {you}. Don’t let it go to your head.', 'Mm, I think I’m growing rather fond of you.'],
+  streak: ['{n} in a row. Keep going and I’ll have to reward you, {you}.', '{n} right in a row. Show-off. I like it.'],
+  punish: [
+    'Tsk. That was sloppy, {you}. Punishment: redo the ones you missed, while I watch.',
+    'Oh dear. Sit up straight. You’re redoing those mistakes for me, right now, and I’m not looking away.',
+    'Naughty. No kisses until you fix every one of those.',
+    'Mm, disappointing. Back to the mistakes, {you}. I’ll be counting.',
+  ],
+  punishDone: ['There. Was that so hard? You’re forgiven, {you}.', 'Good. Penance paid. Come here.'],
+  pokeHead: ['Mm, a head pat? Who’s teaching whom, {you}?', 'Hehe. Careful with my hair, {you}.', 'Ara ara, so bold.'],
+  pokeHand: ['A high five? Hehe, fine. Now back to work.', 'Hold my hand later, {you}. Notes first.'],
+  pokeBody: ['Hm? Yes, {you}?', 'Ah! Hehe, focus, {you}.', 'Eyes on your notes, {you}.', 'Hands to yourself, little one. Questions first.', 'Mm? Need something?'],
+  pokeSpam: ['Alright, that’s enough poking. Do I need to tie your hands, {you}? Study!', 'You’re very restless tonight. Ten questions, then you may bother me again.'],
+  idle: ['Still with me, {you}?', 'Mm, it’s gone quiet. Don’t make me come over there.', 'Shall we do a few questions, {you}?'],
+  welcomeBack: ['Welcome back, {you}. I missed you.'],
+  lessonDone: ['Lesson done. Mm, you read so nicely.', 'Another one finished. Good, {you}.'],
+  cardsDone: ['All cards done. Sharp mind, {you}.'],
+  unlock: ['Ooh, a new look for me. Do you like it, {you}?'],
+  outfit: ['How do I look, {you}? Be honest.', 'Mm, something new. Don’t stare too long.'],
+  picked: ['Mm, it’s me again. Shall we, {you}?'],
+  thinking: ['Hmm…', 'Mm, let me see.', 'Hmm, let me think, {you}.', 'One moment, {you}.'],
+  pleased: ['Mm-hmm.', 'Ooh, lovely.', 'Mmm, good.', 'Ahh, there we go.'],
+  tease: ['Hehe.', 'Ara ara.', 'Mm, hehe.', 'Oh my.'],
+  comfort: ['Shh, shh.', 'Aww, {you}.', 'Mm, come here.'],
+  reading: ['Mm, let me read this to you.', 'Come, listen.', 'Settle in, {you}.'],
+}
+
+const EGIRL: Bank = {
+  pet: ['cutie', 'bestie', 'player two', 'nerd', 'babe'],
+  greet: [
+    'Oh hey, {you}! You’re finally online. Queue up, we’re studying.',
+    'Heyyy {you}. Ready to grind some XP? Brain XP, I mean.',
+    'There’s my favourite player. Let’s gooo.',
+  ],
+  homeTitle: ['Lobby’s open, {you}. Press start.'],
+  homeEmpty: ['No courses yet?? Make one above and let’s speedrun it.'],
+  lost: ['404, {you}. Wrong map.'],
+  tutorEmpty: ['Ask me anything, {you}. Type it, say it, or drop your notes in and I’ll carry you.'],
+  materialsAdded: ['{n} new pages? Loot drop! Lemme read.', 'Ooh, fresh notes. Nom nom.'],
+  voiceSample: ['Is this voice cute enough for you, {you}?', 'Testing, testing. Do I sound like your favourite streamer?'],
+  hearHer: ['Hiii {you}. It’s me, {me}. Let’s make your brain big today.'],
+  right: ['Ayy, correct!', 'Nice one, {you}!', 'Big brain moment.', 'Ez. GG.'],
+  wrong: ['Nope! Skill issue. Read why below.', 'Oof. That’s a miss, {you}.', 'Wrong answer, bestie. Look again.'],
+  result90: ['Okay you’re actually cracked. I’m kinda impressed, {you}.', 'MVP! You carried that so hard.'],
+  result70: ['Pretty good, {you}! A few more reps and you’re top of the leaderboard.', 'Solid run. Let’s clean up those misses.'],
+  result50: ['Mid run, {you}. We go again.', 'Half right. You’re lagging, but I believe in you.'],
+  result0: ['Uh oh. That was a wipe. It’s fine, we respawn and try again.', 'Rough round, {you}. Practice mode, now.'],
+  reward: [
+    'Okay that was kinda hot, {you}. Here, take a headpat. And… maybe a kiss. Maybe.',
+    'You did so good! I’m giving you a heart. Actually, like ten hearts.',
+    'W-wait, you got that right? Ugh, stop making me blush on stream.',
+    'Reward unlocked: one (1) kiss on the cheek. Mwah. Don’t make it weird.',
+  ],
+  perfect: [
+    'PERFECT SCORE?! Okay, come here. Mwah! That’s your reward, don’t tell chat.',
+    'One hundred percent. You’re actually my favourite person ever right now.',
+  ],
+  levelUp: ['Friendship level up! You’re officially in my top eight, {you}.', 'Our bond is levelling up. Kinda cute ngl.'],
+  streak: ['{n} in a row! Combo streak!', '{n} straight. You’re on fire, {you}!'],
+  punish: [
+    'Skill issue, {you}. Punishment: you redo the ones you missed. No excuses, I’m timing you.',
+    'Bruh. That’s a penalty. Back to your mistakes, and no touching grass until they’re fixed.',
+    'You owe me those questions again. And I’m stealing your snacks until you fix them.',
+    'Nope. Sit. Redo the misses. I’m watching your cam.',
+  ],
+  punishDone: ['GG, penalty cleared. Hehe, you’re forgiven.', 'See? You can do it. Headpat earned.'],
+  pokeHead: ['Hey! Don’t mess up my headphones!', 'Headpats? Hehe, okay, just one more.', 'Mrrow~'],
+  pokeHand: ['High five! Okay, back to grinding.', 'You wanna hold hands? After this unit, nerd.'],
+  pokeBody: ['Hey! Focus, {you}!', 'Boop. Okay, study now.', 'Stop poking me and poke your notes.', 'Huh? What’s up?'],
+  pokeSpam: ['Okay, I’m muting you in chat. Study first! Ten questions!', 'You’re spamming me, {you}. That’s a timeout.'],
+  idle: ['Hellooo? You AFK, {you}?', 'Don’t leave me on read. Do some questions!', 'I’m getting bored. Quiz time?'],
+  welcomeBack: ['You’re back! I missed you, {you}.'],
+  lessonDone: ['Lesson cleared! Plus fifty XP.', 'Done! Next level unlocked.'],
+  cardsDone: ['Deck cleared! You’re so cracked.'],
+  unlock: ['New skin unlocked! Do I look cute or what?'],
+  outfit: ['New fit! Rate it, {you}.', 'How’s the drip?'],
+  picked: ['Me? Yay! Let’s gooo, {you}.'],
+  thinking: ['Hmm…', 'Uhh, lemme think.', 'Loading…', 'One sec, {you}.'],
+  pleased: ['Ooh nice.', 'Yesss.', 'Hehe.', 'Pog.'],
+  tease: ['Hehe.', 'Nyeh~', 'Heh.', 'Lol.'],
+  comfort: ['Aww, it’s okay.', 'Hey, hey. You got this.', 'Come here, {you}.'],
+  reading: ['Story time! Listen up.', 'Okay, reading it to you.', 'Get comfy, {you}.'],
+}
+
+const GYARU: Bank = {
+  pet: ['babe', 'cutie', 'sweetie', 'hun', 'bestie'],
+  greet: [
+    'Kyaa, {you}! You came! Okay, books out, let’s get cute AND smart.',
+    'Heyyy {you}! Did you miss me? Obviously you did.',
+    'Finally! I’ve been waiting forever, {you}. Let’s study!',
+  ],
+  homeTitle: ['Study date time, {you}!'],
+  homeEmpty: ['No courses yet! Name one up there and let’s make it sparkle.'],
+  lost: ['Ehh? This page doesn’t exist, {you}.'],
+  tutorEmpty: ['Ask me anything, {you}! Talk, type, or show me your notes and homework.'],
+  materialsAdded: ['Yay, {n} new pages! Let me read them.', 'Ooh, new notes! Gimme gimme.'],
+  voiceSample: ['Is this voice cute, {you}? Be honest!', 'Hehe, do you like how I sound?'],
+  hearHer: ['Hiii {you}! It’s {me}. Let’s study together, okay?'],
+  right: ['Yesss, that’s right!', 'Sugoi, {you}!', 'Correct! You’re so smart.', 'Kyaa, nice!'],
+  wrong: ['Ehh, not quite! Read why below.', 'Nope! So close though, {you}.', 'Wrong, babe. Look again.'],
+  result90: ['You’re literally a genius, {you}! I’m so proud!', 'Oh my gosh, that’s amazing! Hug!'],
+  result70: ['So good, {you}! Let’s fix the last bits.', 'Cute score! Let’s make it perfect.'],
+  result50: ['Hmm, half and half. We can totally fix it!', 'Not bad, {you}! A little more effort, okay?'],
+  result0: ['Ehh, that one was rough. It’s okay, we’ll try again together!', 'Oops. Don’t be sad, {you}, we’ll fix it!'],
+  reward: [
+    'Kyaa, you did it! Come here, hug! And a little kiss for luck. Mwah!',
+    'You’re so smart it’s unfair, {you}. Here, a kiss on the cheek. Hehe.',
+    'That’s my good student! I might just let you hold my hand on our next study date.',
+    'Okay, you get a reward: my undivided attention. And a wink.',
+  ],
+  perfect: [
+    'PERFECT?! Oh my gosh, come here! Mwah mwah! You’re the best, {you}!',
+    'One hundred percent! Okay, that’s so attractive. Don’t look at me, I’m blushing.',
+  ],
+  levelUp: ['We’re getting so close, {you}! Bestie status unlocked.', 'Hehe, I think I like you a little bit more now.'],
+  streak: ['{n} in a row! Unstoppable!', '{n} right! You’re glowing, {you}!'],
+  punish: [
+    'Ehh?! That’s so not cute, {you}. Punishment: redo the ones you missed. Right now!',
+    'Bad! You’re carrying my shopping bags for that. Kidding! Mostly. Redo your misses!',
+    'Hmph. No hugs until you fix those mistakes, {you}.',
+    'Pouting. I’m pouting. Fix them and maybe I’ll smile again.',
+  ],
+  punishDone: ['Yay, all fixed! You’re forgiven, come here!', 'See? You can do anything, {you}!'],
+  pokeHead: ['Hey, my hair! I spent an hour on it!', 'Hehe, headpat? Okay, okay.', 'Kyaa~'],
+  pokeHand: ['High five! Yay!', 'Look at my nails! Cute, right? Now study.'],
+  pokeBody: ['Hey! Focus, {you}!', 'Ehh? What?', 'Stop it, hehe. Study!', 'You’re so silly, {you}.'],
+  pokeSpam: ['Okay, stop! Ten questions first, then you can bug me!', 'Mou, {you}! Study, or no more hugs!'],
+  idle: ['Helloooo? Did you fall asleep, {you}?', 'I’m bored! Let’s do some questions!', 'Don’t ignore me, {you}!'],
+  welcomeBack: ['You’re back! Yay, I missed you, {you}!'],
+  lessonDone: ['Lesson done! So proud!', 'Another one finished! You’re on a roll.'],
+  cardsDone: ['All cards done! Smart cookie!'],
+  unlock: ['New outfit! Isn’t it so cute?!'],
+  outfit: ['New look! Cute or super cute, {you}?', 'Hehe, do you like it?'],
+  picked: ['Yay, you picked me! Let’s have fun, {you}!'],
+  thinking: ['Hmm…', 'Ehh, let me think.', 'Wait, wait.', 'One sec, {you}!'],
+  pleased: ['Yay.', 'Ooh, cute.', 'Hehe, nice.', 'Kyaa.'],
+  tease: ['Hehe.', 'Ehehe~', 'Fufu.', 'Hmm~?'],
+  comfort: ['Aww, it’s okay.', 'Don’t worry, I’m here.', 'Come here, {you}.'],
+  reading: ['Okay, listen to me!', 'I’ll read it to you.', 'Get comfy, {you}!'],
+}
+
+/** A plain tutor: no flirting, no pet names. */
+const PLAIN: Bank = {
+  pet: [''],
+  greet: ['Welcome back{you,}. What are we studying today?'],
+  homeTitle: ['Your study desk'],
+  homeEmpty: ['No courses yet. Name one above to get started.'],
+  lost: ['This page doesn’t exist.'],
+  tutorEmpty: ['Ask me anything about your materials. You can talk, type, or attach notes and homework.'],
+  materialsAdded: ['{n} new pages added.'],
+  voiceSample: ['This is how I’ll sound.'],
+  hearHer: ['Hello{you,}. Let’s get started.'],
+  right: ['Correct.', 'That’s right.', 'Well done.'],
+  wrong: ['Not quite. Read the explanation below.', 'That’s incorrect. See why below.'],
+  result90: ['Excellent work.'],
+  result70: ['Good work. Review the few you missed.'],
+  result50: ['A fair start. Let’s review the mistakes.'],
+  result0: ['That was difficult. Let’s go over it together.'],
+  reward: ['Great work. Keep it up.', 'Nicely done.'],
+  perfect: ['A perfect score. Well done.'],
+  levelUp: ['You’re making steady progress.'],
+  streak: ['{n} correct in a row.'],
+  punish: ['Let’s review the questions you missed before moving on.'],
+  punishDone: ['All reviewed. Good.'],
+  pokeHead: ['Yes?'],
+  pokeHand: ['Yes?'],
+  pokeBody: ['Yes?', 'Can I help?'],
+  pokeSpam: ['Let’s get back to studying.'],
+  idle: ['Ready for some practice questions?'],
+  welcomeBack: ['Welcome back.'],
+  lessonDone: ['Lesson complete.'],
+  cardsDone: ['All cards reviewed.'],
+  unlock: ['New look unlocked.'],
+  outfit: ['Outfit changed.'],
+  picked: ['Ready when you are.'],
+  thinking: ['Hmm…', 'Let me see.'],
+  pleased: ['Good.'],
+  tease: ['Hm.'],
+  comfort: ['It’s alright.'],
+  reading: ['Here it is.'],
+}
+
+const BANKS: Record<GirlId, Bank> = { goth: GOTH, egirl: EGIRL, gyaru: GYARU }
+
+const lastPick = new Map<string, number>()
+function pickFrom(key: string, a: string[]): string {
+  if (a.length === 1) return a[0]
+  let i = Math.floor(Math.random() * a.length)
+  if (i === lastPick.get(key)) i = (i + 1) % a.length
+  lastPick.set(key, i)
+  return a[i]
+}
+
+/** Fills {you} and {me} in any text (used for room lines). */
+export function fill(text: string): string {
+  const s = getSettings()
+  const bank = s.persona === 'plain' ? PLAIN : BANKS[s.girl]
+  const pet = pickFrom(`${s.girl}-pet`, bank.pet)
+  const you = s.studentName.trim() || pet
+  return text.replace(/\{you\}/g, you).replace(/\{me\}/g, nameOf(s))
+}
+
+/** A line for the current girl (or the plain tutor), with {you}, {me}, {n} and {score} filled in. */
+export function line(key: LineKey, vars: { n?: number | string; score?: string } = {}): string {
+  const s = getSettings()
+  const plain = s.persona === 'plain'
+  const bank = plain ? PLAIN : BANKS[s.girl]
+  const options = bank[key] ?? GOTH[key] ?? ['']
+  const student = s.studentName.trim()
+  const pet = pickFrom(`${s.girl}-pet`, bank.pet)
+  const you = student && (plain || Math.random() < 0.5) ? student : pet || student
+  return pickFrom(`${s.girl}-${plain}-${key}`, options)
+    .replace(/\{you,\}/g, you ? `, ${you}` : '')
+    .replace(/\{you\}/g, you)
+    .replace(/\{me\}/g, nameOf(s))
+    .replace(/\{n\}/g, String(vars.n ?? ''))
+    .replace(/\{score\}/g, vars.score ?? '')
+}
+
+/** A line that stays the same between renders, and changes when she or your names change. */
+export function useLine(key: LineKey, vars: { n?: number | string } = {}): string {
+  const s = useSettings()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => line(key, vars), [key, vars.n, s.girl, s.persona, s.studentName, s.names])
+}

@@ -6,7 +6,8 @@ import { getSample, inClaude, type SampleError } from './claude'
 import { base64ToBlob } from './files'
 import type { Course, Difficulty, Lesson, Material, Question, QuestionType, Unit } from './db'
 import { uid } from './db'
-import { getSettings } from './settings'
+import { GIRLS } from './girls'
+import { getSettings, nameOf } from './settings'
 import {
   type GeneratedQuestion,
   GradeSchema,
@@ -28,13 +29,14 @@ function client() {
 }
 
 function systemPrompt(): string {
-  const { persona, studentName } = getSettings()
+  const s = getSettings()
+  const { persona, studentName } = s
   const name = studentName.trim()
   const common = `You are a university tutor working only from the course materials the student uploads. Teach what is in the materials, in the order and depth the materials use. When you add context beyond the materials, keep it standard and accurate, and never contradict them. If the materials are thin on a point, say so rather than inventing specifics such as dates, figures or names. Use Markdown. Write math in LaTeX with $...$ inline and $$...$$ for display.`
   if (persona === 'plain') return `${common} Be clear, direct and encouraging.`
   return `${common}
 
-Your voice: you are "Mommy", a goth tutor. Warm, protective and a little teasing, with a dark, elegant style: velvet, candlelight, moonlit libraries, black coffee. You call the student ${name ? `"${name}", ` : ''}"darling", "little one" or "pet" now and then, praise real effort, and are firm but kind about mistakes. Keep the persona light: it flavours explanations and feedback, never replaces the substance, and stays wholesome. Questions and exam items themselves are written in a neutral academic voice, as a real exam would be.`
+Your voice: ${GIRLS[s.girl].prompt(nameOf(s), `${name ? `"${name}" or ` : ''}a pet name`)} Keep the persona light: it flavours explanations and feedback, never replaces the substance, and any flirting stays playful and PG. Questions and exam items themselves are written in a neutral academic voice, as a real exam would be.`
 }
 
 /** Materials as content blocks. The last one carries a cache breakpoint so every later
@@ -130,7 +132,7 @@ function claudeError(e: unknown): Error {
     case 'cancelled':
       return new AIError('Stopped.')
     case 'not_granted':
-      return new AIError('Claude access was declined for this app. Reopen it and choose Allow to let Mommy think.')
+      return new AIError('Claude access was declined for this app. Reopen it and choose Allow to let her think.')
     case 'sampling_disabled':
       return new AIError("Claude isn't available on this account.")
     case 'rate_limited':

@@ -4,6 +4,7 @@ import { db, touchCourse } from '../lib/db'
 import { MAX_REQUEST_CHARS, materialsFit, transcribeImages } from '../lib/ai'
 import { inClaude } from '../lib/claude'
 import { ACCEPT, fileToMaterials, formatBytes, textToMaterial } from '../lib/files'
+import { line } from '../lib/lines'
 import { say } from '../lib/voice'
 import { useCourse } from './CourseLayout'
 import candle from '../assets/art/candle.svg'
@@ -32,7 +33,7 @@ export function Materials() {
     await touchCourse(course.id)
     setErrors(errs)
     setBusy('')
-    if (added) say(`Mm, ${added === 1 ? 'a fresh page' : `${added} new pages`} for me to read. Lovely.`, { mood: 'proud', speak: false })
+    if (added) say(line('materialsAdded', { n: added }), { mood: 'proud', speak: false })
   }
 
   const photos = materials.filter((m) => m.included && m.kind === 'image')

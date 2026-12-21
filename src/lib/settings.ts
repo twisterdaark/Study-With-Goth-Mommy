@@ -28,6 +28,8 @@ export interface Settings {
   studentName: string
   /** Use the device's own speech voice when Claude's voice isn't offered in this window. */
   deviceVoice: boolean
+  /** A device voice you picked yourself ('' = she picks a female one). */
+  deviceVoiceName: string
   /** Little "Mm~", "Hmm..." sounds from Mommy around her replies. */
   murmurs: boolean
   /** Interface click and hover sounds, and their volume (0-1). */
@@ -65,6 +67,7 @@ const DEFAULTS: Settings = {
   persona: 'goth',
   studentName: '',
   deviceVoice: false,
+  deviceVoiceName: '',
   murmurs: true,
   uiSounds: true,
   sfxVolume: 0.6,

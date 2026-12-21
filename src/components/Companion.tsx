@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BUST } from '../lib/rigs'
-import { useSettings } from '../lib/settings'
+import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { say, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 import { Markdown } from './Markdown'
@@ -32,8 +32,8 @@ export function MuteButton({ compact }: { compact?: boolean }) {
         sfx.toggle(s.muted)
         setMuted(!s.muted)
       }}
-      title={s.muted ? 'Unmute Mommy' : 'Mute Mommy'}
-      aria-label={s.muted ? 'Unmute Mommy' : 'Mute Mommy'}
+      title={s.muted ? `Unmute ${nameOf(s)}` : `Mute ${nameOf(s)}`}
+      aria-label={s.muted ? `Unmute ${nameOf(s)}` : `Mute ${nameOf(s)}`}
       aria-pressed={!s.muted}
     >
       <SpeakerIcon muted={s.muted} />
@@ -134,6 +134,8 @@ const FACE = { x: 300, y: 70, w: 400, h: 400 }
 /** Narrow screens: a dock along the bottom with her face and her last line; tap to open her panel. */
 export function Dock() {
   const c = useCompanion()
+  const s = useSettings()
+  const me = nameOf(s)
   const [open, setOpen] = useState(false)
   const toggle = () => setOpen((o) => !o)
   return (
@@ -146,15 +148,18 @@ export function Dock() {
       )}
       <div className="dock-bar">
         <div className="dock-face">
-          <MommyRig rig={BUST} view={FACE} label="Goth Mommy (tap her)" />
+          <MommyRig rig={BUST} view={FACE} label={`${me} (tap her)`} />
           {!open && <Emote className="mini" />}
         </div>
         <button className="dock-line" onClick={toggle} aria-expanded={open} data-sfx="soft">
-          <span className="dock-name">Goth Mommy{c.speaking ? ' is speaking…' : ''}</span>
+          <span className="dock-name">
+            {me}
+            {c.speaking ? ' is speaking…' : ''}
+          </span>
           <span className="dock-text">{c.line ? c.line.replace(/[#*_`>]/g, '') : '…'}</span>
         </button>
         <VoiceButtons compact />
-        <button className="icon-btn dock-toggle" onClick={toggle} aria-label={open ? 'Hide Mommy' : 'Show Mommy'} data-sfx="soft">
+        <button className="icon-btn dock-toggle" onClick={toggle} aria-label={open ? `Hide ${me}` : `Show ${me}`} data-sfx="soft">
           <span className={`chev ${open ? 'down' : ''}`} aria-hidden>
             ▴
           </span>

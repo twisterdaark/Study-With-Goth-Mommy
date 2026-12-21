@@ -8,6 +8,7 @@ import { installRipples, useMedia } from './lib/motion'
 import { useSettings } from './lib/settings'
 import { installUiSounds, syncAmbience } from './lib/sfx'
 import { startSync, useSyncStatus } from './lib/sync'
+import { line } from './lib/lines'
 import { say } from './lib/voice'
 import { Home } from './pages/Home'
 import { SettingsPage } from './pages/Settings'
@@ -66,7 +67,7 @@ function Shell() {
       <header className="topbar">
         <Link to="/" className="brand">
           <img src={moon} alt="" className="brand-moon" />
-          <span>Study with Goth Mommy</span>
+          <span>Study with Baddies</span>
         </Link>
         <SyncChip />
         <nav>
@@ -99,7 +100,7 @@ function Shell() {
               path="*"
               element={
                 <div className="empty card stack">
-                  <p>Nothing lives here, darling.</p>
+                  <p>{line('lost')}</p>
                   <Link className="btn self-start" to="/">
                     Back to your courses
                   </Link>
@@ -116,16 +117,9 @@ function Shell() {
 }
 
 export default function App() {
-  const settings = useSettings()
   useEffect(() => {
     startSync()
-    const n = settings.studentName.trim()
-    say(
-      settings.persona === 'goth'
-        ? `There you are${n ? `, ${n}` : ', darling'}. Pull up a chair by the candles. What are we learning tonight?`
-        : `Welcome back${n ? `, ${n}` : ''}. What are we studying today?`,
-      { speak: false, mood: 'gentle' },
-    )
+    say(line('greet'), { speak: false, mood: 'gentle' })
     // greet once on load only
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

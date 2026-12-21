@@ -9,7 +9,8 @@ import { inClaude } from '../lib/claude'
 import { db, uid } from '../lib/db'
 import { useMedia } from '../lib/motion'
 import { FULL } from '../lib/rigs'
-import { useSettings } from '../lib/settings'
+import { useLine } from '../lib/lines'
+import { nameOf, useSettings } from '../lib/settings'
 
 // How much of her full-length picture to show: to the knees on wide screens, to the hips on narrow ones.
 const WIDE_VIEW = { x: 130, y: 0, w: 764, h: 1180 }
@@ -33,7 +34,8 @@ export function Home() {
     return out
   }, [courses])
   const [name, setName] = useState('')
-  const goth = settings.persona === 'goth'
+  const title = useLine('homeTitle')
+  const emptyLine = useLine('homeEmpty')
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,7 +60,7 @@ export function Home() {
         </div>
         <div className="stage-text">
           <p className="eyebrow">Your private study chamber</p>
-          <h1>{goth ? 'Come sit by the candle, darling.' : 'Your study desk'}</h1>
+          <h1>{title}</h1>
           <p className="lead">
             Bring me your lecture slides, readings and notes. I'll turn them into units and lessons, a question bank, practice
             sets and timed exams, read them to you, and mark your essays with honest feedback.
@@ -88,7 +90,7 @@ export function Home() {
         <h2 className="section-title">Your courses</h2>
         {courses && courses.length === 0 && (
           <div className="empty card">
-            <p className="muted">No courses yet. Name one above and I'll get the candles lit.</p>
+            <p className="muted">{emptyLine}</p>
           </div>
         )}
         <div className="grid">
@@ -118,7 +120,7 @@ export function Home() {
 
       <section className="home-section">
         <h2 className="section-title">Where shall we study?</h2>
-        <p className="muted small">Pick a room. It fills the background, and Mommy sits in it with you.</p>
+        <p className="muted small">Pick a room. It fills the background, and {nameOf(settings)} sits in it with you.</p>
         <ScenePicker />
       </section>
     </div>
