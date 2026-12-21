@@ -1,7 +1,9 @@
 // The board she writes on: the notes, formulas, diagrams, examples and questions of one part, appearing as she
-// talks, plus your pencil on top.
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+// talks, plus your pencil, eraser and sticky notes on top.
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Markdown } from '../Markdown'
+import type { MyNote } from '../../lib/db'
+import { uid } from '../../lib/db'
 import type { BoardItem } from '../../lib/schemas'
 import type { Part } from '../../lib/board'
 import { Diagram } from './Diagram'
@@ -120,6 +122,9 @@ interface Stroke {
   pts: { x: number; y: number }[]
 }
 
+/** What your pointer does on the board. */
+export type Tool = 'off' | 'pen' | 'eraser' | 'note'
+
 export function BoardView({
   part,
   partNo,
@@ -127,8 +132,11 @@ export function BoardView({
   upto,
   answers,
   onAnswer,
-  pencil,
+  tool,
+  onTool,
   onCircle,
+  notes,
+  onNotes,
   clearKey,
   children,
   corner,
@@ -141,9 +149,13 @@ export function BoardView({
   upto: number
   answers: Record<string, number>
   onAnswer: (step: number, choice: number) => void
-  pencil: boolean
+  tool: Tool
+  onTool: (t: Tool) => void
   /** Called with what you circled with the pencil (the words of those board items). */
   onCircle: (texts: string[]) => void
+  /** Your sticky notes (all parts); the ones for this part show on the board. */
+  notes: MyNote[]
+  onNotes: (notes: MyNote[]) => void
   /** Changing it wipes your pencil marks. */
   clearKey: string
   /** Overlays: start, end of part, end of lesson. */
@@ -151,6 +163,7 @@ export function BoardView({
   corner?: ReactNode
   subtitle?: ReactNode
 }) {
+  const pencil = tool !== 'off'
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -237,24 +250,10 @@ export function BoardView({
     const r = content.current!.getBoundingClientRect()
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
-  const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!pencil) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    drawing.current = { pts: [at(e)] }
-  }
-  const move = (e: React.PointerEvent) => {
-    if (!drawing.current) return
-    drawing.current.pts.push(at(e))
-    redraw()
-  }
-  const up = () => {
-    const s = drawing.current
-    drawing.current = null
-    if (!s || s.pts.length < 2) return
-    strokes.current.push(s)
-    redraw()
-    // Which board items did the marks touch? The ones overlapped most come first.
-    const ct = content.current!
+  /** Which board items your marks touch: the ones overlapped most come first. */
+  const report = () => {
+    const ct = content.current
+    if (!ct) return
     const base = ct.getBoundingClientRect()
     const hits: { text: string; score: number }[] = []
     ct.querySelectorAll<HTMLElement>('[data-k]').forEach((el) => {
@@ -276,9 +275,110 @@ export function BoardView({
     hits.sort((a, b) => b.score - a.score)
     onCircle(hits.slice(0, 3).map((h) => h.text))
   }
+  /** The eraser rubs out every mark it passes over. */
+  const erasing = useRef(false)
+  const rub = (p: { x: number; y: number }) => {
+    const r = 18
+    const before = strokes.current.length
+    strokes.current = strokes.current.filter((st) => !st.pts.some((q, i) => {
+      const a = st.pts[i - 1] ?? q
+      // distance from p to the segment a-q
+      const dx = q.x - a.x
+      const dy = q.y - a.y
+      const len = dx * dx + dy * dy
+      const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0
+      return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) < r
+    }))
+    if (strokes.current.length !== before) {
+      redraw()
+      report()
+    }
+  }
+  const [rubAt, setRubAt] = useState<{ x: number; y: number } | null>(null)
+  const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!pencil) return
+    const p = at(e)
+    if (tool === 'note') return placeNote(p)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (tool === 'eraser') {
+      erasing.current = true
+      setRubAt(p)
+      return rub(p)
+    }
+    drawing.current = { pts: [p] }
+  }
+  const move = (e: React.PointerEvent) => {
+    if (tool === 'eraser') {
+      const p = at(e)
+      setRubAt(e.pointerType === 'mouse' || erasing.current ? p : null)
+      if (erasing.current) rub(p)
+      return
+    }
+    if (!drawing.current) return
+    drawing.current.pts.push(at(e))
+    redraw()
+  }
+  const up = () => {
+    if (erasing.current) {
+      erasing.current = false
+      return
+    }
+    const s = drawing.current
+    drawing.current = null
+    if (!s || s.pts.length < 2) return
+    strokes.current.push(s)
+    redraw()
+    report()
+  }
+  const clearMarks = () => {
+    strokes.current = []
+    drawing.current = null
+    redraw()
+    onCircle([])
+  }
+
+  // ---- your sticky notes ----
+  const [editing, setEditing] = useState<string | null>(null)
+  const mine = notes.filter((n) => n.part === partNo && (n.text.trim() || n.id === editing))
+  const anchors = new Set(part?.steps.flatMap((st) => st.items.map((_, i) => `${partNo}.${st.step}.${i}`)) ?? [])
+  /** A note sticks under the board item you tapped (or at the top of the part). */
+  const placeNote = (p: { x: number; y: number }) => {
+    const ct = content.current!
+    const base = ct.getBoundingClientRect()
+    let key = `${partNo}.top`
+    ct.querySelectorAll<HTMLElement>('[data-k]').forEach((el) => {
+      if (el.getBoundingClientRect().top - base.top <= p.y) key = el.dataset.k!
+    })
+    const n: MyNote = { id: uid(), part: partNo, at: key, text: '', createdAt: Date.now() }
+    onNotes([...notes, n])
+    setEditing(n.id)
+    onTool('off')
+  }
+  const saveNote = (id: string, text: string) => {
+    const t = text.trim()
+    onNotes(t ? notes.map((n) => (n.id === id ? { ...n, text: t } : n)) : notes.filter((n) => n.id !== id))
+    setEditing(null)
+  }
+  const dropNote = (id: string) => {
+    onNotes(notes.filter((n) => n.id !== id))
+    setEditing(null)
+  }
+  const notesAt = (key: string) =>
+    mine
+      .filter((n) => n.at === key || (key === `${partNo}.top` && !anchors.has(n.at)))
+      .map((n) => (
+        <StickyNote
+          key={n.id}
+          note={n}
+          editing={editing === n.id}
+          onEdit={() => setEditing(n.id)}
+          onSave={(t) => saveNote(n.id, t)}
+          onDelete={() => dropNote(n.id)}
+        />
+      ))
 
   return (
-    <div className={`board ${pencil ? 'pencil-on' : ''}`}>
+    <div className={`board ${pencil ? `pencil-on tool-${tool}` : ''}`}>
       <div className="board-scroll" ref={scroller}>
         <div className="board-content" ref={content}>
           {/* The part's title is written at the top of the board, and scrolls with her writing. */}
@@ -288,17 +388,21 @@ export function BoardView({
             </span>
             <span className="board-title">{part?.title}</span>
           </header>
+          {notesAt(`${partNo}.top`)}
           {shown.length === 0 && <p className="board-empty">{part ? '…' : ''}</p>}
           {shown.map((s) => (
-            <div key={s.key} data-k={s.key} data-text={itemWords(s.item)} className="bi-wrap">
-              <Item
-                x={s.item}
-                fresh={fresh.has(s.key)}
-                current={s.step === upto}
-                answered={answers[`${partNo}.${s.step}`]}
-                onAnswer={s.item.kind === 'question' ? (i) => onAnswer(s.step, i) : undefined}
-              />
-            </div>
+            <Fragment key={s.key}>
+              <div data-k={s.key} data-text={itemWords(s.item)} className="bi-wrap">
+                <Item
+                  x={s.item}
+                  fresh={fresh.has(s.key)}
+                  current={s.step === upto}
+                  answered={answers[`${partNo}.${s.step}`]}
+                  onAnswer={s.item.kind === 'question' ? (i) => onAnswer(s.step, i) : undefined}
+                />
+              </div>
+              {notesAt(s.key)}
+            </Fragment>
           ))}
           <canvas
             ref={canvas}
@@ -307,14 +411,29 @@ export function BoardView({
             onPointerMove={move}
             onPointerUp={up}
             onPointerCancel={up}
+            onPointerLeave={() => setRubAt(null)}
             aria-hidden
           />
+          {tool === 'eraser' && rubAt && <span className="rub" style={{ left: rubAt.x, top: rubAt.y }} aria-hidden />}
         </div>
       </div>
       {pencil && (
-        <p className="pencil-chip" aria-live="polite">
-          ✎ Circle anything on the board, then ask me about it
-        </p>
+        <div className="board-tools" role="toolbar" aria-label="Your pen">
+          <div className="bt-row">
+            <ToolButton on={tool === 'pen'} onClick={() => onTool('pen')} label="Pen" d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4" />
+            <ToolButton on={tool === 'eraser'} onClick={() => onTool('eraser')} label="Eraser" d="M8 20h12M5.5 14.5l8-8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 18H8.5z M9 11l5 5" />
+            <ToolButton on={tool === 'note'} onClick={() => onTool('note')} label="Note" d="M5 4h14v11l-5 5H5zM14 20v-5h5" />
+            <ToolButton onClick={clearMarks} label="Clear" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+            <ToolButton onClick={() => onTool('off')} label="Done" d="M5 12l5 5 9-10" done />
+          </div>
+          <p className="bt-hint" aria-live="polite">
+            {tool === 'pen'
+              ? 'Circle anything, then ask me about it. I’ll keep talking.'
+              : tool === 'eraser'
+                ? 'Rub over your marks to take them off.'
+                : 'Tap the board where your note should go.'}
+          </p>
+        </div>
       )}
       {subtitle}
       {corner}
@@ -327,4 +446,70 @@ function itemWords(x: BoardItem) {
   if (x.kind === 'diagram' || x.kind === 'table') return `${x.text ? `${x.text}: ` : ''}${x.items.join(', ')}`
   if (x.kind === 'question') return `${x.text} (${x.items.join(' / ')})`
   return x.text
+}
+
+function ToolButton({ on, onClick, label, d, done }: { on?: boolean; onClick: () => void; label: string; d: string; done?: boolean }) {
+  return (
+    <button type="button" className={`bt ${on ? 'on' : ''} ${done ? 'done' : ''}`} onClick={onClick} aria-pressed={on} title={label}>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={d} />
+      </svg>
+      <span>{label}</span>
+    </button>
+  )
+}
+
+/** One of your own sticky notes on her board: tap it to change it, × to take it off. */
+function StickyNote({ note, editing, onEdit, onSave, onDelete }: { note: MyNote; editing: boolean; onEdit: () => void; onSave: (t: string) => void; onDelete: () => void }) {
+  const [text, setText] = useState(note.text)
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (!editing) return
+    setText(note.text)
+    const t = box.current
+    if (t) {
+      t.focus()
+      t.setSelectionRange(t.value.length, t.value.length)
+    }
+  }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tilt = ((note.createdAt % 7) - 3) * 0.45
+  return (
+    <div className={`my-note ${editing ? 'editing' : ''}`} style={{ '--tilt': `${tilt}deg` } as CSSProperties}>
+      <span className="my-note-pin" aria-hidden />
+      {editing ? (
+        <>
+          <textarea
+            ref={box}
+            value={text}
+            rows={3}
+            maxLength={600}
+            placeholder="Your note…"
+            aria-label="Your note"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) onSave(text)
+              if (e.key === 'Escape') onSave(note.text || text)
+            }}
+          />
+          <div className="my-note-acts">
+            <button type="button" className="ghost small" onClick={onDelete}>
+              Delete
+            </button>
+            <button type="button" className="small" onClick={() => onSave(text)}>
+              Stick it
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button type="button" className="my-note-text" onClick={onEdit} title="Change your note">
+            {note.text}
+          </button>
+          <button type="button" className="my-note-x" onClick={onDelete} aria-label="Take this note off" title="Take this note off">
+            ×
+          </button>
+        </>
+      )}
+    </div>
+  )
 }

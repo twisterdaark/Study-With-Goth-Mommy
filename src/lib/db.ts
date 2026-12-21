@@ -81,6 +81,19 @@ export interface Lesson {
   boardAt?: { part: number; step: number } | null
   /** When you last opened it (a lesson you've opened but not finished shows as in progress). */
   openedAt?: number | null
+  /** Sticky notes you left on the board yourself. */
+  myNotes?: MyNote[]
+}
+
+/** A sticky note you left on her board. */
+export interface MyNote {
+  id: string
+  /** The part of the lesson it's on. */
+  part: number
+  /** The board item it sits under (`part.step.item`), or `part.top` for the top of the part. */
+  at: string
+  text: string
+  createdAt: number
 }
 
 export interface Question {

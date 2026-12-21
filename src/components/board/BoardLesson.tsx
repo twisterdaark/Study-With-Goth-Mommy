@@ -6,7 +6,7 @@ import { chatStream, type ChatTurn, lessonQuestion } from '../../lib/ai'
 import { boardFor, itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
 import { createAttempt } from '../../lib/attempts'
 import { rewardEvent, unlockedBoards } from '../../lib/rewards'
-import { db, type Lesson } from '../../lib/db'
+import { db, type Lesson, type MyNote } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
 import { type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
@@ -20,7 +20,7 @@ import { Markdown } from '../Markdown'
 import { MommyRig } from '../MommyRig'
 import { Toggle } from '../Toggle'
 import { CallMode, callTurn, type MicStart, PhoneIcon, placeCall } from '../CallMode'
-import { BoardView } from './BoardView'
+import { BoardView, type Tool } from './BoardView'
 import './board.css'
 
 type Status = 'ready' | 'playing' | 'paused' | 'question' | 'partEnd' | 'done' | 'asking'
@@ -93,7 +93,13 @@ export function BoardLesson({
   const [upto, setUpto] = useState(start.step - 1)
   const [status, setStatus] = useState<Status>('ready')
   const [answers, setAnswers] = useState<Record<string, number>>({})
-  const [pencil, setPencil] = useState(false)
+  const [tool, setTool] = useState<Tool>('off')
+  const pencil = tool !== 'off'
+  const [myNotes, setMyNotesState] = useState<MyNote[]>(() => lesson.myNotes ?? [])
+  const setMyNotes = (n: MyNote[]) => {
+    setMyNotesState(n)
+    void db.lessons.update(lesson.id, { myNotes: n.filter((x) => x.text.trim()) })
+  }
   const [circled, setCircled] = useState<string[]>([])
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [qa, setQa] = useState<ChatTurn[]>([])
@@ -150,7 +156,6 @@ export function BoardLesson({
     setPos({ part: p, step: st })
     setUpto(st)
     setStatus('playing')
-    setPencil(false)
     setAnswer(null)
     if (saved.current !== p) {
       saved.current = p
@@ -409,7 +414,7 @@ export function BoardLesson({
     const c = new AbortController()
     ctrl.current = c
     setStatus('asking')
-    setPencil(false)
+    setTool('off')
     setInput('')
     sfx.send()
     setMood('thinking')
@@ -446,7 +451,7 @@ export function BoardLesson({
     ++token.current
     reading.current?.stop()
     ctrl.current?.abort()
-    setPencil(false)
+    setTool('off')
     setAnswer(null)
     setStatus('asking')
     callLast.current = null
@@ -459,15 +464,18 @@ export function BoardLesson({
     const board = (ps[p]?.steps ?? []).filter((x) => x.step <= upto).flatMap((x) => x.items.map(itemText))
     return lessonQuestion({ lesson: lesson.title, part: ps[p]?.title ?? '', board, said: st?.say ?? '', circled, question: q })
   }
+  /** The pen doesn't stop her: she keeps teaching while you draw. */
   const usePencil = () => {
-    if (!pencil) {
-      if (status === 'playing') pause()
-      setPencil(true)
-      sfx.toggle(true)
-    } else {
-      setPencil(false)
-      sfx.toggle(false)
-    }
+    setTool(pencil ? 'off' : 'pen')
+    sfx.toggle(!pencil)
+  }
+  const useNote = () => {
+    setTool(tool === 'note' ? 'off' : 'note')
+    sfx.toggle(tool !== 'note')
+  }
+  const pickTool = (t: Tool) => {
+    setTool(t)
+    sfx.toggle(t !== 'off')
   }
 
   // ---- clock and progress ----
@@ -616,8 +624,11 @@ export function BoardLesson({
       upto={upto}
       answers={answers}
       onAnswer={onAnswer}
-      pencil={pencil}
+      tool={tool}
+      onTool={pickTool}
       onCircle={setCircled}
+      notes={myNotes}
+      onNotes={setMyNotes}
       clearKey={`${pos.part}`}
       subtitle={subtitle}
       corner={s.hud === 'focus' ? face : undefined}
@@ -722,10 +733,13 @@ export function BoardLesson({
         <button type="button" className={`lp-ib pen ${pencil ? 'on' : ''}`} onClick={usePencil} title="Draw on the board, then ask about it" aria-pressed={pencil}>
           <Icon d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4" size={19} />
         </button>
+        <button type="button" className={`lp-ib note ${tool === 'note' ? 'on' : ''}`} onClick={useNote} title="Leave yourself a sticky note on the board" aria-pressed={tool === 'note'}>
+          <Icon d="M5 4h14v11l-5 5H5zM14 20v-5h5" size={19} />
+        </button>
         <input
           value={mic.listening && mic.partial ? `${input} ${mic.partial}` : input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={pencil ? 'Circle something on the board…' : circled.length ? 'Ask about what you circled…' : 'Ask me anything'}
+          placeholder={tool === 'pen' ? 'Circle something on the board…' : tool === 'note' ? 'Tap the board where your note goes…' : circled.length ? 'Ask about what you circled…' : 'Ask me anything'}
           aria-label={`Ask ${me}`}
         />
         {mic.available && (
