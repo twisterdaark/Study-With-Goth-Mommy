@@ -11,6 +11,7 @@ import '@fontsource/inter/latin-600.css'
 import '@fontsource/caveat/latin-500.css'
 import '@fontsource/caveat/latin-700.css'
 import './index.css'
+import './components/decor.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

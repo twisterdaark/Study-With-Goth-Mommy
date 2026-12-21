@@ -7,7 +7,7 @@ import { ACCEPT, fileToMaterials, formatBytes, textToMaterial } from '../lib/fil
 import { line } from '../lib/lines'
 import { say } from '../lib/voice'
 import { useCourse } from './CourseLayout'
-import candle from '../assets/art/candle.svg'
+import { LitCandle } from '../components/LitCandle'
 
 export function Materials() {
   const { course, materials, units } = useCourse()
@@ -71,7 +71,7 @@ export function Materials() {
         }}
       >
         <input type="file" multiple accept={ACCEPT} hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
-        <img src={candle} alt="" className="drop-candle" />
+        <LitCandle className="drop-candle" />
         <strong>{busy || 'Drop your lecture files here, or click to choose'}</strong>
         <span className="muted small">
           PDF, PowerPoint (.pptx), Word (.docx), photos of notes or whiteboards, and text files.

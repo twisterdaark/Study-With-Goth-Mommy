@@ -1,35 +1,67 @@
 /* Study-area motion. Every effect is slow and small so it never pulls the eye off the page. */
 .scene { display: block; width: 100%; height: 100%; }
-.scene .glow, .scene .flame, .scene .fire, .scene .steam { transform-box: fill-box; }
+.scene .glow, .scene .flame, .scene .fire, .scene .steam, .scene .moonglow, .scene .glassglow, .scene .firelight, .scene .sparkle,
+.scene .lhflash, .scene .glint, .scene .ember, .scene .drip, .scene .wash { transform-box: fill-box; }
 .scene .glow { transform-origin: center; animation: sc-glow 3.4s ease-in-out infinite alternate; }
 .scene .flame, .scene .fire { transform-origin: 50% 100%; animation: sc-flame 0.9s ease-in-out infinite alternate; }
-.scene .fire { animation-duration: 0.6s; }
+.scene .fire { animation-duration: 0.55s; }
 .scene .mote { animation: sc-mote 14s linear infinite; opacity: 0; }
-.scene .glass { animation: sc-glass 6s ease-in-out infinite alternate; }
 .scene .beam { animation: sc-beam 7s ease-in-out infinite alternate; }
-.scene .citylight { animation: sc-blink 9s steps(1) infinite; }
 .scene .rain { animation: sc-rain 0.55s linear infinite; }
 .scene .rain2 { animation-duration: 0.8s; }
+.scene .rundrop { opacity: 0; animation: sc-rundrop 6s ease-in infinite; }
 .scene .lightning { opacity: 0; animation: sc-lightning 11s linear infinite; }
-.scene .steam { animation: sc-steam 3.2s ease-out infinite; }
+.scene .lightning.room { animation-name: sc-lightning-room; }
+.scene .steam { transform-origin: 50% 100%; animation: sc-steam 3.2s ease-out infinite; }
 .scene .twinkle { animation: sc-twinkle 3.6s ease-in-out infinite alternate; }
 .scene .clouds { animation: sc-clouds 60s ease-in-out infinite alternate; }
 .scene .fog { animation: sc-fog 22s ease-in-out infinite alternate; }
 .scene .fog2 { animation-duration: 30s; animation-direction: alternate-reverse; }
 .scene .firefly { animation: sc-firefly 8s ease-in-out infinite; }
+/* moon and glass */
+.scene .moonglow { transform-origin: center; animation: sc-moonglow 7s ease-in-out infinite alternate; }
+.scene .glassglow { transform-origin: center; animation: sc-glassglow 6s ease-in-out infinite alternate; }
+.scene .sweep { opacity: 0; animation: sc-sweep 12s ease-in-out infinite; }
+/* fire, candles, tea */
+.scene .drip { transform-origin: 50% 0; animation: sc-drip 9s ease-in-out infinite alternate; }
+.scene .firelight { transform-origin: 50% 70%; animation: sc-firelight 2.6s ease-in-out infinite alternate; }
+.scene .ember { opacity: 0; transform-origin: center; animation: sc-ember 3s ease-out infinite; }
+.scene .sparkle { opacity: 0.2; transform-origin: center; animation: sc-sparkle 4.5s ease-in-out infinite; }
+/* sea */
+.scene .glint { transform-origin: center; animation: sc-glint 2.4s ease-in-out infinite alternate; }
+.scene .swell { opacity: 0; animation: sc-swell 9s ease-in-out infinite; }
+.scene .wash { transform-origin: 50% 0; animation: sc-wash 8s ease-in-out infinite; }
+.scene .lhbeam { transform-box: view-box; transform-origin: 0 0; animation: sc-lhbeam 9s linear infinite; }
+.scene .lhflash { transform-origin: center; animation: sc-lhflash 9s linear infinite; }
+.scene .shooting { opacity: 0; animation: sc-shooting 14s ease-in infinite; }
+.scene .sway { transform-box: view-box; transform-origin: 0 0; animation: sc-sway 6.5s ease-in-out infinite alternate; }
 .scene.still *, .scene.still { animation-play-state: paused !important; }
 
 @keyframes sc-glow { 0% { opacity: 0.82; transform: scale(0.98) } 35% { opacity: 1; transform: scale(1.03) } 60% { opacity: 0.88; transform: scale(1) } 100% { opacity: 1; transform: scale(1.02) } }
 @keyframes sc-flame { 0% { transform: scale(1, 1) skewX(0deg) } 30% { transform: scale(0.94, 1.08) skewX(-3deg) } 65% { transform: scale(1.04, 0.95) skewX(2deg) } 100% { transform: scale(0.97, 1.05) skewX(-1deg) } }
 @keyframes sc-mote { 0% { opacity: 0; transform: translate(0, 0) } 15% { opacity: 0.7 } 50% { transform: translate(18px, -40px) } 85% { opacity: 0.5 } 100% { opacity: 0; transform: translate(-6px, -90px) } }
-@keyframes sc-glass { from { filter: brightness(0.85) } to { filter: brightness(1.25) } }
 @keyframes sc-beam { from { opacity: 0.45 } to { opacity: 1 } }
-@keyframes sc-blink { 0%, 100% { opacity: 1 } 40% { opacity: 0.2 } 70% { opacity: 1 } }
 @keyframes sc-rain { from { transform: translate(14px, -60px) } to { transform: translate(0, 0) } }
+@keyframes sc-rundrop { 0% { opacity: 0; transform: translateY(0) } 15% { opacity: 1 } 70% { opacity: 0.8 } 100% { opacity: 0; transform: translateY(110px) } }
 @keyframes sc-lightning { 0%, 88%, 100% { opacity: 0 } 89% { opacity: 0.75 } 90% { opacity: 0.1 } 91.5% { opacity: 0.55 } 94% { opacity: 0 } }
+@keyframes sc-lightning-room { 0%, 88%, 100% { opacity: 0 } 89% { opacity: 0.1 } 90% { opacity: 0.02 } 91.5% { opacity: 0.07 } 94% { opacity: 0 } }
 @keyframes sc-steam { 0% { opacity: 0; transform: translateY(6px) scaleY(0.9) } 30% { opacity: 1 } 100% { opacity: 0; transform: translateY(-26px) scaleY(1.1) } }
 @keyframes sc-twinkle { from { opacity: 0.25 } to { opacity: 1 } }
 @keyframes sc-clouds { from { transform: translateX(-60px) } to { transform: translateX(80px) } }
 @keyframes sc-fog { from { transform: translateX(-90px) } to { transform: translateX(110px) } }
 @keyframes sc-firefly { 0%, 100% { opacity: 0.1; transform: translate(0, 0) } 25% { opacity: 1; transform: translate(26px, -18px) } 50% { opacity: 0.35; transform: translate(-10px, -40px) } 75% { opacity: 0.9; transform: translate(-30px, -12px) } }
+@keyframes sc-moonglow { from { opacity: 0.7; transform: scale(0.97) } to { opacity: 1; transform: scale(1.03) } }
+@keyframes sc-glassglow { 0% { opacity: 0.45 } 40% { opacity: 0.9 } 70% { opacity: 0.6 } 100% { opacity: 1 } }
+@keyframes sc-sweep { 0% { opacity: 0; transform: translateX(-120px) } 12% { opacity: 1 } 50% { opacity: 0.8 } 62% { opacity: 0; transform: translateX(420px) } 100% { opacity: 0; transform: translateX(420px) } }
+@keyframes sc-drip { from { transform: scaleY(0.7) } to { transform: scaleY(1.15) } }
+@keyframes sc-firelight { 0% { opacity: 0.7; transform: scale(0.98) } 22% { opacity: 0.95 } 41% { opacity: 0.78; transform: scale(1.01) } 63% { opacity: 1; transform: scale(1.03) } 82% { opacity: 0.85 } 100% { opacity: 0.95; transform: scale(1) } }
+@keyframes sc-ember { 0% { opacity: 0; transform: translate(0, 0) scale(1) } 12% { opacity: 1 } 60% { opacity: 0.8; transform: translate(10px, -70px) scale(0.8) } 100% { opacity: 0; transform: translate(-6px, -130px) scale(0.4) } }
+@keyframes sc-sparkle { 0%, 70%, 100% { opacity: 0.15; transform: scale(0.6) } 80% { opacity: 1; transform: scale(1.4) } 88% { opacity: 0.3; transform: scale(0.8) } }
+@keyframes sc-glint { from { opacity: 0.12; transform: scaleX(0.6) } to { opacity: 0.9; transform: scaleX(1.1) } }
+@keyframes sc-swell { 0% { opacity: 0; transform: translateY(-10px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translateY(40px) } }
+@keyframes sc-wash { 0% { opacity: 0; transform: translateY(-30px) scaleY(0.5) } 22% { opacity: 0.9 } 45% { opacity: 0.75; transform: translateY(16px) scaleY(1) } 78% { opacity: 0.15; transform: translateY(-8px) scaleY(0.8) } 100% { opacity: 0; transform: translateY(-30px) scaleY(0.5) } }
+@keyframes sc-lhbeam { 0% { opacity: 0.45; transform: scaleX(1) } 25% { opacity: 1; transform: scaleX(0.04) } 50% { opacity: 0.45; transform: scaleX(-1) } 62% { opacity: 0.2; transform: scaleX(-0.6) } 75% { opacity: 0; transform: scaleX(-0.02) } 87% { opacity: 0.2; transform: scaleX(0.6) } 100% { opacity: 0.45; transform: scaleX(1) } }
+@keyframes sc-lhflash { 0%, 15%, 35%, 100% { opacity: 0.25; transform: scale(1) } 25% { opacity: 1; transform: scale(2.6) } }
+@keyframes sc-shooting { 0%, 86% { opacity: 0; transform: translate(0, 0) } 88% { opacity: 1 } 95% { opacity: 0; transform: translate(300px, 112px) } 100% { opacity: 0; transform: translate(300px, 112px) } }
+@keyframes sc-sway { from { transform: rotate(-2deg) } to { transform: rotate(2.5deg) } }
 @media (prefers-reduced-motion: reduce) { .scene * { animation: none !important; } }
