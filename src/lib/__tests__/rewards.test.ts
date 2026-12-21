@@ -1,27 +1,36 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { line } from '../lines'
+import { saveSettings } from '../settings'
 import {
+  ACCESSORIES,
   applyEvent,
+  applyRemoteRewards,
   bandOf,
   dailyBonus,
   EMPTY,
   type EventData,
   type EventKind,
   getRewards,
+  getRewardStore,
   HEARTS,
   isUnlocked,
   isWorn,
   LEVELS,
   levelFor,
+  loadRewards,
   looseText,
   progressIn,
+  readRewardStore,
   resetRewards,
   rewardEvent,
+  rewardsForCloud,
   type RewardState,
   setWorn,
   streakBonus,
+  studiedWith,
   unlockedBoards,
   UNLOCKS,
+  usableBoard,
   wornAccessories,
 } from '../rewards'
 
@@ -263,5 +272,204 @@ describe('her lines', () => {
     const more = new Set<string>()
     for (let i = 0; i < 200; i++) more.add(line('greet'))
     expect(more.size).toBeGreaterThan(fond.size)
+  })
+})
+
+describe('each girl has her own love', () => {
+  beforeEach(() => {
+    saveSettings({ girl: 'goth' })
+    resetRewards()
+  })
+  afterEach(() => saveSettings({ girl: 'goth' }))
+  const lesson = (id: string) => rewardEvent('lesson', { id, voice: 'none' }, T0)
+
+  it('gives hearts to the girl you study with, and keeps the others where they were', () => {
+    resetRewards({ hearts: 125, lastDay: '2026-12-21', days: 1 })
+    const a = lesson('L1')
+    expect(a.girl).toBe('goth')
+    expect(getRewards('goth').hearts).toBe(135)
+    saveSettings({ girl: 'egirl' })
+    // a girl you haven't studied with starts at level 1
+    expect(getRewards().girl).toBe('egirl')
+    expect(getRewards().hearts).toBe(0)
+    expect(levelFor(getRewards().hearts).n).toBe(1)
+    const b = lesson('L2')
+    expect(b.girl).toBe('egirl')
+    expect(b.hearts).toBe(HEARTS.lesson)
+    expect(getRewards('egirl').hearts).toBe(HEARTS.lesson)
+    expect(getRewards('goth').hearts).toBe(135)
+    // each keeps her own history
+    expect(getRewards('egirl').log.map((e) => e.text)).toEqual(['Lesson finished'])
+    expect(getRewards('goth').log[0].text).toContain('Lesson finished')
+    expect(getRewards('goth').log).toHaveLength(1)
+    expect(studiedWith()).toEqual(['goth', 'egirl'])
+  })
+  it('levels up and unlocks things per girl', () => {
+    resetRewards({ hearts: 125, lastDay: '2026-12-21', days: 1 })
+    saveSettings({ girl: 'gyaru' })
+    const o = lesson('L1')
+    expect(o.levelUp).toBe(false)
+    expect(isUnlocked('glasses')).toBe(false)
+    expect(isUnlocked('hair-ribbon', getRewards('goth'))).toBe(true)
+    saveSettings({ girl: 'goth' })
+    const p = lesson('L2')
+    expect(p.levelUp).toBe(true)
+    expect(p.unlocked.map((u) => u.id).sort()).toEqual(['board-rose', 'glasses'])
+    // her board look is hers: with a girl who hasn't unlocked it, the board stays chalk
+    expect(usableBoard('rose')).toBe('rose')
+    expect(usableBoard('rose', getRewards('gyaru'))).toBe('chalk')
+    expect(usableBoard('neon', getRewards('gyaru'))).toBe('neon')
+  })
+  it('shares your answer and day streaks, and never pays twice for the same result', () => {
+    const attempt = { id: 'x', mode: 'practice' as const, score: 0.95, courseId: 'c', total: 10, right: [], missed: [], finishedAt: T0 }
+    const r1 = rewardEvent('answer', { right: true, source: 'practice', voice: 'none' }, T0)
+    expect(r1.daily?.days).toBe(1)
+    rewardEvent('answer', { right: true, source: 'practice', voice: 'none' }, T0)
+    rewardEvent('attempt', { ...attempt, voice: 'none' }, T0)
+    saveSettings({ girl: 'latina' })
+    // no second daily bonus today, and the streak carries on with her
+    const r3 = rewardEvent('answer', { right: true, source: 'practice', voice: 'none' }, T0)
+    expect(r3.daily).toBeUndefined()
+    expect(r3.milestone).toBe(3)
+    expect(getRewards().streak).toBe(3)
+    expect(getRewards('goth').streak).toBe(3)
+    expect(getRewards().hearts).toBe(HEARTS.right + 1)
+    expect(rewardEvent('attempt', { ...attempt, voice: 'none' }, T0).dup).toBe(true)
+  })
+  it('keeps a penance with the girl who gave it', () => {
+    resetRewards({ hearts: 100, lastDay: '2026-12-21', days: 1 })
+    for (let i = 0; i < 3; i++) rewardEvent('answer', { right: false, source: 'practice', voice: 'none' }, T0)
+    expect(getRewards('goth').penance?.kind).toBe('streak')
+    expect(getRewards('goth').hearts).toBe(95)
+    saveSettings({ girl: 'egirl' })
+    expect(getRewards().penance).toBeNull()
+    for (let i = 0; i < 3; i++) rewardEvent('answer', { right: true, source: 'practice', voice: 'none' }, T0)
+    // right answers with Kiki don't count toward Mommy's penance
+    expect(getRewards('goth').penance?.progress).toBe(0)
+    expect(getRewards().penance).toBeNull()
+    saveSettings({ girl: 'goth' })
+    for (let i = 0; i < 3; i++) rewardEvent('answer', { right: true, source: 'practice', voice: 'none' }, T0)
+    expect(getRewards().penance).toBeNull()
+    expect(getRewards().forgiven).toBe(1)
+    expect(getRewards('egirl').forgiven).toBe(0)
+  })
+  it('each girl wears her own accessories', () => {
+    resetRewards({ hearts: 600 })
+    saveSettings({ girl: 'egirl' })
+    resetRewards({ hearts: 60 }, 'egirl')
+    // resetRewards starts over for everyone: give Mommy hers back
+    loadRewards({ v: 2, shared: {}, girls: { goth: { hearts: 600, updatedAt: 1 }, egirl: { hearts: 60, updatedAt: 1 } } })
+    expect(wornAccessories()).toEqual(['hair-ribbon'])
+    expect(wornAccessories(getRewards('goth'))).toEqual(ACCESSORIES)
+    setWorn('hair-ribbon', false)
+    expect(wornAccessories()).toEqual([])
+    expect(isWorn('hair-ribbon', getRewards('goth'))).toBe(true)
+    setWorn('beret', false, 'goth')
+    expect(isWorn('beret', getRewards('goth'))).toBe(false)
+    expect(getRewards('egirl').off).toEqual(['hair-ribbon'])
+  })
+})
+
+describe('saved copies from before each girl had her own', () => {
+  const OLD = {
+    v: 1,
+    hearts: 92,
+    earned: 97,
+    streak: 4,
+    bestStreak: 7,
+    wrongRun: 1,
+    days: 3,
+    bestDays: 5,
+    lastDay: '2026-12-20',
+    penance: { kind: 'write', since: 5, why: '3 wrong in a row', term: 'ATP', definition: 'Energy', progress: 1, goal: 3, held: 5 },
+    forgiven: 2,
+    paid: ['a:1', 'l:2'],
+    off: ['hair-ribbon'],
+    log: [{ at: 4, text: 'Lesson finished', hearts: 10 }],
+    updatedAt: 1000,
+  }
+  beforeEach(() => {
+    saveSettings({ girl: 'goth' })
+    resetRewards()
+  })
+  afterEach(() => saveSettings({ girl: 'goth' }))
+
+  it('moves everything earned so far to the girl you study with', () => {
+    const st = readRewardStore(OLD, 'gyaru')
+    expect(st.v).toBe(2)
+    expect(Object.keys(st.girls)).toEqual(['gyaru'])
+    expect(st.girls.gyaru).toMatchObject({ hearts: 92, earned: 97, forgiven: 2, off: ['hair-ribbon'], updatedAt: 1000 })
+    expect(st.girls.gyaru?.penance?.term).toBe('ATP')
+    expect(st.girls.gyaru?.log).toHaveLength(1)
+    expect(st.shared).toMatchObject({ streak: 4, bestStreak: 7, wrongRun: 1, days: 3, bestDays: 5, lastDay: '2026-12-20', paid: ['a:1', 'l:2'], updatedAt: 1000 })
+    expect(st.updatedAt).toBe(1000)
+    // an old copy with nothing in it doesn't invent a girl you've studied with
+    expect(readRewardStore({ v: 1, hearts: 0, streak: 2, updatedAt: 3 }).girls).toEqual({})
+    // junk reads as empty
+    expect(readRewardStore(null).girls).toEqual({})
+    expect(readRewardStore('nope').shared.streak).toBe(0)
+  })
+  it('loads an old saved copy into the current girl, others at level 1', () => {
+    saveSettings({ girl: 'latina' })
+    loadRewards(OLD)
+    expect(getRewards()).toMatchObject({ girl: 'latina', hearts: 92, streak: 4, days: 3, forgiven: 2 })
+    expect(wornAccessories()).toEqual([])
+    expect(getRewards('goth').hearts).toBe(0)
+    expect(getRewards('goth').streak).toBe(4)
+    expect(studiedWith()).toEqual(['latina'])
+  })
+  it('reads the new shape back exactly', () => {
+    loadRewards(OLD)
+    saveSettings({ girl: 'egirl' })
+    rewardEvent('lesson', { id: 'L9', voice: 'none' }, T0)
+    const again = readRewardStore(JSON.parse(JSON.stringify(rewardsForCloud())), 'gyaru')
+    expect(again).toEqual(getRewardStore())
+  })
+})
+
+describe('syncing her affection', () => {
+  beforeEach(() => {
+    saveSettings({ girl: 'goth' })
+    resetRewards()
+  })
+  afterEach(() => saveSettings({ girl: 'goth' }))
+  const love = (hearts: number, updatedAt: number) => ({ hearts, earned: hearts, penance: null, forgiven: 0, off: [], log: [], updatedAt })
+  const shared = (streak: number, updatedAt: number) => ({ streak, bestStreak: streak, wrongRun: 0, days: 1, bestDays: 1, lastDay: '2026-12-21', paid: [], updatedAt })
+
+  it('sends up the current girl laid out the old way too, so an older copy of the app still reads her hearts', () => {
+    loadRewards({ v: 2, shared: shared(2, 10), girls: { goth: love(40, 10), egirl: love(300, 12) }, updatedAt: 12 })
+    saveSettings({ girl: 'egirl' })
+    const up = rewardsForCloud() as unknown as Record<string, unknown>
+    expect(up.v).toBe(2)
+    expect(up.hearts).toBe(300)
+    expect(up.streak).toBe(2)
+    expect((up.girls as Record<string, { hearts: number }>).goth.hearts).toBe(40)
+  })
+  it('keeps the newer copy of each girl, so progress with different girls on two devices both survive', () => {
+    loadRewards({ v: 2, shared: shared(2, 10), girls: { goth: love(40, 10), egirl: love(30, 20) }, updatedAt: 20 })
+    const r = applyRemoteRewards({ v: 2, shared: shared(5, 30), girls: { goth: love(70, 30), egirl: love(10, 5), gyaru: love(25, 25) }, updatedAt: 30 })
+    expect(r).toEqual({ took: true, behind: true })
+    expect(getRewards('goth').hearts).toBe(70)
+    expect(getRewards('egirl').hearts).toBe(30)
+    expect(getRewards('gyaru').hearts).toBe(25)
+    expect(getRewards().streak).toBe(5)
+  })
+  it('ignores an older cloud copy and says this one should go up', () => {
+    loadRewards({ v: 2, shared: shared(2, 50), girls: { goth: love(40, 50) }, updatedAt: 50 })
+    expect(applyRemoteRewards({ v: 2, shared: shared(1, 10), girls: { goth: love(5, 10) }, updatedAt: 10 })).toEqual({ took: false, behind: true })
+    expect(getRewards().hearts).toBe(40)
+    // the same copy: nothing to do either way
+    expect(applyRemoteRewards(JSON.parse(JSON.stringify(rewardsForCloud())))).toEqual({ took: false, behind: false })
+  })
+  it('takes a newer old-shape cloud copy into the current girl and keeps the others', () => {
+    loadRewards({ v: 2, shared: shared(2, 10), girls: { goth: love(40, 10), egirl: love(30, 10) }, updatedAt: 10 })
+    const r = applyRemoteRewards({ v: 1, hearts: 55, earned: 60, streak: 6, days: 2, lastDay: '2026-12-21', paid: ['a:9'], off: [], log: [], penance: null, updatedAt: 99 })
+    expect(r.took).toBe(true)
+    // the cloud still holds the old shape: send the new one up
+    expect(r.behind).toBe(true)
+    expect(getRewards('goth').hearts).toBe(55)
+    expect(getRewards('egirl').hearts).toBe(30)
+    expect(getRewards().streak).toBe(6)
+    expect(getRewards().paid).toEqual(['a:9'])
   })
 })

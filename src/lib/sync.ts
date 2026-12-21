@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Table } from 'dexie'
 import { type CollectionRef, getDb, getUserId } from './claude'
 import { db, memoryOnly, type Material } from './db'
-import { applyRemoteRewards, getRewards, onRewardsChange } from './rewards'
+import { applyRemoteRewards, getRewardStore, onRewardsChange, rewardsForCloud } from './rewards'
 import { applyRemoteSettings, getSettings, onSettingsChange } from './settings'
 
 // Keeps a copy of everything in the viewer's private Claude artifact store (data/users/<id>/), so courses follow you
@@ -91,7 +91,7 @@ async function flush() {
     }
     if (rewardsDirty) {
       rewardsDirty = false
-      await col.doc('rewards.me').set({ k: 'rewards.me', t: 'rewards', state: getRewards(), _u: Date.now() })
+      await col.doc('rewards.me').set({ k: 'rewards.me', t: 'rewards', state: rewardsForCloud(), _u: Date.now() })
     }
     setStatus(pending.size ? 'saving' : 'saved')
   } catch {
@@ -130,14 +130,13 @@ async function merge(docs: Record<string, unknown>[]) {
   const seen = new Set<string>()
   applying = true
   try {
+    // settings first: an old-shape copy of her affection goes to the girl you picked, so she must be known
+    for (const d of docs) if (d.t === 'settings') applyRemoteSettings(d.prefs as object)
     for (const d of docs) {
-      if (d.t === 'settings') {
-        applyRemoteSettings(d.prefs as object)
-        continue
-      }
+      if (d.t === 'settings') continue
       if (d.t === 'rewards') {
-        // the newer copy of her affection wins; this one goes up if it's the newer
-        if (!applyRemoteRewards(d.state)) rewardsDirty = true
+        // each girl's affection (and the shared streaks) keeps its newer copy; what this device has newer goes up
+        if (applyRemoteRewards(d.state).behind) rewardsDirty = true
         continue
       }
       if (!TABLES.includes(d.t as TableName)) continue
@@ -212,7 +211,7 @@ export async function startSync() {
       rewardsDirty = true
       schedule()
     })
-    if (getRewards().updatedAt) rewardsDirty = true
+    if (getRewardStore().updatedAt) rewardsDirty = true
     setStatus('saved')
     schedule()
   } catch {

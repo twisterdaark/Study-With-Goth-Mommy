@@ -188,8 +188,8 @@ function RigCanvas({
   // read live inside the draw loop, so changing them doesn't rebuild the WebGL scene
   const lookRef = useRef(look)
   const moodRef = useRef(fixedMood)
-  // the rewards you asked her to wear (drawn with her accessories)
-  const worn = useWorn()
+  // the rewards you asked her to wear (drawn with her accessories): each girl wears her own
+  const worn = useWorn(look?.girl)
   const wornRef = useRef(worn)
   useLayoutEffect(() => {
     lookRef.current = look

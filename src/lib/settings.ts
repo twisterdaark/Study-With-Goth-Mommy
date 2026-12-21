@@ -130,9 +130,6 @@ const DEFAULTS: Settings = {
   answerLength: 'short',
 }
 
-let current: Settings = load()
-const listeners = new Set<() => void>()
-
 /** Brings settings saved by older versions up to date (the old single `voice` could be a male voice). */
 /** Claude's voice speaks at 0.7x to 1.5x; anything outside that makes it refuse to speak at all. */
 export const RATE_MIN = 0.7
@@ -166,6 +163,11 @@ function load(): Settings {
     return { ...DEFAULTS }
   }
 }
+
+// Loaded after everything load() uses (clampRate above): reading it any earlier threw inside load(), which quietly
+// fell back to the defaults, so every saved setting (your tutor included) was lost on each reload.
+let current: Settings = load()
+const listeners = new Set<() => void>()
 
 /** The voice the current girl speaks with: always one of Claude's female voices. */
 export function voiceOf(s: Settings, girl: GirlId = s.girl): Voice {
@@ -208,6 +210,12 @@ export function applyRemoteSettings(remote: Partial<Settings>) {
     /* ignore */
   }
   listeners.forEach((l) => l())
+}
+
+/** Hear about every settings change (yours or the cloud's). Returns an unsubscribe. */
+export function subscribeSettings(cb: () => void): () => void {
+  listeners.add(cb)
+  return () => listeners.delete(cb)
 }
 
 export function useSettings(): Settings {

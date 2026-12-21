@@ -6,7 +6,7 @@ import { chatStream, type ChatTurn, GO_DEEPER, lessonQuestion } from '../../lib/
 import { itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
 import { finishTrack, saveTrackAt, saveTrackNotes, setTrackDone, type Track } from '../../lib/summary'
 import type { QuizScope } from '../../lib/crosslink'
-import { rewardEvent, unlockedBoards } from '../../lib/rewards'
+import { rewardEvent, unlockedBoards, usableBoard, useRewards } from '../../lib/rewards'
 import type { MyNote } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
@@ -956,7 +956,7 @@ export function BoardLesson({
   const hud = s.hud
   return (
     <div
-      className={`lesson-stage hud-${hud} ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} size-${s.boardSize} st-${status} ${answer ? 'has-answer' : ''} ${modeSwitch || summary ? 'has-mode' : ''} kind-${track.kind}`}
+      className={`lesson-stage hud-${hud} ${wide ? 'wide' : 'narrow'} board-${usableBoard(s.boardStyle)} size-${s.boardSize} st-${status} ${answer ? 'has-answer' : ''} ${modeSwitch || summary ? 'has-mode' : ''} kind-${track.kind}`}
     >
       {top}
       <div className="lp-board">{board}</div>
@@ -1056,6 +1056,8 @@ function PracticeButton({ data, scope, className }: { data: CourseData; scope: Q
 /** How lessons look and run: layout, board, writing size, pauses, captions. In the lesson's menu and in Settings. */
 export function LessonLook() {
   const s = useSettings()
+  // board looks unlocked with the girl you study with
+  const her = useRewards()
   return (
     <>
       <p className="menu-h">Layout</p>
@@ -1069,8 +1071,8 @@ export function LessonLook() {
       </div>
       <p className="menu-h">Board</p>
       <div className="seg-pick">
-        {[...BOARDS, ...unlockedBoards()].map((b) => (
-          <button key={b.id} className={`swatch sw-${b.id} ${s.boardStyle === b.id ? 'on' : ''}`} onClick={() => saveSettings({ boardStyle: b.id })} aria-pressed={s.boardStyle === b.id}>
+        {[...BOARDS, ...unlockedBoards(her)].map((b) => (
+          <button key={b.id} className={`swatch sw-${b.id} ${usableBoard(s.boardStyle, her) === b.id ? 'on' : ''}`} onClick={() => saveSettings({ boardStyle: b.id })} aria-pressed={usableBoard(s.boardStyle, her) === b.id}>
             {b.label}
           </button>
         ))}
