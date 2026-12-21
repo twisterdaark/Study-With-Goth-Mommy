@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Table } from 'dexie'
 import { type CollectionRef, getDb, getUserId } from './claude'
 import { db, memoryOnly, type Material } from './db'
+import { applyRemoteRewards, getRewards, onRewardsChange } from './rewards'
 import { applyRemoteSettings, getSettings, onSettingsChange } from './settings'
 
 // Keeps a copy of everything in the viewer's private Claude artifact store (data/users/<id>/), so courses follow you
@@ -34,6 +35,7 @@ let applying = false
 const pending = new Map<string, { t: TableName; id: string }>()
 let timer: number | undefined
 let settingsDirty = false
+let rewardsDirty = false
 
 type Row = Record<string, unknown> & { id: string; _u?: number }
 const key = (t: string, id: string) => `${t}.${id}`
@@ -77,7 +79,7 @@ async function flush() {
   if (!col) return
   const jobs = [...pending.values()]
   pending.clear()
-  if (!jobs.length && !settingsDirty) return
+  if (!jobs.length && !settingsDirty && !rewardsDirty) return
   setStatus('saving')
   try {
     for (const j of jobs) await writeRow(j.t, j.id, await table(j.t).get(j.id))
@@ -86,6 +88,10 @@ async function flush() {
       const { apiKey: _k, ...prefs } = getSettings()
       void _k
       await col.doc('settings.me').set({ k: 'settings.me', t: 'settings', prefs, _u: Date.now() })
+    }
+    if (rewardsDirty) {
+      rewardsDirty = false
+      await col.doc('rewards.me').set({ k: 'rewards.me', t: 'rewards', state: getRewards(), _u: Date.now() })
     }
     setStatus(pending.size ? 'saving' : 'saved')
   } catch {
@@ -127,6 +133,11 @@ async function merge(docs: Record<string, unknown>[]) {
     for (const d of docs) {
       if (d.t === 'settings') {
         applyRemoteSettings(d.prefs as object)
+        continue
+      }
+      if (d.t === 'rewards') {
+        // the newer copy of her affection wins; this one goes up if it's the newer
+        if (!applyRemoteRewards(d.state)) rewardsDirty = true
         continue
       }
       if (!TABLES.includes(d.t as TableName)) continue
@@ -197,6 +208,11 @@ export async function startSync() {
       settingsDirty = true
       schedule()
     })
+    onRewardsChange(() => {
+      rewardsDirty = true
+      schedule()
+    })
+    if (getRewards().updatedAt) rewardsDirty = true
     setStatus('saved')
     schedule()
   } catch {

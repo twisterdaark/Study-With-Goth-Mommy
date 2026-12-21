@@ -1,7 +1,9 @@
 // What each girl says. Lines are picked at random from her own bank, so she doesn't repeat herself.
-// {you} is your name or a pet name, {me} is her name, {n} and {score} are numbers.
+// {you} is your name or a pet name, {me} is her name, {n} and {score} are numbers, {level} is how fond she is of you
+// (lib/rewards.ts) and {term} a key term. Her affection unlocks more pet names and greetings.
 import { useMemo } from 'react'
 import type { GirlId } from './girls'
+import { isUnlocked } from './rewards'
 import { getSettings, nameOf, useSettings } from './settings'
 
 export type LineKey =
@@ -46,11 +48,30 @@ export type LineKey =
   | 'boardRight'
   | 'boardWrong'
   | 'answerDone'
+  // rewards and penances (lib/rewards.ts, components/Rewards.tsx)
+  | 'rewardShort'
+  | 'streakShort'
+  | 'levelUpShort'
+  | 'punishShort'
+  | 'forgiveShort'
+  | 'punishStreak'
+  | 'punishWrite'
+  | 'punishNag'
+  | 'punishStep'
+  | 'punishReset'
+  | 'punishSwap'
+  | 'writeTypo'
+  | 'dayStreak'
+  | 'greetFond'
+  | 'greetDarling'
 
-type Bank = Partial<Record<LineKey, string[]>> & { pet: string[] }
+/** pet1 and pet2: the pet names her affection unlocks (rewards 'pets-1' and 'pets-2'). */
+type Bank = Partial<Record<LineKey, string[]>> & { pet: string[]; pet1?: string[]; pet2?: string[] }
 
 const GOTH: Bank = {
   pet: ['darling', 'sweetheart', 'little one', 'pet', 'my dear'],
+  pet1: ['clever thing', 'my little scholar', 'bright one'],
+  pet2: ['my favourite', 'precious', 'my one and only'],
   greet: [
     'There you are, {you}. Pull up a chair by the candles. What are we learning tonight?',
     'Mm, welcome back, {you}. I kept your seat warm.',
@@ -74,20 +95,71 @@ const GOTH: Bank = {
     'Such a good student. I might just let you sit a little closer tonight.',
     'That deserves a reward. Close your eyes, {you}… mwah. There.',
     'Keep scoring like that and I’ll start blushing, {you}.',
+    'Mm. Clever and diligent. You’re making it very hard not to blush, {you}.',
+    'Good student. Come sit by me; you’ve earned the warm side of the candle.',
+    'Look at that. I’m drawing a little heart next to your name, {you}.',
+    'Such a good student. Keep this up and I may start bragging about you.',
   ],
   perfect: [
     'Perfect. Absolutely perfect. Come here, {you}, you’ve earned a proper kiss. On the cheek. For now.',
     'One hundred percent. Mm, you know exactly how to make me weak, don’t you?',
+    'Not one wrong. Come here and let me fuss over you properly, {you}. You’ve earned every bit of it.',
+    'Perfect. I’m blushing, and it’s entirely your fault, {you}.',
+    'Flawless. I think I’ll pin this one above my desk, {you}.',
   ],
-  levelUp: ['You’re becoming my favourite, {you}. Don’t let it go to your head.', 'Mm, I think I’m growing rather fond of you.'],
-  streak: ['{n} in a row. Keep going and I’ll have to reward you, {you}.', '{n} right in a row. Show-off. I like it.'],
+  levelUp: [
+    'You’re becoming my favourite, {you}. Don’t let it go to your head.',
+    'Mm, I think I’m growing rather fond of you.',
+    'I’ve decided you’re my {level} now, {you}. Don’t make me regret it.',
+    '{level}. Yes, I think that suits you. Come a little closer, {you}.',
+    'You’ve been so good to me lately. {level}, officially. My heart’s a little fuller, {you}.',
+  ],
+  streak: [
+    '{n} in a row. Keep going and I’ll have to reward you, {you}.',
+    '{n} right in a row. Show-off. I like it.',
+    '{n} in a row. You’re showing off for me, aren’t you, {you}? Keep going.',
+    'Mm, {n} straight. I could get used to this.',
+  ],
+  rewardShort: ['♥', 'Good student~', 'Mm, clever thing~', '*blushes*'],
+  streakShort: ['On a roll~', 'Mm, keep going~', 'Show-off~', 'Good, good~'],
+  levelUpShort: ['Mm, I like you more~', 'Closer now~', '*blushes*'],
+  punishShort: ['Tsk. Penance~', 'Hmph.', 'Naughty~'],
+  forgiveShort: ['Forgiven~', 'Good. Come here~', 'All better~'],
+  punishStreak: [
+    'Three wrong in a row, {you}? Tsk. Get me three right in a row and I might smile at you again.',
+    'Oh dear. That’s a penance: three right answers, back to back. I’ll be watching.',
+    'Mm, no. I’m pouting now. Three in a row, {you}, and then I’ll forgive you.',
+  ],
+  punishWrite: [
+    'Sloppy, {you}. Your penance: write “{term}” out for me. Three times, neatly.',
+    'Tsk. Lines, {you}. Write “{term}” three times, and think about what it means.',
+    'Naughty. Pick up your pen and write “{term}” for me, three times. Then I’ll forgive you.',
+  ],
+  punishNag: ['You still owe me your penance, {you}. Don’t make me add to it.', 'Mm-mm. Finish your punishment first, then we’ll talk.'],
+  punishStep: ['{n} to go, {you}. I’m softening already.', 'Better. {n} more and you’re forgiven.', 'Mm, keep going. {n} left.'],
+  punishReset: ['Ah ah. Back to zero, {you}. Again, for me.', 'Tsk. Start over. Three in a row, I said.'],
+  punishSwap: ['Too hard? Fine. A different penance, then. Don’t say I’m never kind.', 'Mm, a softer punishment for you, {you}. Just this once.'],
+  writeTypo: ['That’s not how it’s spelled, {you}. Again.', 'Neatly, {you}. Write that line again.'],
+  dayStreak: [
+    '{n} days in a row with me, {you}. I do like a devoted student.',
+    'Day {n}. You keep coming back to me. Good.',
+    '{n} days running. I was hoping you’d come.',
+  ],
+  greetFond: ['There you are, {you}. I saved you the seat by the candles. I always do.', 'Mm, {you}. I was counting the minutes. Don’t tell anyone.'],
+  greetDarling: ['My one and only student. Come, sit close, {you}. Tonight’s lesson is all yours.', 'Ah, {you}. The room feels warmer already. Shall we?'],
   punish: [
     'Tsk. That was sloppy, {you}. Punishment: redo the ones you missed, while I watch.',
     'Oh dear. Sit up straight. You’re redoing those mistakes for me, right now, and I’m not looking away.',
     'Naughty. No kisses until you fix every one of those.',
     'Mm, disappointing. Back to the mistakes, {you}. I’ll be counting.',
+    'Tsk, {you}. Punishment: redo the ones you missed. I’ll be right here, watching every answer.',
   ],
-  punishDone: ['There. Was that so hard? You’re forgiven, {you}.', 'Good. Penance paid. Come here.'],
+  punishDone: [
+    'There. Was that so hard? You’re forgiven, {you}.',
+    'Good. Penance paid. Come here.',
+    'All done? Mm, I knew you could. Forgiven, {you}, and here are your hearts back.',
+    'There’s my good student again. Come here, you’re forgiven.',
+  ],
   pokeHead: ['Mm, a head pat? Who’s teaching whom, {you}?', 'Hehe. Careful with my hair, {you}.', 'Ara ara, so bold.'],
   pokeHand: ['A high five? Hehe, fine. Now back to work.', 'Hold my hand later, {you}. Notes first.'],
   pokeBody: ['Hm? Yes, {you}?', 'Ah! Hehe, focus, {you}.', 'Eyes on your notes, {you}.', 'Hands to yourself, little one. Questions first.', 'Mm? Need something?'],
@@ -113,6 +185,8 @@ const GOTH: Bank = {
 
 const EGIRL: Bank = {
   pet: ['cutie', 'bestie', 'player two', 'nerd', 'babe'],
+  pet1: ['player one', 'my duo', 'study buddy'],
+  pet2: ['my favourite', 'MVP', 'my main'],
   greet: [
     'Oh hey, {you}! You’re finally online. Queue up, we’re studying.',
     'Heyyy {you}. Ready to grind some XP? Brain XP, I mean.',
@@ -136,20 +210,56 @@ const EGIRL: Bank = {
     'You did so good! I’m giving you a heart. Actually, like ten hearts.',
     'W-wait, you got that right? Ugh, stop making me blush on stream.',
     'Reward unlocked: one (1) kiss on the cheek. Mwah. Don’t make it weird.',
+    'Okay that was clean. Plus one heart from me. Actually plus three. Don’t screenshot this.',
+    'You’re literally carrying, {you}. I’m blushing on cam, stop.',
+    'W student. You get a headpat and my undivided attention. For like five minutes.',
+    'Ugh, you’re so good at this. Heart-reacting to all your answers rn.',
   ],
   perfect: [
     'PERFECT SCORE?! Okay, come here. Mwah! That’s your reward, don’t tell chat.',
     'One hundred percent. You’re actually my favourite person ever right now.',
+    'FLAWLESS RUN. Okay come here, that’s a headpat AND a hug. Chat is screaming.',
+    'Perfect score?? You’re my favourite person, {you}. That’s canon now.',
   ],
-  levelUp: ['Friendship level up! You’re officially in my top eight, {you}.', 'Our bond is levelling up. Kinda cute ngl.'],
-  streak: ['{n} in a row! Combo streak!', '{n} straight. You’re on fire, {you}!'],
+  levelUp: [
+    'Friendship level up! You’re officially in my top eight, {you}.',
+    'Our bond is levelling up. Kinda cute ngl.',
+    'Bond level up! You’re officially my {level}, {you}. No take-backs.',
+    'Achievement unlocked: {level}. Ngl I’m kinda proud. And kinda blushing.',
+  ],
+  streak: ['{n} in a row! Combo streak!', '{n} straight. You’re on fire, {you}!', '{n} in a row?? The combo meter’s going crazy, {you}.', '{n} streak! Okay you’re cracked, keep it going.'],
+  rewardShort: ['♥', 'W~', 'Hehe, nice~', '*blushing*'],
+  streakShort: ['Combo!', 'Ez~', 'Keep it going!', 'Cracked~'],
+  levelUpShort: ['Bond level up~', 'Ooh, closer~'],
+  punishShort: ['Penalty~', 'Bruh.', 'Skill issue~'],
+  forgiveShort: ['GG, forgiven~', 'Okay, okay, forgiven~'],
+  punishStreak: [
+    'Three misses in a row? Penalty, {you}! Hit three right in a row to unlock my smile again.',
+    'Oof, that’s a wipe streak. Punishment: three correct, back to back. Go go go.',
+    'I’m pouting. Pouting on stream. Three right in a row fixes it.',
+  ],
+  punishWrite: ['Skill issue detected. Penalty: type “{term}” three times. Like lines, but make it gamer.', 'Nope. Type out “{term}” for me, three times. Muscle memory, {you}.'],
+  punishNag: ['Bestie, you still owe me a penalty. Clear it first!', 'Uh, the penalty’s still active, {you}. Finish it!'],
+  punishStep: ['{n} more and the penalty’s cleared!', 'Almost! {n} left, {you}.', 'Progress! {n} to go.'],
+  punishReset: ['Combo broken! Back to zero, {you}.', 'Oof, reset. Three in a row, go again.'],
+  punishSwap: ['Fine, rerolling your penalty. Lucky you.', 'New penalty unlocked. Still a penalty though, {you}.'],
+  writeTypo: ['Typo! Again, {you}.', 'That’s not it. Try again, slower.'],
+  dayStreak: ['{n}-day login streak! Daily reward: me being happy to see you.', 'Day {n} in a row, {you}! You’re so loyal, it’s cute.', '{n}-day streak. Don’t break it, I’ll be sad.'],
+  greetFond: ['Oh hey, {you}! I literally saved you a seat in my lobby.', 'You’re here! I was refreshing my notifications for you, ngl.'],
+  greetDarling: ['My favourite player is online! Okay, my day is officially better.', 'Hiii {you}. Duo queue, just you and me, like always.'],
   punish: [
     'Skill issue, {you}. Punishment: you redo the ones you missed. No excuses, I’m timing you.',
     'Bruh. That’s a penalty. Back to your mistakes, and no touching grass until they’re fixed.',
     'You owe me those questions again. And I’m stealing your snacks until you fix them.',
     'Nope. Sit. Redo the misses. I’m watching your cam.',
+    'Penalty time, {you}: redo the ones you missed. I’m spectating.',
   ],
-  punishDone: ['GG, penalty cleared. Hehe, you’re forgiven.', 'See? You can do it. Headpat earned.'],
+  punishDone: [
+    'GG, penalty cleared. Hehe, you’re forgiven.',
+    'See? You can do it. Headpat earned.',
+    'Penalty cleared! Here are your hearts back, plus a bonus. Hehe, forgiven.',
+    'GG! You’re forgiven, {you}. Come get your headpat.',
+  ],
   pokeHead: ['Hey! Don’t mess up my headphones!', 'Headpats? Hehe, okay, just one more.', 'Mrrow~'],
   pokeHand: ['High five! Okay, back to grinding.', 'You wanna hold hands? After this unit, nerd.'],
   pokeBody: ['Hey! Focus, {you}!', 'Boop. Okay, study now.', 'Stop poking me and poke your notes.', 'Huh? What’s up?'],
@@ -175,6 +285,8 @@ const EGIRL: Bank = {
 
 const GYARU: Bank = {
   pet: ['babe', 'cutie', 'sweetie', 'hun', 'bestie'],
+  pet1: ['sunshine', 'smarty', 'study buddy'],
+  pet2: ['my favourite', 'darling', 'my number one'],
   greet: [
     'Kyaa, {you}! You came! Okay, books out, let’s get cute AND smart.',
     'Heyyy {you}! Did you miss me? Obviously you did.',
@@ -198,20 +310,56 @@ const GYARU: Bank = {
     'You’re so smart it’s unfair, {you}. Here, a kiss on the cheek. Hehe.',
     'That’s my good student! I might just let you hold my hand on our next study date.',
     'Okay, you get a reward: my undivided attention. And a wink.',
+    'Kyaa, so smart! I’m giving you a big gold heart sticker, {you}.',
+    'You did so good! I might just hold your hand on our next study date. Hehe.',
+    'Stop being so clever, {you}, I’m getting all blushy!',
+    'That’s my good student! Here, a wink, just for you.',
   ],
   perfect: [
     'PERFECT?! Oh my gosh, come here! Mwah mwah! You’re the best, {you}!',
     'One hundred percent! Okay, that’s so attractive. Don’t look at me, I’m blushing.',
+    'PERFECT?! I’m literally squealing! Come here, big hug, {you}!',
+    'One hundred percent! Okay, I’m telling all my friends about you.',
   ],
-  levelUp: ['We’re getting so close, {you}! Bestie status unlocked.', 'Hehe, I think I like you a little bit more now.'],
-  streak: ['{n} in a row! Unstoppable!', '{n} right! You’re glowing, {you}!'],
+  levelUp: [
+    'We’re getting so close, {you}! Bestie status unlocked.',
+    'Hehe, I think I like you a little bit more now.',
+    'Ehehe, you’re my {level} now, {you}! It’s official, I wrote it in my planner.',
+    'Level up! {level}! My heart’s doing a little dance, {you}.',
+  ],
+  streak: ['{n} in a row! Unstoppable!', '{n} right! You’re glowing, {you}!', '{n} in a row! You’re sparkling, {you}!', '{n} straight! So cute AND so smart.'],
+  rewardShort: ['♥', 'Kyaa~', 'So smart~', '*blushing*'],
+  streakShort: ['Kyaa~', 'Sugoi~', 'Keep going~', 'Sparkly~'],
+  levelUpShort: ['Ehehe, closer~', 'Level up~'],
+  punishShort: ['Hmph!', 'Mou~', 'Pouting~'],
+  forgiveShort: ['Forgiven~', 'Yay, hug~'],
+  punishStreak: [
+    'Three wrong?! Mou, {you}! Get three right in a row and I’ll stop pouting.',
+    'Hmph! I’m not smiling until you get three in a row. Go on!',
+    'Bad! Punishment: three right answers, one after another. I’m counting!',
+  ],
+  punishWrite: ['Ehh?! Punishment: write “{term}” three times! Neatly, like in my planner.', 'Hmph. Write “{term}” for me three times, {you}. Then I’ll forgive you.'],
+  punishNag: ['You still have a punishment, {you}! Finish it first!', 'Ehh, you didn’t do your punishment yet! Mou!'],
+  punishStep: ['{n} more and I’ll forgive you!', 'Yay, progress! {n} to go, {you}.', 'Almost! Just {n} left!'],
+  punishReset: ['Ehh, back to zero! Again, {you}!', 'Nooo, reset! Three in a row, okay?'],
+  punishSwap: ['Fine, a different punishment. But only because you’re cute.', 'Okay, okay, a softer one. Don’t tell anyone I’m soft.'],
+  writeTypo: ['Ehh, that’s spelled wrong! Again!', 'Nope, try that line again, {you}!'],
+  dayStreak: ['{n} days in a row together! That’s so cute, {you}.', 'Day {n}! You never miss our study dates.', '{n} days straight! I’m so happy you keep coming back.'],
+  greetFond: ['Kyaa, {you}! I saved you the comfy seat. Obviously.', 'You’re here! I literally did my hair for our study date.'],
+  greetDarling: ['My favourite person is here! Okay, today’s going to be perfect.', '{you}! Come sit next to me, I’ve missed you so much!'],
   punish: [
     'Ehh?! That’s so not cute, {you}. Punishment: redo the ones you missed. Right now!',
     'Bad! You’re carrying my shopping bags for that. Kidding! Mostly. Redo your misses!',
     'Hmph. No hugs until you fix those mistakes, {you}.',
     'Pouting. I’m pouting. Fix them and maybe I’ll smile again.',
+    'Punishment time! Redo the ones you missed, and I’m watching, {you}!',
   ],
-  punishDone: ['Yay, all fixed! You’re forgiven, come here!', 'See? You can do anything, {you}!'],
+  punishDone: [
+    'Yay, all fixed! You’re forgiven, come here!',
+    'See? You can do anything, {you}!',
+    'Yay, punishment over! Your hearts are back, plus extra. Forgiven!',
+    'All better! Come here, {you}, hug!',
+  ],
   pokeHead: ['Hey, my hair! I spent an hour on it!', 'Hehe, headpat? Okay, okay.', 'Kyaa~'],
   pokeHand: ['High five! Yay!', 'Look at my nails! Cute, right? Now study.'],
   pokeBody: ['Hey! Focus, {you}!', 'Ehh? What?', 'Stop it, hehe. Study!', 'You’re so silly, {you}.'],
@@ -252,12 +400,27 @@ const PLAIN: Bank = {
   result70: ['Good work. Review the few you missed.'],
   result50: ['A fair start. Let’s review the mistakes.'],
   result0: ['That was difficult. Let’s go over it together.'],
-  reward: ['Great work. Keep it up.', 'Nicely done.'],
-  perfect: ['A perfect score. Well done.'],
-  levelUp: ['You’re making steady progress.'],
+  reward: ['Great work. Keep it up.', 'Nicely done.', 'A strong result.'],
+  perfect: ['A perfect score. Well done.', 'Every question correct.'],
+  levelUp: ['You’re making steady progress.', 'You reached {level}.'],
   streak: ['{n} correct in a row.'],
   punish: ['Let’s review the questions you missed before moving on.'],
   punishDone: ['All reviewed. Good.'],
+  rewardShort: ['Good.'],
+  streakShort: ['Nice streak.'],
+  levelUpShort: ['Level up.'],
+  punishShort: ['Review needed.'],
+  forgiveShort: ['Review done.'],
+  punishStreak: ['Three wrong in a row. Get three right in a row to clear this review.'],
+  punishWrite: ['Three wrong in a row. Type “{term}” three times to review it.'],
+  punishNag: ['Finish your review task first.'],
+  punishStep: ['{n} to go.'],
+  punishReset: ['Streak reset. Three in a row clears the review.'],
+  punishSwap: ['Review task changed.'],
+  writeTypo: ['That doesn’t match. Try again.'],
+  dayStreak: ['{n} days in a row.'],
+  greetFond: ['Welcome back{you,}. Good to see you again.'],
+  greetDarling: ['Welcome back{you,}. Ready when you are.'],
   pokeHead: ['Yes?'],
   pokeHand: ['Yes?'],
   pokeBody: ['Yes?', 'Can I help?'],
@@ -292,23 +455,38 @@ function pickFrom(key: string, a: string[]): string {
   return a[i]
 }
 
+/** Her pet names for you, with the ones her affection has unlocked. */
+function petsOf(bank: Bank): string[] {
+  return [...bank.pet, ...(isUnlocked('pets-1') ? (bank.pet1 ?? []) : []), ...(isUnlocked('pets-2') ? (bank.pet2 ?? []) : [])]
+}
+/** The pet names an unlock adds, for the current girl (shown on the Progress page). */
+export function petPack(pack: 1 | 2): string[] {
+  const s = getSettings()
+  return (pack === 1 ? BANKS[s.girl].pet1 : BANKS[s.girl].pet2) ?? []
+}
+
 /** Fills {you} and {me} in any text (used for room lines). */
 export function fill(text: string): string {
   const s = getSettings()
   const bank = s.persona === 'plain' ? PLAIN : BANKS[s.girl]
-  const pet = pickFrom(`${s.girl}-pet`, bank.pet)
+  const pet = pickFrom(`${s.girl}-pet`, petsOf(bank))
   const you = s.studentName.trim() || pet
   return text.replace(/\{you\}/g, you).replace(/\{me\}/g, nameOf(s))
 }
 
 /** A line for the current girl (or the plain tutor), with {you}, {me}, {n} and {score} filled in. */
-export function line(key: LineKey, vars: { n?: number | string; score?: string } = {}): string {
+export function line(key: LineKey, vars: { n?: number | string; score?: string; level?: string; term?: string } = {}): string {
   const s = getSettings()
   const plain = s.persona === 'plain'
   const bank = plain ? PLAIN : BANKS[s.girl]
-  const options = bank[key] ?? GOTH[key] ?? ['']
+  let options = bank[key] ?? GOTH[key] ?? ['']
+  // The greetings her affection unlocks join the usual ones.
+  if (key === 'greet') {
+    if (isUnlocked('greet-1')) options = [...options, ...(bank.greetFond ?? [])]
+    if (isUnlocked('greet-2')) options = [...options, ...(bank.greetDarling ?? [])]
+  }
   const student = s.studentName.trim()
-  const pet = pickFrom(`${s.girl}-pet`, bank.pet)
+  const pet = pickFrom(`${s.girl}-pet`, petsOf(bank))
   const you = student && (plain || Math.random() < 0.5) ? student : pet || student
   return pickFrom(`${s.girl}-${plain}-${key}`, options)
     .replace(/\{you,\}/g, you ? `, ${you}` : '')
@@ -316,6 +494,8 @@ export function line(key: LineKey, vars: { n?: number | string; score?: string }
     .replace(/\{me\}/g, nameOf(s))
     .replace(/\{n\}/g, String(vars.n ?? ''))
     .replace(/\{score\}/g, vars.score ?? '')
+    .replace(/\{level\}/g, vars.level ?? '')
+    .replace(/\{term\}/g, vars.term ?? '')
 }
 
 /** A line that stays the same between renders, and changes when she or your names change. */

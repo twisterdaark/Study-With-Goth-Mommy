@@ -68,7 +68,7 @@ export interface Settings {
  *  screen, her face in a corner and subtitles over the board. face: her up close, the board beside her. */
 export type HudId = 'classroom' | 'focus' | 'face'
 
-export type BoardStyle = 'chalk' | 'white' | 'neon' | 'paper'
+export type BoardStyle = 'chalk' | 'white' | 'neon' | 'paper' | 'rose' | 'velvet'
 
 export type SceneId = 'library' | 'cathedral' | 'attic' | 'graveyard' | 'parlour' | 'beach'
 export type NoiseId = 'off' | 'rain' | 'storm' | 'ocean' | 'stream' | 'fire' | 'forest' | 'wind' | 'lofi' | 'brown' | 'pink' | 'white' | 'fan'

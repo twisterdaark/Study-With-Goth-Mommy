@@ -11,8 +11,21 @@ import { useCountUp } from '../lib/motion'
 import { sfx } from '../lib/sfx'
 import { line } from '../lib/lines'
 import { say } from '../lib/voice'
+import { rewardEvent, type Term, useRewards } from '../lib/rewards'
 import { type CourseData, useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
+import { momentLine, PenanceCard, ResultStamp } from '../components/Rewards'
+
+/** Key terms near a question (its lesson's, else its unit's, else the course's), for a "write it out" penance. */
+function termsFor(data: CourseData, q?: Question): Term[] {
+  const own = data.lessons.filter((l) => q?.lessonId && l.id === q.lessonId)
+  const unit = data.lessons.filter((l) => q?.unitId && l.unitId === q.unitId)
+  for (const ls of [own, unit, data.lessons]) {
+    const ts = ls.flatMap((l) => l.keyTerms)
+    if (ts.length) return ts.slice(0, 16)
+  }
+  return []
+}
 
 export function AttemptPage() {
   const data = useCourse()
@@ -96,8 +109,10 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
       const good = r.score >= 0.7
       if (good) sfx.right()
       else sfx.wrong()
-      if (q && isWritten(q) && r.feedback) say(`${Math.round(r.score * 100)} out of 100. ${r.feedback}`, { mood: good ? 'proud' : 'gentle' })
-      else say(line(good ? 'right' : 'wrong'), { mood: good ? 'proud' : 'sad' })
+      // Her hearts (or a penance): she folds a streak or punishment line into what she says.
+      const m = momentLine(rewardEvent('answer', { right: good, source: 'practice', questionId: q?.id, terms: termsFor(data, q), voice: 'caller' }))
+      if (q && isWritten(q) && r.feedback) say(`${Math.round(r.score * 100)} out of 100. ${r.feedback}`, { mood: m?.mood ?? (good ? 'proud' : 'gentle') })
+      else say(m?.text ?? line(good ? 'right' : 'wrong'), { mood: m?.mood ?? (good ? 'proud' : 'sad') })
     })
 
   return (
@@ -185,6 +200,7 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
   const job = useJob()
   const nav = useNavigate()
   const settings = useSettings()
+  const rewards = useRewards()
   const ungraded = attempt.answers.some((a) => a.score == null)
   const [onlyMissed, setOnlyMissed] = useState(false)
 
@@ -213,13 +229,35 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
     spoken.current = attempt.id
     if (s >= 0.7) sfx.success()
     else sfx.soft()
-    say(mood ? `${pct(s)}. ${mood}` : `You scored ${pct(s)}.`, { mood: s >= 0.9 ? 'happy' : s >= 0.7 ? 'proud' : 'gentle', murmur: s >= 0.7 ? 'pleased' : 'comfort' })
+    // Hearts for the result (once per attempt), or a penance for a bad one: her line for it follows the verdict.
+    const marked = attempt.answers.filter((a) => a.score != null && qmap.has(a.questionId))
+    const out = rewardEvent('attempt', {
+      id: attempt.id,
+      mode: attempt.mode,
+      score: s,
+      courseId: data.course.id,
+      total: marked.length,
+      right: marked.filter((a) => a.score! >= 0.7).map((a) => a.questionId),
+      missed,
+      finishedAt: attempt.finishedAt ?? undefined,
+      title: attempt.title,
+      voice: 'caller',
+    })
+    const m = momentLine(out)
+    say([mood ? `${pct(s)}. ${mood}` : `You scored ${pct(s)}.`, m?.text].filter(Boolean).join(' '), {
+      mood: m?.mood ?? (s >= 0.9 ? 'happy' : s >= 0.7 ? 'proud' : 'gentle'),
+      murmur: s >= 0.7 ? 'pleased' : 'comfort',
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s, attempt.id, mood])
+  const pen = rewards.penance
+  const showPenance = !!pen && (pen.kind !== 'redo' || pen.courseId === data.course.id)
 
   return (
     <div className="stack">
       <JobStatus job={job} />
       <section className="card score">
+        <ResultStamp score={s} />
         <div>
           <div className="big">{pct(shown)}</div>
           {s != null && attempt.mode === 'exam' && <div className="grade">{letter(s)}</div>}
@@ -247,6 +285,8 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
         </div>
       </section>
 
+      {showPenance && <PenanceCard terms={termsFor(data)} />}
+
       {attempt.summary && (
         <section className="card">
           <h3>Feedback on your written answers</h3>
@@ -265,7 +305,7 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
             Grade remaining answers
           </button>
         )}
-        {missed.length > 0 && (
+        {missed.length > 0 && pen?.fromAttempt !== attempt.id && (
           <button
             onClick={async () => {
               const id = await createAttempt(data.course.id, 'practice', `Redo missed: ${attempt.title}`, missed)
