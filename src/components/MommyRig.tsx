@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drawFace, EXPRESSIONS, type Expression, type Eyes, type Face, faceKey, type Lips } from '../lib/face'
 import { type Framing, rigOf } from '../lib/art'
 import { drawAccessories, type Look, lookOf, mixPalette, type Palette, paletteOf, rgb, useLook } from '../lib/looks'
-import type { Pt, Rig } from '../lib/rigs'
+import { bend, buildMesh, limitPose, type Pose } from '../lib/rigMesh'
+import type { Rig } from '../lib/rigs'
 import { getSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { companionNow, type Mood, type MouthShape, mouthNow, poke, setMood } from '../lib/voice'
 
 // Goth Mommy, alive: the picture is laid on a fine mesh that bends (breathing, swaying, head tilt, hair, a waving
-// hand, and springy chest physics), and her eyes and lips are redrawn on top for blinks, expressions and talking.
+// hand, and a soft chest bounce), and her eyes and lips are redrawn on top for blinks, expressions and talking.
 
 // The look (hair, skin, outfit colours and accessories) comes from the tutor you picked (src/lib/looks.ts); the face
 // drawings (src/lib/face.ts) follow her mood.
@@ -69,10 +70,13 @@ function compile(gl: WebGLRenderingContext, type: number, src: string) {
   return s
 }
 
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
+// The chest springs: about 2 bounces a second, damped so a poke settles after one small rebound (no jelly). A kick of
+// velocity v peaks at about v * CHEST_PEAK.
+const CHEST_K = 150
+const CHEST_C = 11
+const CHEST_PEAK = 0.047
+/** How long a wave lasts, seconds. */
+const WAVE_S = 1.6
 
 interface Spring {
   x: number
@@ -215,27 +219,9 @@ function RigCanvas({
     gl.useProgram(prog)
     const U = (name: string) => gl.getUniformLocation(prog, name)
 
-    // mesh
-    const NX = 44
-    const NY = Math.round((NX * rig.h) / rig.w)
-    const rest = new Float32Array((NX + 1) * (NY + 1) * 2)
-    const uv = new Float32Array(rest.length)
-    for (let j = 0; j <= NY; j++)
-      for (let i = 0; i <= NX; i++) {
-        const k = (j * (NX + 1) + i) * 2
-        rest[k] = (i / NX) * rig.w
-        rest[k + 1] = (j / NY) * rig.h
-        uv[k] = i / NX
-        uv[k + 1] = j / NY
-      }
-    const idx = new Uint16Array(NX * NY * 6)
-    let n = 0
-    for (let j = 0; j < NY; j++)
-      for (let i = 0; i < NX; i++) {
-        const a = j * (NX + 1) + i
-        idx.set([a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1], n)
-        n += 6
-      }
+    // mesh and per-vertex weights, worked out once (src/lib/rigMesh.ts)
+    const mesh = buildMesh(rig)
+    const { rest, uv, idx } = mesh
     const pos = new Float32Array(rest)
     const posBuf = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, posBuf)
@@ -252,53 +238,6 @@ function RigCanvas({
     const ib = gl.createBuffer()
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib)
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW)
-
-    // per-vertex weights, worked out once
-    const N = rest.length / 2
-    const wHead = new Float32Array(N)
-    const wTorso = new Float32Array(N)
-    const wChestL = new Float32Array(N)
-    const wChestR = new Float32Array(N)
-    const wHair = new Float32Array(N)
-    const hairLag = new Float32Array(N)
-    const wHand = new Float32Array(N)
-    const wBrow = new Float32Array(N)
-    const wSway = new Float32Array(N)
-    const H = rig.head
-    for (let q = 0; q < N; q++) {
-      const x = rest[q * 2]
-      const y = rest[q * 2 + 1]
-      const dh = Math.hypot(x - H.center.x, y - H.center.y)
-      wHead[q] = (1 - smooth(H.r * 0.9, H.r * 1.35, dh)) * (1 - smooth(H.pivot.y - 20, H.pivot.y + 40, y))
-      wTorso[q] = smooth(rig.torsoTop, rig.torsoTop + 90, y) * (1 - smooth(rig.h * 0.8, rig.h, y))
-      const ch = (c: Pt) => {
-        const d = Math.hypot(x - c.x, (y - c.y) * 1.1) / rig.chest.radius
-        return d >= 1 ? 0 : (1 - d * d) ** 2
-      }
-      wChestL[q] = ch(rig.chest.l)
-      wChestR[q] = ch(rig.chest.r)
-      for (const b of rig.hair) {
-        if (x >= b.x0 - 30 && x <= b.x1 + 30 && y >= b.y0) {
-          const inX = smooth(b.x0 - 30, b.x0 + 20, x) * (1 - smooth(b.x1 - 20, b.x1 + 30, x))
-          const down = Math.min(1, (y - b.y0) / (b.y1 - b.y0))
-          const w = inX * down ** 1.4
-          if (w > wHair[q]) {
-            wHair[q] = w
-            hairLag[q] = b.lag
-          }
-        }
-      }
-      if (rig.hand) {
-        const b = rig.hand.box
-        wHand[q] =
-          smooth(b.x0 - 25, b.x0 + 15, x) * (1 - smooth(b.x1 - 15, b.x1 + 25, x)) * smooth(b.y0 - 25, b.y0 + 10, y) * (1 - smooth(b.y1 - 30, b.y1 + 10, y))
-      }
-      if (rig.brow) {
-        const d = Math.hypot(x - rig.brow.x, y - rig.brow.y) / rig.brow.r
-        wBrow[q] = d >= 1 ? 0 : (1 - d * d) ** 2
-      }
-      wSway[q] = 1 - y / rig.h
-    }
 
     // textures: 0 picture, 1 face drawings, 2 region masks, 3 accessories
     const tex = (unit: number) => {
@@ -458,6 +397,14 @@ function RigCanvas({
     const rad = (rig.angle * Math.PI) / 180
     const up = { x: Math.sin(rad), y: -Math.cos(rad) } // "up" on her face
     const unit = rig.w / 1024
+    // a kick of the chest springs that peaks at `down` (and `side`) of the chest's size, left side a touch more
+    const kickChest = (down: number, side: number) => {
+      const v = mesh.chestSize / CHEST_PEAK
+      chestL.vy += down * v
+      chestR.vy += down * 0.92 * v
+      chestL.vx += side * v
+      chestR.vx += side * 0.92 * v
+    }
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -483,8 +430,7 @@ function RigCanvas({
       if (moodIn !== lastMood) {
         // a happy little bounce when she brightens up
         if ((moodIn === 'happy' || moodIn === 'proud' || moodIn === 'surprised' || moodIn === 'excited' || moodIn === 'love') && !still) {
-          chestL.vy -= 190 * unit
-          chestR.vy -= 170 * unit
+          kickChest(-0.035, 0)
           head.vy -= 60 * unit
         }
         lastMood = moodIn
@@ -540,22 +486,18 @@ function RigCanvas({
         fade < 1 ? `${prev.id}>${cur.id}${Math.round(fade * 8)}` : cur.id,
       )
 
-      // pokes and talking nudges
+      // pokes and talking nudges (chest kicks are sized by her chest, so every picture bounces alike)
       if (st.pokes !== lastPokes) {
         lastPokes = st.pokes
         lastActive = now
         if (!still && !fixed) {
-          chestL.vy += 340 * unit
-          chestR.vy += 300 * unit
-          chestL.vx -= 70 * unit
-          chestR.vx += 60 * unit
+          kickChest(0.055, 0.01)
           head.vx += 40
-          wave = 1.6
+          wave = WAVE_S
         }
       }
       if (talking && m.open > 0.6 && lastOpen < 0.25 && !still) {
-        chestL.vy += 40 * unit
-        chestR.vy += 34 * unit
+        kickChest(0.008, 0)
         head.vy += 18 * unit
       }
       lastOpen = m.open
@@ -566,54 +508,35 @@ function RigCanvas({
       const idleTilt = still ? 0 : Math.sin(t / 2.7) * 1.4 + Math.sin(t / 1.3) * 0.4
       const tilt = ex.tilt + yawn * 3
       step(head, tilt + idleTilt, (talking && !still ? Math.sin(t * 7.5) * 1.2 * unit : 0) - yawn * 6 * unit, 60, 9, dt)
-      // the chest follows the body with a lag: sway and breathing feed the springs
-      step(chestL, sway * 0.6, -breath * 3 * unit, 95, 4.2, dt)
-      step(chestR, sway * 0.6, -breath * 3 * unit, 88, 4.0, dt)
-      step(hair, (head.x - tilt) * 2.2 * unit + sway * 1.4, 0, 22, 3.2, dt)
+      // the chest follows the body a little behind: breathing lifts it a touch, the sway drags it a touch. Both sides
+      // share one spring setting (about 2 bounces a second, settled after one small rebound), so they move together.
+      step(chestL, sway * 0.25, -breath * 0.008 * mesh.chestSize, CHEST_K, CHEST_C, dt)
+      step(chestR, sway * 0.25, -breath * 0.008 * mesh.chestSize, CHEST_K, CHEST_C, dt)
+      step(hair, (head.x - tilt) * 2.2 + sway * 1.4, 0, 22, 3.2, dt)
+      // the wave: by her face it rocks outward and back (never into her cheek); a hand clear of her face waves both ways
       if (wave > 0) wave = Math.max(0, wave - dt)
-      const waveTarget = wave > 0 ? Math.sin(wave * 9) * 7 : still ? 0 : Math.sin(t / 2.2) * 0.8
+      const away = mesh.waveAway
+      let waveTarget = still ? 0 : away === 0 ? Math.sin(t / 2.2) * 0.8 : away * (0.5 + 0.5 * Math.sin(t / 2.2)) * 0.9
+      if (wave > 0) {
+        const env = Math.min(1, wave / 0.35) * Math.min(1, (WAVE_S - wave) / 0.1)
+        const ph = (WAVE_S - wave) * 9
+        waveTarget = away === 0 ? Math.sin(ph) * mesh.waveOut * 0.95 * env : away * mesh.waveOut * env * (0.5 - 0.5 * Math.cos(ph))
+      }
       step(hand, waveTarget, 0, 120, 10, dt)
 
-      // bend the mesh
-      const cosH = Math.cos((head.x * Math.PI) / 180)
-      const sinH = Math.sin((head.x * Math.PI) / 180)
-      const cosW = Math.cos((hand.x * Math.PI) / 180)
-      const sinW = Math.sin((hand.x * Math.PI) / 180)
-      const P = H.pivot
-      const hp = rig.hand?.pivot
-      for (let q = 0; q < N; q++) {
-        const x = rest[q * 2]
-        const y = rest[q * 2 + 1]
-        let dx = sway * wSway[q]
-        let dy = -breath * 2.2 * unit * wTorso[q]
-        if (wHead[q] > 0) {
-          const rx = x - P.x
-          const ry = y - P.y
-          dx += (P.x + rx * cosH - ry * sinH - x) * wHead[q]
-          dy += (P.y + rx * sinH + ry * cosH - y + head.y) * wHead[q]
-        }
-        if (wHair[q] > 0) dx += hair.x * wHair[q] * hairLag[q] * 3
-        if (wChestL[q] > 0) {
-          dx += chestL.x * wChestL[q]
-          dy += chestL.y * wChestL[q]
-        }
-        if (wChestR[q] > 0) {
-          dx += chestR.x * wChestR[q]
-          dy += chestR.y * wChestR[q]
-        }
-        if (hp && wHand[q] > 0) {
-          const rx = x - hp.x
-          const ry = y - hp.y
-          dx += (hp.x + rx * cosW - ry * sinW - x) * wHand[q]
-          dy += (hp.y + rx * sinW + ry * cosW - y) * wHand[q]
-        }
-        if (wBrow[q] > 0 && browNow !== 0) {
-          dx += up.x * browNow * 7 * wBrow[q]
-          dy += up.y * browNow * 7 * wBrow[q]
-        }
-        pos[q * 2] = x + dx
-        pos[q * 2 + 1] = y + dy
-      }
+      // bend the mesh (every motion held inside the limits the mesh can take without folding)
+      const pose: Pose = limitPose(mesh, rig, {
+        sway,
+        breath: breath * 2.2 * unit,
+        head: head.x,
+        nod: head.y,
+        hair: (hair.x * mesh.hairReach) / 9,
+        chestL: { x: chestL.x, y: chestL.y },
+        chestR: { x: chestR.x, y: chestR.y },
+        hand: hand.x,
+        brow: { x: up.x * browNow * 7, y: up.y * browNow * 7 },
+      })
+      bend(mesh, rig, pose, pos)
       gl.bindBuffer(gl.ARRAY_BUFFER, posBuf)
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos)
 
