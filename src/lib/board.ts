@@ -1,7 +1,7 @@
 // Board lessons: the script she teaches from (parts of short steps), flattened for the player, and made the first
 // time a lesson is opened.
 import { generateBoard, toQuestion, type RunOptions } from './ai'
-import { db, type Lesson, touchCourse, type Unit } from './db'
+import { db, type Lesson, type Question, touchCourse, type Unit } from './db'
 import { BOARD_KINDS, DIAGRAM_LAYOUTS, type Board, type BoardItem } from './schemas'
 import { lineMs, speakable, toLines } from './voice'
 import type { CourseData } from '../pages/CourseLayout'
@@ -28,9 +28,10 @@ export function parseLineId(id: string): { p: number; s: number; j: number } | n
   return m ? { p: +m[1], s: +m[2], j: +m[3] } : null
 }
 
-/** Tidies what came back (choices in range, known kinds only) and cuts it into lines. */
-export function parts(board: Board): Part[] {
-  return board.parts
+/** Tidies what came back (choices in range, known kinds only) and cuts it into lines. Given the lesson's questions
+ *  from the bank, parts that ask fewer than two check questions are topped up from them (see withBankQuestions). */
+export function parts(board: Board, bank?: Question[]): Part[] {
+  const out = board.parts
     .map((pt, p) => ({
       title: pt.title.trim() || `Part ${p + 1}`,
       steps: fold(pt.steps).map((st, s): Step => {
@@ -41,6 +42,7 @@ export function parts(board: Board): Part[] {
       }),
     }))
     .filter((pt) => pt.steps.length)
+  return bank ? withBankQuestions(out, bank) : out
 }
 
 /** A step with nothing to say has its writing join the step before (or after), so every step is heard. */
@@ -76,6 +78,78 @@ function clean(x: BoardItem): BoardItem | null {
   if (kind === 'table' && items.length < 2) return text ? { ...x, kind: 'point', text, items: [] } : null
   if (!text && kind !== 'table') return null
   return { ...x, kind, text, items }
+}
+
+/** How many check questions every part asks at least (boards made before this asked about one per part). */
+export const PART_QUESTIONS = 2
+
+/** Question text compared loosely: case, Markdown, punctuation and spacing don't count. */
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** A bank question as a board check question, or null when it can't be one: one right choice of 2 to 5 (the board
+ *  letters them A to E). */
+function bankItem(q: Question): BoardItem | null {
+  if (q.type !== 'mcq' && q.type !== 'truefalse') return null
+  const text = q.prompt.trim()
+  const items = q.choices.map((c) => String(c).trim())
+  const answer = q.correct.length === 1 ? q.correct[0] : -1
+  if (!text || items.length < 2 || items.length > 5 || items.some((c) => !c)) return null
+  if (!Number.isInteger(answer) || answer < 0 || answer >= items.length) return null
+  return { kind: 'question', text, layout: 'none', items, answer, explain: q.explanation.trim() }
+}
+
+/** The step that asks a bank question: she reads it out like her own checks. */
+function bankStep(q: { item: BoardItem; tf: boolean }, part: number, first: boolean): Step {
+  const ask = q.tf && !/\?\s*$/.test(q.item.text) ? `${q.item.text} True or false?` : q.item.text
+  const say = `${first ? 'Quick check' : 'One more quick check'}: ${ask}`
+  return { part, step: 0, say, lines: toLines(speakable(say)), items: [q.item], question: q.item }
+}
+
+/**
+ * Boards made with the old prompt ask about one check question per part. This tops every part that asks fewer than
+ * two up with multiple-choice and true/false questions from the lesson's question bank: each used once, none that is
+ * already on the board, handed out across the parts in order (one each first, then a second where still short).
+ * They go at the end of the part, or just before her closing words when the part ends with talk only. Returns new
+ * objects; the parts passed in are left as they are.
+ */
+export function withBankQuestions(ps: Part[], bank: Question[]): Part[] {
+  const seen = new Set<string>()
+  for (const pt of ps) for (const st of pt.steps) if (st.question) seen.add(norm(st.question.text))
+  const pool: { item: BoardItem; tf: boolean }[] = []
+  for (const q of bank) {
+    const item = bankItem(q)
+    const key = item && norm(item.text)
+    if (!item || !key || seen.has(key)) continue
+    seen.add(key)
+    pool.push({ item, tf: q.type === 'truefalse' })
+  }
+  const asks = ps.map((pt) => pt.steps.filter((st) => st.question).length)
+  const extra: (typeof pool)[] = ps.map(() => [])
+  let used = 0
+  for (let round = 0; used < pool.length; round++) {
+    let gave = false
+    for (let p = 0; p < ps.length && used < pool.length; p++) {
+      if (asks[p] + round >= PART_QUESTIONS) continue
+      extra[p].push(pool[used++])
+      gave = true
+    }
+    if (!gave) break
+  }
+  return ps.map((pt, p) => {
+    const steps = pt.steps
+    if (!extra[p].length) return { ...pt, steps: [...steps] }
+    const last = steps[steps.length - 1]
+    // Her closing words ("That's the lesson, darling") stay last.
+    const at = steps.length > 1 && !last.question && !last.items.length ? steps.length - 1 : steps.length
+    const asked = steps.slice(0, at).some((st) => st.question)
+    const added = extra[p].map((q, i) => bankStep(q, steps[0]?.part ?? p, !asked && i === 0))
+    const all = [...steps.slice(0, at), ...added, ...steps.slice(at)]
+    return { ...pt, steps: all.map((st, i) => ({ ...st, step: i })) }
+  })
 }
 
 /** How long a step takes to say at the current pace (an estimate, for the clock). */

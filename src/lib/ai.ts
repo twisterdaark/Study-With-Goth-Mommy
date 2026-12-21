@@ -407,14 +407,15 @@ ${siblings}
 The lesson to teach: "${lesson.title}" (${lesson.summary}).${written}
 
 How to teach it:
-- Split it into 3-6 parts, one idea per part, from simple to harder. Each part has 3-8 steps.
+- Split it into 3-6 parts, one idea per part, from simple to harder. Each part has 3-8 teaching steps, plus its check questions.
 - In each step, "say" is 1-3 short spoken sentences, the way you'd talk to the student face to face: warm, clear, no filler, in your own voice. Point at what you write ("see this arrow", "look at the second box"). It is read aloud, so never use Markdown, LaTeX or symbols there: say "x squared", "is greater than", "about forty percent".
 - Write on the board as you go: short notes, never paragraphs; key formulas; and a diagram whenever there's a process, cause and effect, cycle, structure, hierarchy, timeline or comparison. Most parts should have a diagram or a small table.
 - Every part has at least one real-life example or analogy the student can picture, from everyday life (kind "example"), and you talk it through.
 - For anything quantitative, work an example step by step: one line of working per step, saying why each line follows.
-- End most parts with one quick check question (kind "question", 3-4 choices) in its own last step; that step's "say" asks it aloud. Start the next part by building on its answer.
+- Ask 2-3 check questions in EVERY part, to keep the student thinking: one mid-part, right after the key idea is explained, and one or two at the end of the part. Mix the kinds: recall, applying the idea to a short real-life case, and spot-the-mistake (a claim or a line of working with an error in it: what is wrong?).
+- Each check question is its own step: one board item of kind "question" with 3-4 choices, "answer" the index of the right choice and "explain" why it is right; that step's "say" asks it aloud. Never put two questions in the same step. Start the next part by building on the last answer.
 - Mention the common mistakes and exam traps where they come up (kind "tip").
-- The last part is a recap of the 3-5 things to remember.
+- The last part is a recap of the 3-5 things to remember, and it ends with 2-3 quick-fire check questions, each in its own step.
 - Stay within this lesson's scope and the materials. Don't invent figures, dates or names the materials don't give.`,
     opts,
   )

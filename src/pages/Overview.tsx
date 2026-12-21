@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { type CSSProperties, type Ref, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { JobStatus, useJob } from '../components/Job'
 import { courseTopic, generateLesson, generateOutline, toQuestion } from '../lib/ai'
 import { db, deleteCourse, type Lesson, touchCourse, uid, type Unit } from '../lib/db'
+import { lastOpen, lessonProgress, lessonState, type LessonState, tally } from '../lib/progress'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
+import './overview.css'
 
 /** Replaces a course's units and lessons with a new outline. Shared with the home page, which builds new courses. */
 export async function saveOutline(courseId: string, outline: Outline) {
@@ -50,6 +52,156 @@ export async function writeLesson(data: CourseData, unit: Unit, lesson: Lesson, 
   await touchCourse(data.course.id)
 }
 
+type Filter = 'all' | LessonState
+
+const FILTERS: { id: Filter; label: string; none: string }[] = [
+  { id: 'all', label: 'All', none: '' },
+  { id: 'wip', label: 'In progress', none: 'Nothing in progress right now. Open a lesson and it waits for you here.' },
+  { id: 'new', label: 'Not started', none: 'Every lesson has been started. Look at you.' },
+  { id: 'done', label: 'Done', none: 'No lessons done yet. Finish one, or tick it off when you know it.' },
+]
+
+const STATE_TEXT: Record<LessonState, string> = { done: 'Done', wip: 'In progress', new: 'Not started' }
+
+/** Done and in-progress shares of a list of lessons, for the slim bars. */
+function Meter({ lessons, className = '' }: { lessons: Lesson[]; className?: string }) {
+  const t = tally(lessons)
+  const w = (n: number) => `${t.total ? (n / t.total) * 100 : 0}%`
+  return (
+    <div className={`ov-meter ${className}`} aria-hidden>
+      <span className="m-done" style={{ width: w(t.done) }} />
+      <span className="m-wip" style={{ width: w(t.wip) }} />
+    </div>
+  )
+}
+
+const Tick = () => (
+  <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden>
+    <path d="M4.5 10.4l3.6 3.6 7.4-8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+/** The banner at the top: the lesson you were in (and how far), else where to start, else a well done. */
+function Resume({ data, here }: { data: CourseData; here: Lesson | null }) {
+  const { course, units, lessons } = data
+  const ordered = units.flatMap((u) => lessons.filter((l) => l.unitId === u.id))
+  if (!ordered.length) return null
+  const t = tally(ordered)
+  const target = here ?? ordered.find((l) => !l.completedAt) ?? null
+
+  if (!target)
+    return (
+      <section className="ovr is-done" aria-label="Course progress">
+        <span className="ovr-mark done" aria-hidden>
+          <Tick />
+        </span>
+        <div className="ovr-text">
+          <span className="ovr-k">Course complete</span>
+          <h3 className="ovr-title">All {t.total} lessons done</h3>
+          <span className="ovr-meta">Beautifully done. Keep it fresh with a round of practice or a mock exam.</span>
+        </div>
+        <div className="ovr-actions">
+          <Link className="btn ovr-go" to={`/c/${course.id}/practice`} data-sfx="page">
+            Practise <span aria-hidden>▶</span>
+          </Link>
+          <Link className="btn secondary ovr-go" to={`/c/${course.id}/exams`} data-sfx="page">
+            Take an exam
+          </Link>
+        </div>
+      </section>
+    )
+
+  const ui = units.findIndex((u) => u.id === target.unitId)
+  const pr = lessonProgress(target)
+  const started = pr.state === 'wip'
+  const fresh = !t.done && !t.wip
+  const inUnit = lessons.filter((l) => l.unitId === target.unitId)
+  return (
+    <section className={`ovr ${started ? 'is-wip' : 'is-new'}`} aria-label={started ? 'Continue where you left off' : 'Where to start'}>
+      {started ? (
+        <span className="ovr-mark ring" style={{ '--f': pr.frac } as CSSProperties} aria-hidden>
+          <span>{pr.parts ? `${pr.part}/${pr.parts}` : '…'}</span>
+        </span>
+      ) : (
+        <span className="ovr-mark" aria-hidden>
+          ✦
+        </span>
+      )}
+      <div className="ovr-text">
+        <span className="ovr-k">{started ? 'Continue where you left off' : fresh ? 'Start here' : 'Up next'}</span>
+        <h3 className="ovr-title">
+          {fresh && <span className="ovr-pre">Start with </span>}
+          {target.title}
+        </h3>
+        <span className="ovr-meta">
+          {ui >= 0 && `Unit ${ui + 1} · ${units[ui].title}`}
+          {!started && ` · lesson ${inUnit.findIndex((l) => l.id === target.id) + 1} of ${inUnit.length}`}
+        </span>
+        {started ? (
+          <span className="ovr-prog">
+            <span className="ovr-label">{pr.label}</span>
+            <span className="ovr-bar" aria-hidden>
+              <span style={{ width: `${Math.round(pr.frac * 100)}%` }} />
+            </span>
+          </span>
+        ) : (
+          !fresh && (
+            <span className="ovr-prog">
+              <span className="ovr-label done">
+                {t.done} of {t.total} done
+              </span>
+              <Meter lessons={ordered} className="ovr-bar" />
+            </span>
+          )
+        )}
+      </div>
+      <Link className="btn ovr-go" to={`/c/${course.id}/lesson/${target.id}`} data-sfx="page">
+        {started ? 'Continue' : 'Start'} <span aria-hidden>▶</span>
+      </Link>
+    </section>
+  )
+}
+
+/** One lesson in a unit: its state at a glance (tick, ring or empty circle), how far you got and where you were. */
+function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n: number; here: boolean; courseId: string; rowRef?: Ref<HTMLLIElement> }) {
+  const pr = lessonProgress(l)
+  const done = pr.state === 'done'
+  return (
+    <li ref={rowRef} className={`ov-l is-${pr.state} ${here ? 'is-here' : ''}`} data-state={pr.state}>
+      <button
+        className="ov-mark"
+        style={{ '--f': pr.frac } as CSSProperties}
+        onClick={() => db.lessons.update(l.id, { completedAt: done ? null : Date.now() })}
+        aria-pressed={done}
+        aria-label={done ? `${l.title}: done. Mark as not done` : `Mark ${l.title} as done`}
+        title={done ? 'Done. Click to mark it not done' : 'Mark as done'}
+        data-sfx="toggle"
+      >
+        {done ? <Tick /> : <span className="ov-n">{n}</span>}
+        {!done && (
+          <span className="ov-tick">
+            <Tick />
+          </span>
+        )}
+      </button>
+      <div className="ov-body">
+        {here && <span className="ov-here">You were here</span>}
+        <Link className="lesson-link" to={`/c/${courseId}/lesson/${l.id}`} data-sfx="page">
+          {l.title}
+        </Link>
+        <span className="ov-sr">{STATE_TEXT[pr.state]}</span>
+        {l.summary && <div className="muted small ov-lsum">{l.summary}</div>}
+        {pr.state === 'wip' && (
+          <div className="ov-lbar" aria-hidden>
+            <span style={{ width: `${Math.round(pr.frac * 100)}%` }} />
+          </div>
+        )}
+      </div>
+      {pr.state === 'wip' && <span className="ov-badge">{pr.label}</span>}
+    </li>
+  )
+}
+
 export function Overview() {
   const data = useCourse()
   const { course, materials, units, lessons } = data
@@ -57,6 +209,24 @@ export function Overview() {
   const nav = useNavigate()
   const [hint, setHint] = useState('')
   const [name, setName] = useState(course.name)
+  const [filter, setFilter] = useState<Filter>('all')
+  const here = lastOpen(lessons, course.id)
+  const hereRow = useRef<HTMLLIElement>(null)
+
+  // Coming back to the course: if the lesson you were in is below the fold, bring it up into view.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const el = hereRow.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const dock = parseFloat(getComputedStyle(el).getPropertyValue('--dock-h')) || 0
+      const bottom = window.innerHeight - dock - 20
+      if (r.bottom <= bottom) return
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.scrollBy({ top: Math.min(r.bottom - bottom, r.top - 90), behavior: calm ? 'auto' : 'smooth' })
+    }, 450)
+    return () => window.clearTimeout(t)
+  }, [])
 
   const build = () =>
     job.run(materials.length ? 'Building units and lessons from your materials' : 'Building units and lessons from the topic', async (opts) => {
@@ -75,11 +245,20 @@ export function Overview() {
     })
 
   const pending = lessons.filter((l) => !l.generatedAt).length
-  const done = lessons.filter((l) => l.completedAt).length
+  const inCourse = units.flatMap((u) => lessons.filter((l) => l.unitId === u.id))
+  const t = tally(inCourse)
+  const counts: Record<Filter, number> = { all: t.total, wip: t.wip, new: t.new, done: t.done }
+  const shown = units
+    .map((u, i) => {
+      const all = lessons.filter((l) => l.unitId === u.id)
+      return { u, i, all, rows: all.map((l, j) => ({ l, n: j + 1 })).filter(({ l }) => filter === 'all' || lessonState(l) === filter) }
+    })
+    .filter((x) => filter === 'all' || x.rows.length)
 
   return (
-    <div className="stack">
+    <div className="stack overview">
       <JobStatus job={job} />
+      {units.length > 0 && <Resume data={data} here={here} />}
       {course.overview && <p className="lead">{course.overview}</p>}
 
       {units.length === 0 ? (
@@ -132,54 +311,80 @@ export function Overview() {
               <Link to={`/c/${course.id}/materials`}>Materials</Link> and rebuild the outline to follow your course exactly.
             </p>
           )}
-          <div className="row wrap">
-            <span className="muted">
-              {units.length} units · {lessons.length} lessons · {done} studied
-            </span>
-            <span className="grow" />
-            {pending > 0 && (
-              <button className="secondary" onClick={writeAll} disabled={job.busy}>
-                Write all {pending} remaining lessons
-              </button>
-            )}
-          </div>
-          {units.map((u, i) => (
-            <section key={u.id} className="card unit">
-              <h2>
-                <span className="muted">Unit {i + 1}.</span> {u.title}
-              </h2>
-              <p className="muted">{u.summary}</p>
-              {u.objectives.length > 0 && (
-                <details>
-                  <summary className="small">Objectives</summary>
-                  <ul>
-                    {u.objectives.map((o, j) => (
-                      <li key={j}>{o}</li>
-                    ))}
-                  </ul>
-                </details>
+          <div className="ov-track">
+            <div className="ov-sumrow">
+              <p className="ov-sum" aria-label="Your lessons">
+                <span className="s-done">
+                  <i aria-hidden /> {t.done} done
+                </span>
+                <span className="s-wip">
+                  <i aria-hidden /> {t.wip} in progress
+                </span>
+                <span className="s-new">
+                  <i aria-hidden /> {t.new} not started
+                </span>
+              </p>
+              {pending > 0 && (
+                <button className="secondary small ov-write" onClick={writeAll} disabled={job.busy}>
+                  Write all {pending} remaining lessons
+                </button>
               )}
-              <ol className="lessons">
-                {lessons
-                  .filter((l) => l.unitId === u.id)
-                  .map((l) => (
-                    <li key={l.id}>
-                      <Link className="lesson-link" to={`/c/${course.id}/lesson/${l.id}`}>
-                        {l.title}
-                      </Link>
-                      {l.completedAt ? (
-                        <span className="tag good">studied</span>
-                      ) : l.generatedAt ? (
-                        <span className="tag">ready</span>
-                      ) : (
-                        <span className="tag faint">not written yet</span>
-                      )}
-                      <div className="muted small">{l.summary}</div>
-                    </li>
+            </div>
+            <Meter lessons={inCourse} className="ov-course-meter" />
+            <div className="ov-chips" role="group" aria-label="Show lessons">
+              {FILTERS.map((f) => (
+                <button key={f.id} className={`ov-chip c-${f.id} ${filter === f.id ? 'on' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} data-sfx="toggle">
+                  {f.label} <span className="ov-count">{counts[f.id]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {shown.length === 0 && <p className="ov-none muted">{FILTERS.find((f) => f.id === filter)?.none}</p>}
+          {shown.map(({ u, i, all, rows }) => {
+            const ut = tally(all)
+            return (
+              <section key={u.id} className={`card unit ov-unit ${ut.total && ut.done === ut.total ? 'is-done' : ''}`}>
+                <div className="ov-uhead">
+                  <h2>
+                    <span className="muted">Unit {i + 1}.</span> {u.title}
+                  </h2>
+                  <span className="ov-ucount">
+                    {ut.total && ut.done === ut.total ? (
+                      <span className="u-done">All {ut.total} done</span>
+                    ) : (
+                      <>
+                        <span className="u-done">
+                          {ut.done} of {ut.total} done
+                        </span>
+                        {ut.wip > 0 && <span className="u-wip"> · {ut.wip} in progress</span>}
+                      </>
+                    )}
+                  </span>
+                </div>
+                <Meter lessons={all} className="ov-unit-meter" />
+                {filter === 'all' && (
+                  <>
+                    <p className="muted ov-usum">{u.summary}</p>
+                    {u.objectives.length > 0 && (
+                      <details>
+                        <summary className="small">Objectives</summary>
+                        <ul>
+                          {u.objectives.map((o, j) => (
+                            <li key={j}>{o}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </>
+                )}
+                <ol className="lessons ov-lessons">
+                  {rows.map(({ l, n }) => (
+                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} courseId={course.id} rowRef={l.id === here?.id ? hereRow : undefined} />
                   ))}
-              </ol>
-            </section>
-          ))}
+                </ol>
+              </section>
+            )
+          })}
           <details className="card">
             <summary>Rebuild the outline</summary>
             <p className="muted small">
