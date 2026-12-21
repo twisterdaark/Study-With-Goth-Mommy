@@ -54,7 +54,7 @@ const LABEL: Record<Phase, string> = {
 
 /** How each thing you say reaches her, so she answers like it's a call. */
 export function callTurn(said: string): string {
-  return `(We're on a voice call: I'm talking and you're answering out loud. Reply in 1-4 short spoken sentences, plain words, no lists, tables, headings or written-out formulas. Ask me something back when it helps.)\n\n${said}`
+  return `(We're on a voice call: I'm talking and you're answering out loud. Plain spoken words, no lists, tables, headings or written-out formulas. Ask me something back when it helps.)\n\n${said}`
 }
 
 const GREET = ['Hey, {you}. I’m listening.', 'Mm, there you are, {you}. Talk to me.', 'Hi, {you}. What’s on your mind?']
@@ -233,7 +233,7 @@ export function CallMode({ course, materials, started, history = [], topic, less
     sfx.send()
     const sent = frame ? frame(q, asked.current === 0) : callTurn(q)
     try {
-      const full = await chatStream(course, materials, [...hist.current, { role: 'user', text: sent }], (t) => my === turn.current && setReply(t), c.signal)
+      const full = await chatStream(course, materials, [...hist.current, { role: 'user', text: sent }], (t) => my === turn.current && setReply(t), c.signal, undefined, 'call')
       if (my !== turn.current || c.signal.aborted) return
       asked.current++
       setTurns(asked.current)

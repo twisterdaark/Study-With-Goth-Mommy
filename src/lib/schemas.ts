@@ -143,3 +143,9 @@ export const BoardSchema = z.object({
     .describe('3-6 parts that build the lesson up one idea at a time'),
 })
 export type Board = z.infer<typeof BoardSchema>
+
+/** A quick summary is a board too (same items, same player), only much shorter: the limits are in the prompt and are
+ *  enforced again after it comes back (see lib/summary.ts). */
+export const SummaryBoardSchema = z.object({
+  parts: BoardSchema.shape.parts.describe('A few short parts with only the key ideas (the task says how many)'),
+})

@@ -96,6 +96,12 @@ export interface Unit {
   title: string
   summary: string
   objectives: string[]
+  /** The whole unit as one short summary lesson (made on request), where you got to in it, when you finished it,
+   *  and the sticky notes you left on it. */
+  recap?: Board | null
+  recapAt?: { part: number; step: number } | null
+  recapDoneAt?: number | null
+  recapNotes?: MyNote[]
 }
 
 export interface KeyTerm {
@@ -123,6 +129,12 @@ export interface Lesson {
   openedAt?: number | null
   /** Sticky notes you left on the board yourself. */
   myNotes?: MyNote[]
+  /** The lesson's quick summary (about 2 minutes, made on request), where you got to in it, when you finished it,
+   *  and your sticky notes on it. Finishing the summary doesn't mark the full lesson done. */
+  quick?: Board | null
+  quickAt?: { part: number; step: number } | null
+  quickDoneAt?: number | null
+  quickNotes?: MyNote[]
 }
 
 /** A sticky note you left on her board. */

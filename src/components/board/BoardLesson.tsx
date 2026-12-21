@@ -2,14 +2,15 @@
 // stops for your answers to her questions and after each part, and answers anything you ask (or circle) on the way.
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { chatStream, type ChatTurn, lessonQuestion } from '../../lib/ai'
-import { boardFor, itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
+import { chatStream, type ChatTurn, GO_DEEPER, lessonQuestion } from '../../lib/ai'
+import { itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
+import { finishTrack, saveTrackAt, saveTrackNotes, setTrackDone, type Track } from '../../lib/summary'
 import { createAttempt } from '../../lib/attempts'
 import { rewardEvent, unlockedBoards } from '../../lib/rewards'
-import { db, type Lesson, type MyNote } from '../../lib/db'
+import type { MyNote, Question } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
-import { type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
+import { ANSWER_LENGTHS, type AnswerLength, type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
 import { sfx } from '../../lib/sfx'
 import { type Mood, read, type Reading, type ReadingLine, readingProgress, setLiveRate, setMood, speakable, toLines, useCompanion, useMic } from '../../lib/voice'
 import type { RigView } from '../MommyRig'
@@ -60,30 +61,60 @@ export const BOARDS: { id: BoardStyle; label: string }[] = [
   { id: 'paper', label: 'Notebook' },
 ]
 
+/** Somewhere the player links to: the lesson before or after, or the next unit's summary. */
+export interface PlayerLink {
+  title: string
+  to: string
+}
+
 export function BoardLesson({
   data,
-  lesson,
+  track,
   onNotes,
   onRedo,
   next,
   prev,
+  nextLabel = 'Next lesson',
+  modeSwitch,
+  prepareNext,
+  doneExtra,
 }: {
   data: CourseData
-  lesson: Lesson
-  onNotes: () => void
+  /** What she teaches: a full lesson, a lesson's quick summary or a unit's summary. */
+  track: Track
+  /** Opens the lesson's written notes (lessons only). */
+  onNotes?: () => void
   onRedo: () => void
-  next?: Lesson
-  prev?: Lesson
+  next?: PlayerLink
+  prev?: PlayerLink
+  nextLabel?: string
+  /** The Full lesson / Summary switch in the top bar (lessons only). */
+  modeSwitch?: ReactNode
+  /** Gets the next lesson ready in the background, a little while into this one. */
+  prepareNext?: () => Promise<void>
+  /** More buttons on the "done" card. */
+  doneExtra?: ReactNode
 }) {
   const s = useSettings()
   const me = nameOf(s)
   const wide = useMedia('(min-width: 900px)')
   const companion = useCompanion()
   const nav = useNavigate()
-  const ps = useMemo(() => parts(lesson.board!, data.questions.filter((q) => q.lessonId === lesson.id)), [lesson.board, lesson.id, data.questions])
+  // Full lessons ask at least two checks a part (topped up from the bank); summaries keep their one or two.
+  const ps = useMemo(
+    () => parts(track.board, track.kind === 'full' ? data.questions.filter((q) => q.lessonId === track.id) : undefined),
+    [track.board, track.id, track.kind, data.questions],
+  )
+  const summary = track.kind !== 'full'
+  const what = track.kind === 'unit' ? 'Unit summary' : track.kind === 'quick' ? 'Summary' : 'Lesson'
+  const practiceQs = useMemo(
+    () => data.questions.filter((q) => (track.kind === 'unit' ? q.unitId === track.id : q.lessonId === track.id)),
+    [data.questions, track.id, track.kind],
+  )
+  const askedAbout = track.kind === 'unit' ? `${track.title} (unit summary)` : track.kind === 'quick' ? `${track.title} (quick summary)` : track.title
 
   const start = useMemo<Pos>(() => {
-    const at = lesson.boardAt
+    const at = track.at
     if (!at || !ps[at.part]) return { part: 0, step: 0 }
     return { part: at.part, step: Math.min(at.step, ps[at.part].steps.length - 1) }
     // only where we start
@@ -95,10 +126,10 @@ export function BoardLesson({
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [tool, setTool] = useState<Tool>('off')
   const pencil = tool !== 'off'
-  const [myNotes, setMyNotesState] = useState<MyNote[]>(() => lesson.myNotes ?? [])
+  const [myNotes, setMyNotesState] = useState<MyNote[]>(() => track.notes)
   const setMyNotes = (n: MyNote[]) => {
     setMyNotesState(n)
-    void db.lessons.update(lesson.id, { myNotes: n.filter((x) => x.text.trim()) })
+    void saveTrackNotes(track, n)
   }
   const [circled, setCircled] = useState<string[]>([])
   const [answer, setAnswer] = useState<Answer | null>(null)
@@ -115,6 +146,8 @@ export function BoardLesson({
   /** No voice is playing (muted, not offered in this window, or it failed): the captions carry the lesson. */
   const [silent, setSilent] = useState(false)
 
+  const statusRef = useRef(status)
+  statusRef.current = status
   const answersRef = useRef(answers)
   const posRef = useRef(pos)
   posRef.current = pos
@@ -126,7 +159,7 @@ export function BoardLesson({
 
   const save = (p: Pos | null) => {
     // Moving on in a lesson counts as being in it, so "carry on where you left off" weighs it against an open quiz.
-    void db.lessons.update(lesson.id, p ? { boardAt: p, openedAt: Date.now() } : { boardAt: p })
+    void saveTrackAt(track, p)
   }
 
   /** Say some lines; the captions follow along. */
@@ -199,14 +232,15 @@ export function BoardLesson({
       setStatus('done')
       sfx.success()
       saved.current = -1
-      void db.lessons.update(lesson.id, { completedAt: lesson.completedAt ?? Date.now(), boardAt: null })
+      void finishTrack(track)
       speak([{ id: 'end', text: line('lessonDone') }], undefined, 'proud')
-      rewardEvent('lesson', { id: lesson.id, title: lesson.title, voice: 'emote' })
+      rewardEvent('lesson', { id: summary ? `${track.kind}:${track.id}` : track.id, title: track.title, voice: 'emote' })
       return
     }
     saved.current = p + 1
     save({ part: p + 1, step: 0 })
-    if (!getSettings().pauseParts) return play(p + 1, 0)
+    // A summary is a couple of minutes: it flows on between parts (a full lesson waits, if you asked it to).
+    if (summary || !getSettings().pauseParts) return play(p + 1, 0)
     setStatus('partEnd')
     sfx.sparkle()
     speak([{ id: 'pd', text: line('partDone') }], undefined, 'happy')
@@ -229,7 +263,7 @@ export function BoardLesson({
       undefined,
       ok ? 'happy' : 'gentle',
     )
-    rewardEvent('answer', { right: ok, source: 'board', terms: lesson.keyTerms, voice: 'emote' })
+    rewardEvent('answer', { right: ok, source: 'board', terms: track.keyTerms, voice: 'emote' })
     void r.done.then((e) => {
       if (my === token.current && e !== 'stopped') after(p, st)
     })
@@ -333,21 +367,18 @@ export function BoardLesson({
     }
   }, [])
 
-  // Get the next lesson's board ready in the background, a little while into this one.
+  // Get the next lesson ready in the background, a little while into this one (sooner in a short summary).
   useEffect(() => {
-    if (!next || next.board || !getSettings().prepareNext) return
-    const nextUnit = data.units.find((u) => u.id === next.unitId)
-    if (!nextUnit) return
-    const t = window.setTimeout(() => {
-      void boardFor(data, nextUnit, next, { signal: new AbortController().signal, onProgress: () => {} }).catch(() => {})
-    }, 20000)
+    if (!prepareNext || !getSettings().prepareNext) return
+    const t = window.setTimeout(() => void prepareNext().catch(() => {}), summary ? 8000 : 20000)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [next?.id])
+  }, [next?.to])
 
   // Start teaching as soon as the lesson opens; stop when you leave.
   useEffect(() => {
-    const t = getSettings().autoTeach ? window.setTimeout(() => play(start.part, start.step), 450) : 0
+    // (Not if you've already done something else, like asking her a question, in that moment.)
+    const t = getSettings().autoTeach ? window.setTimeout(() => statusRef.current === 'ready' && play(start.part, start.step), 450) : 0
     return () => {
       window.clearTimeout(t)
     }
@@ -430,11 +461,19 @@ export function BoardLesson({
     const { part: p } = posRef.current
     const st = ps[p]?.steps[Math.max(0, upto)]
     const board = (ps[p]?.steps ?? []).filter((x) => x.step <= upto).flatMap((x) => x.items.map(itemText))
-    const userText = lessonQuestion({ lesson: lesson.title, part: ps[p]?.title ?? '', board, said: st?.say ?? '', circled, question: q })
+    const userText = lessonQuestion({ lesson: askedAbout, part: ps[p]?.title ?? '', board, said: st?.say ?? '', circled, question: q })
     setAnswer({ q, text: '', busy: true, error: '' })
     setCircled([])
     try {
-      const reply = await chatStream(data.course, data.materials, [...qa, { role: 'user', text: userText }], (full) => setAnswer((a) => a && { ...a, text: full }), c.signal)
+      const reply = await chatStream(
+        data.course,
+        data.materials,
+        [...qa, { role: 'user', text: userText }],
+        (full) => setAnswer((a) => a && { ...a, text: full }),
+        c.signal,
+        undefined,
+        'board',
+      )
       if (c.signal.aborted) return
       setQa((h): ChatTurn[] => [...h, { role: 'user' as const, text: userText }, { role: 'assistant' as const, text: reply }].slice(-12))
       setAnswer((a) => a && { ...a, text: reply, busy: false })
@@ -471,7 +510,7 @@ export function BoardLesson({
     const { part: p } = posRef.current
     const st = ps[p]?.steps[Math.max(0, upto)]
     const board = (ps[p]?.steps ?? []).filter((x) => x.step <= upto).flatMap((x) => x.items.map(itemText))
-    return lessonQuestion({ lesson: lesson.title, part: ps[p]?.title ?? '', board, said: st?.say ?? '', circled, question: q })
+    return lessonQuestion({ lesson: askedAbout, part: ps[p]?.title ?? '', board, said: st?.say ?? '', circled, question: q })
   }
   /** The pen doesn't stop her: she keeps teaching while you draw. */
   const usePencil = () => {
@@ -571,10 +610,18 @@ export function BoardLesson({
         <button className="big-play" onClick={() => play(pos.part, pos.step)} aria-label="Start the lesson">
           <Icon d="M7 4.5v15L19.5 12z" fill size={34} />
         </button>
-        <p>{fresh ? `${me} is ready to teach you “${lesson.title}”` : `Pick up at part ${pos.part + 1}: ${part?.title}`}</p>
-        <button className="ghost small" onClick={onNotes}>
-          Just show me the notes
-        </button>
+        <p>
+          {fresh
+            ? track.kind === 'unit'
+              ? `${me} is ready to sum up “${track.title}” for you`
+              : `${me} is ready to ${summary ? 'sum up' : 'teach you'} “${track.title}”`
+            : `Pick up at part ${pos.part + 1}: ${part?.title}`}
+        </p>
+        {onNotes && (
+          <button className="ghost small" onClick={onNotes}>
+            Just show me the notes
+          </button>
+        )}
       </div>
     ) : status === 'partEnd' ? (
       <div className="board-over bottom">
@@ -604,16 +651,17 @@ export function BoardLesson({
             <span className="tick" aria-hidden>
               ✓
             </span>{' '}
-            Lesson complete
+            {what} complete
           </p>
           {next && <p className="muted small">Up next: {next.title}</p>}
           <div className="row wrap center-x">
             {next && (
-              <button onClick={() => nav(`/c/${data.course.id}/lesson/${next.id}`)} data-sfx="page">
-                Next lesson ›
+              <button onClick={() => nav(next.to)} data-sfx="page">
+                {nextLabel} ›
               </button>
             )}
-            <PracticeButton data={data} lesson={lesson} />
+            {doneExtra}
+            <PracticeButton data={data} title={track.title} qs={practiceQs} />
             <button className="secondary" onClick={() => play(0, 0)}>
               ↺ From the top
             </button>
@@ -661,6 +709,16 @@ export function BoardLesson({
   const top = (
     <header className="lp-top">
       <BackPill name={data.course.name} to={`/c/${data.course.id}`} />
+      {modeSwitch ? (
+        <div className="lp-mode">{modeSwitch}</div>
+      ) : (
+        summary && (
+          <span className="lp-mode lp-kind" title={track.title}>
+            <b>{what}</b>
+            {track.kind === 'unit' && <span>{track.title}</span>}
+          </span>
+        )
+      )}
       <div className="lp-prog" role="group" aria-label="Parts of the lesson">
         {ps.map((pt, i) => (
           <button
@@ -709,6 +767,11 @@ export function BoardLesson({
       {!answer.busy && (
         <div className="row wrap">
           <button onClick={() => play(pos.part, pos.step)}>Continue the lesson ▶</button>
+          {!answer.error && answer.text && (
+            <button className="secondary" onClick={() => void ask(GO_DEEPER)} title="A fuller answer, this once">
+              Go deeper
+            </button>
+          )}
           <button className="ghost" onClick={() => setAnswer(null)}>
             Close
           </button>
@@ -780,7 +843,7 @@ export function BoardLesson({
           started={call}
           history={qa}
           lesson
-          topic={`${lesson.title}${part ? ` · Part ${pos.part + 1}` : ''}`}
+          topic={`${track.title}${part ? ` · Part ${pos.part + 1}` : ''}`}
           frame={callFrame}
           onTurn={(q, sent, reply) => {
             callLast.current = { q, text: reply }
@@ -870,8 +933,7 @@ export function BoardLesson({
           onNotes={onNotes}
           onRedo={onRedo}
           onKeys={() => setPop('keys')}
-          lesson={lesson}
-          data={data}
+          track={track}
           prev={prev}
           next={next}
         />
@@ -882,7 +944,9 @@ export function BoardLesson({
 
   const hud = s.hud
   return (
-    <div className={`lesson-stage hud-${hud} ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} size-${s.boardSize} st-${status} ${answer ? 'has-answer' : ''}`}>
+    <div
+      className={`lesson-stage hud-${hud} ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} size-${s.boardSize} st-${status} ${answer ? 'has-answer' : ''} ${modeSwitch || summary ? 'has-mode' : ''} kind-${track.kind}`}
+    >
       {top}
       <div className="lp-board">{board}</div>
       {hud !== 'focus' && <div className="lp-her">{herBig ? bust : face}</div>}
@@ -973,15 +1037,14 @@ function Icon({ d, fill, bold, size = 20 }: { d: string; fill?: boolean; bold?: 
   )
 }
 
-function PracticeButton({ data, lesson }: { data: CourseData; lesson: Lesson }) {
+function PracticeButton({ data, title, qs }: { data: CourseData; title: string; qs: Question[] }) {
   const nav = useNavigate()
-  const qs = data.questions.filter((q) => q.lessonId === lesson.id)
   if (!qs.length) return null
   return (
     <button
       className="secondary"
       onClick={async () => {
-        const id = await createAttempt(data.course.id, 'practice', `Practice: ${lesson.title}`, qs.map((q) => q.id))
+        const id = await createAttempt(data.course.id, 'practice', `Practice: ${title}`, qs.map((q) => q.id))
         nav(`/c/${data.course.id}/attempt/${id}`)
       }}
     >
@@ -1020,7 +1083,7 @@ export function LessonLook() {
           </button>
         ))}
       </div>
-      <Toggle checked={s.pauseParts} onChange={(v) => saveSettings({ pauseParts: v })} label="Stop after each part" note="She waits for you before the next part." />
+      <Toggle checked={s.pauseParts} onChange={(v) => saveSettings({ pauseParts: v })} label="Stop after each part" note="In full lessons she waits for you before the next part. Summaries flow straight on." />
       <Toggle checked={s.autoTeach} onChange={(v) => saveSettings({ autoTeach: v })} label="Start teaching when a lesson opens" />
       <Toggle checked={s.captions} onChange={(v) => saveSettings({ captions: v })} label="Captions" />
       <Toggle
@@ -1039,35 +1102,35 @@ function Menu({
   onNotes,
   onRedo,
   onKeys,
-  lesson,
-  data,
+  track,
   prev,
   next,
 }: {
   onClose: () => void
-  onNotes: () => void
+  onNotes?: () => void
   onRedo: () => void
   onKeys: () => void
-  lesson: Lesson
-  data: CourseData
-  prev?: Lesson
-  next?: Lesson
+  track: Track
+  prev?: PlayerLink
+  next?: PlayerLink
 }) {
   const wide = useMedia('(min-width: 900px)')
   return (
     <Popover className="ls-menu" onClose={onClose}>
       <div className="menu-actions">
-        <button className="secondary small" onClick={onNotes}>
-          <Icon d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5" size={16} />
-          Notes
-        </button>
-        {!lesson.completedAt ? (
-          <button className="secondary small" onClick={() => db.lessons.update(lesson.id, { completedAt: Date.now() })}>
-            ✓ Mark as studied
+        {onNotes && (
+          <button className="secondary small" onClick={onNotes}>
+            <Icon d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5" size={16} />
+            Notes
+          </button>
+        )}
+        {!track.doneAt ? (
+          <button className="secondary small" onClick={() => void setTrackDone(track, true)}>
+            ✓ {track.kind === 'full' ? 'Mark as studied' : 'Mark summary as done'}
           </button>
         ) : (
-          <button className="ghost small" onClick={() => db.lessons.update(lesson.id, { completedAt: null })}>
-            Studied ✓ (undo)
+          <button className="ghost small" onClick={() => void setTrackDone(track, false)}>
+            {track.kind === 'full' ? 'Studied' : 'Summary done'} ✓ (undo)
           </button>
         )}
         <MuteButton />
@@ -1078,25 +1141,26 @@ function Menu({
         )}
       </div>
       <LessonLook />
+      <AnswerLengthPick />
       {(prev || next) && (
         <div className="menu-lessons">
           {prev ? (
-            <Link className="btn ghost small" to={`/c/${data.course.id}/lesson/${prev.id}`} data-sfx="page" title={prev.title}>
+            <Link className="btn ghost small" to={prev.to} data-sfx="page" title={prev.title}>
               ‹ <span>{prev.title}</span>
             </Link>
           ) : (
             <span />
           )}
           {next && (
-            <Link className="btn ghost small" to={`/c/${data.course.id}/lesson/${next.id}`} data-sfx="page" title={next.title}>
+            <Link className="btn ghost small" to={next.to} data-sfx="page" title={next.title}>
               <span>{next.title}</span> ›
             </Link>
           )}
         </div>
       )}
       <div className="row wrap menu-foot">
-        <ConfirmButton className="ghost small" ask="Make this board lesson again from scratch?" onConfirm={onRedo}>
-          ↺ Redo this lesson
+        <ConfirmButton className="ghost small" ask={track.kind === 'full' ? 'Make this board lesson again from scratch?' : 'Make this summary again from scratch?'} onConfirm={onRedo}>
+          ↺ Redo this {track.kind === 'full' ? 'lesson' : 'summary'}
         </ConfirmButton>
       </div>
     </Popover>
@@ -1138,5 +1202,33 @@ export function HudThumb({ id }: { id: HudId }) {
         </>
       )}
     </svg>
+  )
+}
+
+/** "Her answers: Short / Normal / Detailed": how long she answers you everywhere (in Settings, the lesson menu and the
+ *  Tutor chat). */
+export function AnswerLengthPick({ title = 'Her answers', compact = false }: { title?: string; compact?: boolean }) {
+  const s = useSettings()
+  const pick = (a: AnswerLength) => saveSettings({ answerLength: a })
+  return (
+    <div className={`answer-pick ${compact ? 'compact' : ''}`}>
+      <p className="menu-h">{title}</p>
+      <div className="seg-pick" role="radiogroup" aria-label={title}>
+        {ANSWER_LENGTHS.map((a) => (
+          <button
+            key={a.id}
+            role="radio"
+            className={`swatch ${s.answerLength === a.id ? 'on' : ''}`}
+            onClick={() => pick(a.id)}
+            aria-checked={s.answerLength === a.id}
+            title={a.note}
+            data-sfx="toggle"
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+      {!compact && <p className="muted small answer-note">{ANSWER_LENGTHS.find((a) => a.id === s.answerLength)?.note}.</p>}
+    </div>
   )
 }
