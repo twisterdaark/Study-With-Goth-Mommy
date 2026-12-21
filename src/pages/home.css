@@ -325,3 +325,12 @@
   .hn-text { flex-basis: calc(100% - 42px); }
   .hn-go { margin-left: auto; }
 }
+
+/* "You & her": a labelled heart pill, first in the round buttons */
+.ht-btn.ht-her { width: auto; padding: 0 0.85rem 0 0.35rem; border-radius: 999px; display: inline-flex; gap: 0.4rem; text-decoration: none; }
+.ht-her-label { font-family: var(--display); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; color: #f6e3ee; }
+.ht-btn.ht-her .ht-dot { top: 2px; right: auto; left: 26px; }
+@media (max-width: 380px) {
+  .ht-btn.ht-her { padding: 0; width: 38px; justify-content: center; }
+  .ht-her-label { display: none; }
+}

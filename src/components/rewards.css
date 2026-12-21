@@ -223,3 +223,27 @@ a.rw-meter.dock:hover { border-color: rgba(240, 182, 200, 0.5); transform: trans
   .is-teaching .rw-toasts { left: 55%; bottom: 230px; }
   .is-teaching .rw-pops { bottom: 240px; right: 28px; }
 }
+
+/* ---- the relationship pieces (the "You & her" page, the Progress tab card) ---- */
+.rw-panel-head .rw-level-name { margin: 0; font-family: var(--display); font-size: 1.85rem; line-height: 1.15; color: #fff; text-shadow: 0 0 20px rgba(194, 59, 99, 0.5); }
+.rw-to-next { margin: 0.45rem 0 0; color: var(--text); }
+.rw-to-next strong { color: var(--rose); font-weight: 600; }
+.rw-level-head { flex-wrap: wrap; }
+.rw-badge { margin-left: auto; font-size: 0.78rem; line-height: 1.5; padding: 0.08rem 0.6rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.rw-badge.got { color: var(--good); border-color: rgba(127, 216, 164, 0.4); background: rgba(127, 216, 164, 0.1); }
+.rw-badge.next { color: #ffd1e0; border-color: rgba(240, 182, 200, 0.5); background: rgba(194, 59, 99, 0.22); }
+.rw-level.is-next { padding: 0.6rem; margin: -0.6rem; border-radius: 14px; background: rgba(194, 59, 99, 0.08); box-shadow: inset 0 0 0 1px rgba(240, 182, 200, 0.18); }
+.rw-level.is-next .rw-level-head strong { color: var(--text); }
+.rw-rel-card { display: flex; align-items: center; gap: 0.9rem; }
+.rw-rel-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.rw-rel-text .eyebrow { margin: 0; }
+.rw-rel-level { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; color: var(--rose); }
+.rw-rel-go { flex: none; }
+.rw-lu-actions { gap: 0.5rem; margin-top: 0.4rem; }
+.rw-lu-actions > button:first-child { min-width: 50%; }
+@media (max-width: 560px) {
+  .rw-panel-head .rw-level-name { font-size: 1.45rem; }
+  .rw-rel-card { flex-wrap: wrap; }
+  .rw-rel-text { flex: 1 1 60%; }
+  .rw-rel-go { margin-left: auto; }
+}

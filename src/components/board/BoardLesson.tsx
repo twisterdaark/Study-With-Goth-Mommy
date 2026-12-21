@@ -5,9 +5,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { chatStream, type ChatTurn, GO_DEEPER, lessonQuestion } from '../../lib/ai'
 import { itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
 import { finishTrack, saveTrackAt, saveTrackNotes, setTrackDone, type Track } from '../../lib/summary'
-import { createAttempt } from '../../lib/attempts'
+import type { QuizScope } from '../../lib/crosslink'
 import { rewardEvent, unlockedBoards } from '../../lib/rewards'
-import type { MyNote, Question } from '../../lib/db'
+import type { MyNote } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
 import { ANSWER_LENGTHS, type AnswerLength, type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
@@ -21,6 +21,7 @@ import { Markdown } from '../Markdown'
 import { MommyRig } from '../MommyRig'
 import { Toggle } from '../Toggle'
 import { CallMode, callTurn, type MicStart, PhoneIcon, placeCall } from '../CallMode'
+import { QuizMeButton, useLessonBack } from '../QuizLinks'
 import { BoardView, type Tool } from './BoardView'
 import './board.css'
 
@@ -107,10 +108,17 @@ export function BoardLesson({
   )
   const summary = track.kind !== 'full'
   const what = track.kind === 'unit' ? 'Unit summary' : track.kind === 'quick' ? 'Summary' : 'Lesson'
-  const practiceQs = useMemo(
-    () => data.questions.filter((q) => (track.kind === 'unit' ? q.unitId === track.id : q.lessonId === track.id)),
-    [data.questions, track.id, track.kind],
-  )
+  // "Quiz me on this": the lesson (full or summary) or the whole unit.
+  const quizScope = useMemo<QuizScope | null>(() => {
+    if (track.kind === 'unit') {
+      const unit = data.units.find((u) => u.id === track.id)
+      return unit ? { kind: 'unit', unit } : null
+    }
+    const lesson = data.lessons.find((l) => l.id === track.id)
+    return lesson ? { kind: 'lesson', lesson } : null
+  }, [track.kind, track.id, data.units, data.lessons])
+  // Back to the quiz you came from ("Learn this"), else to the course.
+  const back = useLessonBack(data, track.kind === 'unit' ? undefined : track.id)
   const askedAbout = track.kind === 'unit' ? `${track.title} (unit summary)` : track.kind === 'quick' ? `${track.title} (quick summary)` : track.title
 
   const start = useMemo<Pos>(() => {
@@ -661,7 +669,7 @@ export function BoardLesson({
               </button>
             )}
             {doneExtra}
-            <PracticeButton data={data} title={track.title} qs={practiceQs} />
+            <PracticeButton data={data} scope={quizScope} />
             <button className="secondary" onClick={() => play(0, 0)}>
               ↺ From the top
             </button>
@@ -708,7 +716,7 @@ export function BoardLesson({
   const partMs = ms.map((steps) => steps.reduce((a, b) => a + b, 0) || 1)
   const top = (
     <header className="lp-top">
-      <BackPill name={data.course.name} to={`/c/${data.course.id}`} />
+      <BackPill name={back.name} to={back.to} />
       {modeSwitch ? (
         <div className="lp-mode">{modeSwitch}</div>
       ) : (
@@ -934,6 +942,8 @@ export function BoardLesson({
           onRedo={onRedo}
           onKeys={() => setPop('keys')}
           track={track}
+          data={data}
+          quizScope={quizScope}
           prev={prev}
           next={next}
         />
@@ -1037,20 +1047,9 @@ function Icon({ d, fill, bold, size = 20 }: { d: string; fill?: boolean; bold?: 
   )
 }
 
-function PracticeButton({ data, title, qs }: { data: CourseData; title: string; qs: Question[] }) {
-  const nav = useNavigate()
-  if (!qs.length) return null
-  return (
-    <button
-      className="secondary"
-      onClick={async () => {
-        const id = await createAttempt(data.course.id, 'practice', `Practice: ${title}`, qs.map((q) => q.id))
-        nav(`/c/${data.course.id}/attempt/${id}`)
-      }}
-    >
-      Practise {qs.length} questions
-    </button>
-  )
+/** "Quiz me on this": a short quiz on this lesson or unit (bank questions, or new ones written for it). */
+function PracticeButton({ data, scope, className }: { data: CourseData; scope: QuizScope | null; className?: string }) {
+  return scope ? <QuizMeButton data={data} scope={scope} className={className} /> : null
 }
 
 /** How lessons look and run: layout, board, writing size, pauses, captions. In the lesson's menu and in Settings. */
@@ -1103,9 +1102,13 @@ function Menu({
   onRedo,
   onKeys,
   track,
+  data,
+  quizScope,
   prev,
   next,
 }: {
+  data: CourseData
+  quizScope: QuizScope | null
   onClose: () => void
   onNotes?: () => void
   onRedo: () => void
@@ -1133,6 +1136,7 @@ function Menu({
             {track.kind === 'full' ? 'Studied' : 'Summary done'} ✓ (undo)
           </button>
         )}
+        <PracticeButton data={data} scope={quizScope} className="secondary small" />
         <MuteButton />
         {wide && (
           <button className="ghost small" onClick={onKeys}>

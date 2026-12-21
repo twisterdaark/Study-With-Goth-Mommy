@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import moon from '../assets/art/moon.svg'
 import { ConfirmButton } from '../components/Confirm'
 import { JobStatus } from '../components/Job'
+import { HER_PATH, HeartGauge } from '../components/Rewards'
 import { ScenePicker } from '../components/ScenePicker'
 import { inClaude } from '../lib/claude'
 import { type Attempt, type Course, db, deleteCourse, type Lesson } from '../lib/db'
@@ -15,6 +16,7 @@ import { attemptStatus, latestUnfinished, useNow } from '../lib/resume'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { useSyncStatus } from '../lib/sync'
+import { progressIn, useRewards } from '../lib/rewards'
 import { setMuted, useCompanion } from '../lib/voice'
 import { CardComposer, NewCourseModal, PlusIcon, Sheet } from './HomeCreate'
 import { useCreate } from './useCreateCourse'
@@ -157,6 +159,8 @@ function HomeTop({ onCourses, onRooms, onNew }: { onCourses: () => void; onRooms
   const s = useSettings()
   const c = useCompanion()
   const sync = useSyncStatus()
+  const r = useRewards()
+  const pr = progressIn(r.hearts)
   const me = nameOf(s)
   const syncLabel = { connecting: 'Opening your library…', saving: 'Saving…', saved: 'Saved to your Claude account', error: 'Not saved yet, retrying', off: '' }[sync]
   return (
@@ -167,6 +171,11 @@ function HomeTop({ onCourses, onRooms, onNew }: { onCourses: () => void; onRooms
         {sync !== 'off' && <span className={`ht-sync ${sync}`} aria-label={syncLabel} />}
       </Link>
       <nav className="ht-icons" aria-label="Home">
+        <Link className="ht-btn ht-her" to={HER_PATH} title={`You & ${me}: level ${pr.level.n}, ${r.hearts} ♥`} aria-label={`You & ${me}`} data-sfx="soft">
+          <HeartGauge frac={pr.frac} label={pr.level.n} size={28} />
+          <span className="ht-her-label">You &amp; {me}</span>
+          {r.penance && <span className="ht-dot" title="She’s waiting on a penance" />}
+        </Link>
         <button type="button" className="ht-btn" onClick={onCourses} title="Your courses" aria-label="Your courses" data-sfx="soft">
           <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>
             <path d="M5 4.5v15M9 4.5v15M13.2 5.2l3.9 14.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />

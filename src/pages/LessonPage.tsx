@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BackPill, BoardLesson } from '../components/board/BoardLesson'
 import { boardFor } from '../lib/board'
 import { nameOf, useSettings } from '../lib/settings'
@@ -7,7 +7,6 @@ import { useMedia } from '../lib/motion'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
-import { createAttempt } from '../lib/attempts'
 import { markOpened, resumeMode } from '../lib/progress'
 import { lessonHref, lessonMinutes, lessonTrack, quickFor } from '../lib/summary'
 import { ModeSwitch } from '../components/ModeSwitch'
@@ -22,6 +21,7 @@ import type { Lesson, Unit } from '../lib/db'
 import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
 import { ConfirmButton } from '../components/Confirm'
+import { BackToQuiz, QuizMeButton, useLessonBack } from '../components/QuizLinks'
 import { formulaCount, looksMathy, useMakingSheet } from '../lib/formulas'
 import './formulas.css'
 
@@ -34,6 +34,8 @@ export function LessonPage() {
   // ?mode= says full lesson or summary; without it, the one you were partway through, else your default.
   const [params, setParams] = useSearchParams()
   const view: 'board' | 'notes' = params.get('view') === 'notes' ? 'notes' : 'board'
+  // Back to the quiz you came from ("Learn this"), else to the course.
+  const back = useLessonBack(data, lessonId)
   const lesson = lessons.find((l) => l.id === lessonId)
   const unit = lesson && units.find((u) => u.id === lesson.unitId)
   const asked = params.get('mode')
@@ -126,8 +128,7 @@ export function LessonPage() {
             job={boardJob}
             title={lesson.title}
             what={mode === 'summary' ? 'summary' : 'lesson'}
-            courseName={course.name}
-            courseId={course.id}
+            back={back}
             onRetry={makeIt}
             onNotes={() => setView('notes')}
             modeSwitch={modeSwitch}
@@ -144,7 +145,7 @@ export function LessonPage() {
           <Link className="btn ghost small crumb" to={`/c/${course.id}`}>
             ‹ All units
           </Link>{' '}
-          <span className="crumb-unit">{unit.title}</span>
+          <span className="crumb-unit">{unit.title}</span> <BackToQuiz data={data} lessonId={lesson.id} />
         </p>
         <h2 className="lesson-title">{lesson.title}</h2>
         <div className="view-switch" role="tablist">
@@ -157,9 +158,12 @@ export function LessonPage() {
         </div>
       </div>
 
-      <button className="back-to-board self-start" onClick={() => setView('board')} data-sfx="page">
-        <span aria-hidden>▶</span> Back to the {mode === 'summary' ? 'summary' : 'lesson'}
-      </button>
+      <div className="row wrap">
+        <button className="back-to-board" onClick={() => setView('board')} data-sfx="page">
+          <span aria-hidden>▶</span> Back to the {mode === 'summary' ? 'summary' : 'lesson'}
+        </button>
+        <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
+      </div>
       <Notes data={data} unit={unit} lesson={lesson} />
 
       <nav className="row pager">
@@ -195,8 +199,7 @@ export function Preparing({
   job,
   title,
   what,
-  courseName,
-  courseId,
+  back,
   onRetry,
   onNotes,
   modeSwitch,
@@ -204,8 +207,8 @@ export function Preparing({
   job: Job
   title: string
   what: 'lesson' | 'summary' | 'unit'
-  courseName: string
-  courseId: string
+  /** Where the back button goes: the quiz you came from, else the course. */
+  back: { name: string; to: string }
   onRetry: () => void
   onNotes?: () => void
   modeSwitch?: ReactNode
@@ -222,7 +225,7 @@ export function Preparing({
   return (
     <div className={`lesson-stage prep ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} ${modeSwitch || what === 'unit' ? 'has-mode' : ''}`}>
       <header className="lp-top">
-        <BackPill name={courseName} to={`/c/${courseId}`} />
+        <BackPill name={back.name} to={back.to} />
         {modeSwitch ? <div className="lp-mode">{modeSwitch}</div> : what === 'unit' && (
           <span className="lp-mode lp-kind" title={title}>
             <b>Unit summary</b>
@@ -276,13 +279,11 @@ export function Preparing({
 
 /** The lesson written out, to read at your own pace. */
 function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: Lesson }) {
-  const { course, questions } = data
-  const nav = useNavigate()
+  const { questions } = data
   const job = useJob()
   const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({})
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const checks = questions.filter((q) => q.lessonId === lesson.id && q.source === 'lesson')
-  const related = questions.filter((q) => q.lessonId === lesson.id)
   const write = () => job.run(lesson.generatedAt ? 'Rewriting the notes' : 'Writing the notes', (opts) => writeLesson(data, unit, lesson, opts))
 
   return (
@@ -364,17 +365,7 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
                 Studied ✓ (undo)
               </button>
             )}
-            {related.length > 0 && (
-              <button
-                className="secondary"
-                onClick={async () => {
-                  const id = await createAttempt(course.id, 'practice', `Practice: ${lesson.title}`, related.map((q) => q.id))
-                  nav(`/c/${course.id}/attempt/${id}`)
-                }}
-              >
-                Practice all {related.length} questions on this lesson
-              </button>
-            )}
+            <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
             <span className="grow" />
             <ConfirmButton className="ghost" ask="Rewrite these notes from scratch?" onConfirm={() => void write()} disabled={job.busy}>
               Rewrite notes

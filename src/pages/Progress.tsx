@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { RewardsPanel } from '../components/Rewards'
+import { RelationshipCard } from '../components/Rewards'
 import { letter, pct, questionStats } from '../lib/grading'
 import { useCourse } from './CourseLayout'
 
@@ -19,8 +19,6 @@ export function Progress() {
   })
   const weakest = rows.filter((r) => r.mastery != null).sort((a, b) => a.mastery! - b.mastery!)[0]
   const exams = finished.filter((a) => a.mode === 'exam')
-  // Key terms for a "write it out" penance, if she swaps one in.
-  const terms = useMemo(() => lessons.flatMap((l) => l.keyTerms).slice(0, 24), [lessons])
 
   return (
     <div className="stack">
@@ -41,7 +39,7 @@ export function Progress() {
         </div>
       </div>
 
-      <RewardsPanel terms={terms} />
+      <RelationshipCard />
 
       {weakest && weakest.mastery! < 0.8 && (
         <p className="notice">

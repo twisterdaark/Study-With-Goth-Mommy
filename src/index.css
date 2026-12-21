@@ -624,3 +624,15 @@ button.danger-solid { background: linear-gradient(180deg, #d24a72, #8f2148); }
 .tutor-len .swatch { padding: 0.18rem 0.65rem; font-size: 0.78rem; }
 .bubble-acts { gap: 0.3rem; margin-top: 0.3rem; flex-wrap: wrap; }
 .bubble-acts .go-deeper { color: var(--rose); }
+/* "You & her" in the top bar */
+.topbar nav a.nav-her { display: inline-flex; align-items: center; gap: 0.4rem; padding-left: 0.55rem; }
+.topbar nav a.nav-her .rw-gauge { flex: none; }
+.topbar nav a.nav-her .dot { top: 1px; right: auto; left: 24px; width: 6px; height: 6px; }
+.nav-her-label { white-space: nowrap; }
+@media (max-width: 560px) {
+  .topbar nav a.nav-her { padding-left: 0.4rem; gap: 0.3rem; }
+  .nav-her-you { display: none; }
+}
+@media (max-width: 400px) {
+  .nav-her-label { display: none; }
+}

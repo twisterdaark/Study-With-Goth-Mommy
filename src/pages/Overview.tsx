@@ -11,6 +11,7 @@ import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 import { UnfinishedList } from '../components/Unfinished'
+import { QuizMeButton } from '../components/QuizLinks'
 import { attemptStatus, latestUnfinished, unfinishedAttempts, useNow } from '../lib/resume'
 import './overview.css'
 
@@ -281,17 +282,18 @@ function LessonRow({
   lesson: l,
   n,
   here,
-  courseId,
+  data,
   mode,
   rowRef,
 }: {
   lesson: Lesson
   n: number
   here: boolean
-  courseId: string
+  data: CourseData
   mode: LessonMode
   rowRef?: Ref<HTMLLIElement>
 }) {
+  const courseId = data.course.id
   const pr = lessonProgress(l)
   // The other way through this lesson, beside the title (which opens it the way you study).
   const other: LessonMode = mode === 'summary' ? 'full' : 'summary'
@@ -337,7 +339,10 @@ function LessonRow({
           </div>
         )}
       </div>
-      {pr.state === 'wip' && <span className="ov-badge">{pr.label}</span>}
+      <div className="ov-lside">
+        {pr.state === 'wip' && <span className="ov-badge">{pr.label}</span>}
+        <QuizMeButton data={data} scope={{ kind: 'lesson', lesson: l }} compact />
+      </div>
     </li>
   )
 }
@@ -554,9 +559,12 @@ export function Overview() {
                     )}
                   </>
                 )}
+                <div className="ov-uquiz">
+                  <QuizMeButton data={data} scope={{ kind: 'unit', unit: u }} />
+                </div>
                 <ol className="lessons ov-lessons">
                   {rows.map(({ l, n }) => (
-                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} courseId={course.id} mode={lessonMode} rowRef={l.id === here?.id ? hereRow : undefined} />
+                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} data={data} mode={lessonMode} rowRef={l.id === here?.id ? hereRow : undefined} />
                   ))}
                 </ol>
               </section>

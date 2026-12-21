@@ -60,7 +60,7 @@ export function UnitSummaryPage() {
           }
         />
       ) : (
-        <Preparing job={job} title={unit.title} what="unit" courseName={course.name} courseId={course.id} onRetry={makeIt} />
+        <Preparing job={job} title={unit.title} what="unit" back={{ name: course.name, to: `/c/${course.id}` }} onRetry={makeIt} />
       )}
     </div>
   )

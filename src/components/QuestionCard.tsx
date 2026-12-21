@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AnswerRecord, Question } from '../lib/db'
 import { QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, pct } from '../lib/grading'
@@ -13,9 +14,11 @@ interface Props {
   revealed: boolean
   number?: number
   onStar?: () => void
+  /** Shown under the card once it is revealed (e.g. "Learn this"). */
+  extra?: ReactNode
 }
 
-export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar }: Props) {
+export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra }: Props) {
   const locked = revealed || !onChange
   const toggle = (i: number) => {
     if (locked) return
@@ -117,6 +120,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
           )}
         </div>
       )}
+      {revealed && extra && <div className="ql-foot">{extra}</div>}
     </article>
   )
 }
