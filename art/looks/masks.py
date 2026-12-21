@@ -46,6 +46,17 @@ def build(name):
   mx, mn = rgb.max(-1), rgb.min(-1)
   sat = (mx - mn) / (mx + 1e-4)
   fg = (a > 0.02).astype(np.float32)
+  # the soft smudge left around the cut-out is not hair or cloth: keep it out of every region so it stays a shadow
+  # (only where it joins the empty background: see-through spots inside her are still recoloured)
+  opaque = (a > 0.95).astype(np.float32)
+  loose = (a < 0.95) & (box(opaque, 3) < 0.04)
+  out = (a < 0.02).astype(np.float32)
+  for _ in range(400):
+    grown = np.maximum(out, (box(out, 2) > 0).astype(np.float32) * loose)
+    if np.array_equal(grown, out): break
+    out = grown
+  halo = out * (a >= 0.02)
+  fg *= 1 - halo
 
   # skin: light and warm (r > g > b), not grey or lavender
   warm = (rgb[..., 0] - rgb[..., 2])
