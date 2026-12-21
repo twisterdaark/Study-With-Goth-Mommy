@@ -8,6 +8,7 @@ import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 import { UnfinishedList } from '../components/Unfinished'
+import { QuizMeButton } from '../components/QuizLinks'
 import { attemptStatus, latestUnfinished, unfinishedAttempts, useNow } from '../lib/resume'
 import './overview.css'
 
@@ -197,7 +198,8 @@ function AttemptBanner({ courseId, attempt: a }: { courseId: string; attempt: At
 }
 
 /** One lesson in a unit: its state at a glance (tick, ring or empty circle), how far you got and where you were. */
-function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n: number; here: boolean; courseId: string; rowRef?: Ref<HTMLLIElement> }) {
+function LessonRow({ lesson: l, n, here, data, rowRef }: { lesson: Lesson; n: number; here: boolean; data: CourseData; rowRef?: Ref<HTMLLIElement> }) {
+  const courseId = data.course.id
   const pr = lessonProgress(l)
   const done = pr.state === 'done'
   return (
@@ -231,7 +233,10 @@ function LessonRow({ lesson: l, n, here, courseId, rowRef }: { lesson: Lesson; n
           </div>
         )}
       </div>
-      {pr.state === 'wip' && <span className="ov-badge">{pr.label}</span>}
+      <div className="ov-lside">
+        {pr.state === 'wip' && <span className="ov-badge">{pr.label}</span>}
+        <QuizMeButton data={data} scope={{ kind: 'lesson', lesson: l }} compact />
+      </div>
     </li>
   )
 }
@@ -424,9 +429,12 @@ export function Overview() {
                     )}
                   </>
                 )}
+                <div className="ov-uquiz">
+                  <QuizMeButton data={data} scope={{ kind: 'unit', unit: u }} />
+                </div>
                 <ol className="lessons ov-lessons">
                   {rows.map(({ l, n }) => (
-                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} courseId={course.id} rowRef={l.id === here?.id ? hereRow : undefined} />
+                    <LessonRow key={l.id} lesson={l} n={n} here={l.id === here?.id} data={data} rowRef={l.id === here?.id ? hereRow : undefined} />
                   ))}
                 </ol>
               </section>

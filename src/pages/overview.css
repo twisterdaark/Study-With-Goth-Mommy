@@ -150,3 +150,9 @@ ol.lessons.ov-lessons { list-style: none; padding: 0; margin: 0.6rem 0 0; gap: 0
   .ov-badge { grid-column: 2; justify-self: start; margin-top: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ovr.is-wip .ovr-go, .ov-here::before { animation: none; } }
+
+/* "Quiz me" on each lesson and each unit */
+.ov-lside { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
+.ov-lside .ov-badge { margin-top: 0; }
+.ov-lside .ql-pill { background: rgba(30, 18, 40, 0.85); }
+.ov-uquiz { margin: 0.7rem 0 0.1rem; }

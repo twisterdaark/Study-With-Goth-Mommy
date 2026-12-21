@@ -188,6 +188,8 @@ export interface Attempt {
   at?: number
   /** Exam questions you flagged for review (0-based). */
   flags?: number[]
+  /** The lesson or unit a quick quiz was started from ("Quiz me on this"), for the way back. */
+  from?: { kind: 'lesson' | 'unit'; id: string }
 }
 
 export interface ChatMessage {

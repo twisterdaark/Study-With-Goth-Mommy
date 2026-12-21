@@ -616,3 +616,16 @@ button.danger-solid { background: linear-gradient(180deg, #d24a72, #8f2148); }
 .eq i:nth-child(3) { animation-delay: -0.6s; animation-duration: 1.1s; }
 @keyframes eq { from { height: 3px; } to { height: 14px; } }
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 8px; } }
+
+/* "You & her" in the top bar */
+.topbar nav a.nav-her { display: inline-flex; align-items: center; gap: 0.4rem; padding-left: 0.55rem; }
+.topbar nav a.nav-her .rw-gauge { flex: none; }
+.topbar nav a.nav-her .dot { top: 1px; right: auto; left: 24px; width: 6px; height: 6px; }
+.nav-her-label { white-space: nowrap; }
+@media (max-width: 560px) {
+  .topbar nav a.nav-her { padding-left: 0.4rem; gap: 0.3rem; }
+  .nav-her-you { display: none; }
+}
+@media (max-width: 400px) {
+  .nav-her-label { display: none; }
+}

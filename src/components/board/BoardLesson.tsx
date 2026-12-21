@@ -4,7 +4,6 @@ import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } 
 import { Link, useNavigate } from 'react-router-dom'
 import { chatStream, type ChatTurn, lessonQuestion } from '../../lib/ai'
 import { boardFor, itemText, lineId, parseLineId, parts, stepMs } from '../../lib/board'
-import { createAttempt } from '../../lib/attempts'
 import { rewardEvent, unlockedBoards } from '../../lib/rewards'
 import { db, type Lesson, type MyNote } from '../../lib/db'
 import { line } from '../../lib/lines'
@@ -20,6 +19,7 @@ import { Markdown } from '../Markdown'
 import { MommyRig } from '../MommyRig'
 import { Toggle } from '../Toggle'
 import { CallMode, callTurn, type MicStart, PhoneIcon, placeCall } from '../CallMode'
+import { QuizMeButton, useLessonBack } from '../QuizLinks'
 import { BoardView, type Tool } from './BoardView'
 import './board.css'
 
@@ -80,6 +80,8 @@ export function BoardLesson({
   const wide = useMedia('(min-width: 900px)')
   const companion = useCompanion()
   const nav = useNavigate()
+  // Back to the quiz you came from ("Learn this"), else to the course.
+  const back = useLessonBack(data, lesson.id)
   const ps = useMemo(() => parts(lesson.board!, data.questions.filter((q) => q.lessonId === lesson.id)), [lesson.board, lesson.id, data.questions])
 
   const start = useMemo<Pos>(() => {
@@ -660,7 +662,7 @@ export function BoardLesson({
   const partMs = ms.map((steps) => steps.reduce((a, b) => a + b, 0) || 1)
   const top = (
     <header className="lp-top">
-      <BackPill name={data.course.name} to={`/c/${data.course.id}`} />
+      <BackPill name={back.name} to={back.to} />
       <div className="lp-prog" role="group" aria-label="Parts of the lesson">
         {ps.map((pt, i) => (
           <button
@@ -973,21 +975,9 @@ function Icon({ d, fill, bold, size = 20 }: { d: string; fill?: boolean; bold?: 
   )
 }
 
+/** "Quiz me on this": a short quiz on this lesson (bank questions, or new ones written for it). */
 function PracticeButton({ data, lesson }: { data: CourseData; lesson: Lesson }) {
-  const nav = useNavigate()
-  const qs = data.questions.filter((q) => q.lessonId === lesson.id)
-  if (!qs.length) return null
-  return (
-    <button
-      className="secondary"
-      onClick={async () => {
-        const id = await createAttempt(data.course.id, 'practice', `Practice: ${lesson.title}`, qs.map((q) => q.id))
-        nav(`/c/${data.course.id}/attempt/${id}`)
-      }}
-    >
-      Practise {qs.length} questions
-    </button>
-  )
+  return <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
 }
 
 /** How lessons look and run: layout, board, writing size, pauses, captions. In the lesson's menu and in Settings. */
@@ -1070,6 +1060,7 @@ function Menu({
             Studied ✓ (undo)
           </button>
         )}
+        <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} className="secondary small" />
         <MuteButton />
         {wide && (
           <button className="ghost small" onClick={onKeys}>

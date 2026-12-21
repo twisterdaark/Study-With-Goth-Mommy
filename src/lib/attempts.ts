@@ -8,9 +8,11 @@ export async function createAttempt(
   title: string,
   questionIds: string[],
   timeLimit = 0,
+  from?: Attempt['from'],
 ): Promise<string> {
   const id = uid()
   await db.attempts.add({
+    ...(from ? { from } : {}),
     id,
     courseId,
     mode,

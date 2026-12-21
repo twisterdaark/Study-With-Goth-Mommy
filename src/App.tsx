@@ -2,12 +2,13 @@ import { useEffect } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import moon from './assets/art/moon.svg'
 import { Companion, Dock } from './components/Companion'
-import { RewardMoments } from './components/Rewards'
+import { HER_PATH, HeartGauge, RewardMoments } from './components/Rewards'
 import { ResumePill } from './components/ResumePill'
 import { Scene } from './components/Scene'
 import { inClaude } from './lib/claude'
 import { installRipples, useMedia } from './lib/motion'
-import { useSettings } from './lib/settings'
+import { nameOf, useSettings } from './lib/settings'
+import { progressIn, useRewards } from './lib/rewards'
 import { installUiSounds, syncAmbience, syncMasterVolume } from './lib/sfx'
 import { syncNoise } from './lib/noise'
 import { startSync, useSyncStatus } from './lib/sync'
@@ -27,6 +28,24 @@ import { Tutor } from './pages/Tutor'
 import { Progress } from './pages/Progress'
 import { LessonPage } from './pages/LessonPage'
 import { AttemptPage } from './pages/AttemptPage'
+import { Relationship } from './pages/Relationship'
+
+/** "You & her" in the top bar: her heart (your level on it), one tap to the relationship page. */
+function HerNavLink() {
+  const s = useSettings()
+  const r = useRewards()
+  const pr = progressIn(r.hearts)
+  return (
+    <NavLink to={HER_PATH} className="nav-her" title={`You & ${nameOf(s)}: level ${pr.level.n}, ${r.hearts} hearts`}>
+      <HeartGauge frac={pr.frac} label={pr.level.n} size={22} />
+      <span className="nav-her-label">
+        <span className="nav-her-you">You &amp; </span>
+        {nameOf(s)}
+      </span>
+      {r.penance && <span className="dot" title="She’s waiting on a penance" />}
+    </NavLink>
+  )
+}
 
 function SyncChip() {
   const s = useSyncStatus()
@@ -90,6 +109,7 @@ function Shell() {
             <NavLink to="/" end>
               Courses
             </NavLink>
+            <HerNavLink />
             <NavLink to="/settings">
               Settings{!inClaude && !settings.apiKey && <span className="dot" title="API key needed" />}
             </NavLink>
@@ -101,6 +121,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path={HER_PATH} element={<Relationship />} />
             <Route path="/c/:courseId" element={<CourseLayout />}>
               <Route index element={<Overview />} />
               <Route path="materials" element={<Materials />} />

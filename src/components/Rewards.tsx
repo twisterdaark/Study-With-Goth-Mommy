@@ -33,6 +33,9 @@ import { sfx } from '../lib/sfx'
 import { companionNow, type Mood, murmur, say, setMood } from '../lib/voice'
 import './rewards.css'
 
+/** The relationship page's address (her heart meter, the nav and home all open it). */
+export const HER_PATH = '/her'
+
 // ---------- what she says ----------
 
 export interface MomentLine {
@@ -418,9 +421,7 @@ const levelLabel = (l: Level, plain: boolean) => (plain ? l.plain : l.name)
 export function HeartMeter({ variant = 'column' }: { variant?: 'column' | 'dock' }) {
   const r = useRewards()
   const s = useSettings()
-  const loc = useLocation()
   const bursts = useBursts()
-  const course = loc.pathname.match(/^\/c\/([^/]+)/)?.[1]
   const pr = progressIn(r.hearts)
   const name = levelLabel(pr.level, s.persona === 'plain')
   const title = `${nameOf(s)}’s affection: ${name} (level ${pr.level.n}), ${r.hearts} hearts${pr.next ? `, ${pr.toNext} to ${levelLabel(pr.next, s.persona === 'plain')}` : ''}${r.penance ? '. She’s waiting on a penance.' : ''}`
@@ -475,14 +476,11 @@ export function HeartMeter({ variant = 'column' }: { variant?: 'column' | 'dock'
       </>
     )
   const cls = `rw-meter ${variant}`
-  return course ? (
-    <Link to={`/c/${course}/progress`} className={cls} title={title} aria-label={title} data-sfx="soft">
+  // One tap to everything about the two of you.
+  return (
+    <Link to={HER_PATH} className={cls} title={`${title} Open You & ${nameOf(s)}.`} aria-label={`You & ${nameOf(s)}: ${title}`} data-sfx="soft">
       {inner}
     </Link>
-  ) : (
-    <div className={cls} title={title} aria-label={title} role="img">
-      {inner}
-    </div>
   )
 }
 
@@ -549,7 +547,19 @@ export function RewardMoments() {
           </span>
         ))}
       </div>
-      {v.level && <LevelUp o={v.level.o} text={v.level.text} plain={plain} me={nameOf(s)} onClose={() => setShow({ level: null })} />}
+      {v.level && (
+        <LevelUp
+          o={v.level.o}
+          text={v.level.text}
+          plain={plain}
+          me={nameOf(s)}
+          onClose={() => setShow({ level: null })}
+          onSee={() => {
+            setShow({ level: null })
+            nav(HER_PATH)
+          }}
+        />
+      )}
       {v.dialog && r.penance && (
         <div className="rw-veil" onClick={(e) => e.target === e.currentTarget && setShow({ dialog: false })}>
           <div className="rw-dialog" role="dialog" aria-label="Your penance">
@@ -565,7 +575,7 @@ export function RewardMoments() {
 }
 
 /** The big moment: a new level, her line, and what it unlocked. */
-function LevelUp({ o, text, plain, me, onClose }: { o: Outcome; text: string; plain: boolean; me: string; onClose: () => void }) {
+function LevelUp({ o, text, plain, me, onClose, onSee }: { o: Outcome; text: string; plain: boolean; me: string; onClose: () => void; onSee: () => void }) {
   const [rays] = useState(() =>
     Array.from({ length: 14 }, (_, i) => {
       const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3
@@ -605,9 +615,16 @@ function LevelUp({ o, text, plain, me, onClose }: { o: Outcome; text: string; pl
             </div>
           </div>
         )}
-        <button onClick={onClose} autoFocus>
-          {plain ? 'Continue' : 'Mm, thank you'}
-        </button>
+        <div className="row wrap center-x rw-lu-actions">
+          <button onClick={onClose} autoFocus>
+            {plain ? 'Continue' : 'Mm, thank you'}
+          </button>
+          {o.unlocked.length > 0 && (
+            <button className="secondary" onClick={onSee}>
+              {o.unlocked.some((u) => u.kind === 'accessory' || u.kind === 'board') ? 'Try them on' : 'See your unlocks'} <span aria-hidden>›</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -797,69 +814,182 @@ function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: b
   )
 }
 
-/** Her affection, in full: level, hearts, streaks, the penance (if any), unlocks and what you did lately. */
-export function RewardsPanel({ terms }: { terms?: Term[] }) {
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000)
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
+}
+
+/** The unlocks waiting at a level. */
+export const unlocksAt = (n: number) => UNLOCKS.filter((u) => u.level === n)
+
+/** Her big heart, your level and how far to the next one. */
+export function AffectionHead({ title, as: H = 'h2' }: { title?: string; as?: 'h1' | 'h2' }) {
   const r = useRewards()
   const s = useSettings()
   const plain = s.persona === 'plain'
   const me = nameOf(s)
   const pr = progressIn(r.hearts)
   const shown = useCountUp(r.hearts)
-  const ago = (t: number) => {
-    const m = Math.round((Date.now() - t) / 60000)
-    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
-  }
+  const coming = pr.next ? unlocksAt(pr.next.n) : []
+  return (
+    <div className="rw-panel-head">
+      <div className="rw-big-heart">
+        <HeartGauge frac={pr.frac} label={pr.level.n} size={92} />
+      </div>
+      <div className="grow">
+        <p className="eyebrow">{title ?? (plain ? 'Your level' : `${me}’s affection`)}</p>
+        <H className="rw-level-name">{levelLabel(pr.level, plain)}</H>
+        <p className="muted small rw-sub">
+          Level {pr.level.n} of {LEVELS.length} · <strong className="rw-count">{Math.round(shown ?? r.hearts)} ♥</strong>
+        </p>
+        <div className="rw-track big" role="img" aria-label={`${Math.round(pr.frac * 100)}% of the way to the next level`}>
+          <span style={{ transform: `scaleX(${pr.frac})` }} />
+        </div>
+        <p className="small rw-to-next">
+          {pr.next ? (
+            <>
+              <strong>{pr.toNext} ♥</strong> more to <strong>{levelLabel(pr.next, plain)}</strong>
+              {coming.length > 0 && <span className="muted"> · unlocks {coming.map((u) => u.label).join(', ')}</span>}
+            </>
+          ) : (
+            'The top level. Everything is unlocked.'
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** Answer streak, study-day streak and times forgiven. */
+export function StreakStats() {
+  const r = useRewards()
+  return (
+    <div className="rw-stats">
+      <Stat icon="flame" value={r.streak} label="right in a row" best={`best ${r.bestStreak}`} />
+      <Stat icon="calendar" value={r.days} label={r.days === 1 ? 'day studied' : 'days in a row'} best={`best ${r.bestDays}`} />
+      <Stat icon="heart" value={r.forgiven} label={r.forgiven === 1 ? 'time forgiven' : 'times forgiven'} />
+    </div>
+  )
+}
+
+/** How hearts are earned (and lost for a while). */
+export function HowToWin({ open = false }: { open?: boolean }) {
+  const s = useSettings()
+  const plain = s.persona === 'plain'
+  const me = nameOf(s)
+  return (
+    <details className="rw-how" open={open}>
+      <summary>How to win {plain ? 'levels' : 'her heart'}</summary>
+      <ul className="small">
+        <li>Right answer in practice or a lesson check: +{HEARTS.right} ♥ (flashcard you know: +{HEARTS.card})</li>
+        <li>Answer streaks: bonus hearts at 3, 5, 10 and every 5 after</li>
+        <li>Finish a lesson: +{HEARTS.lesson} ♥. Clear a flashcard deck: +{HEARTS.deck} ♥</li>
+        <li>
+          Results: 90%+ gives +{HEARTS.band['90']} ♥ (perfect +{HEARTS.perfect}), 70%+ gives +{HEARTS.band['70']}, 50%+ gives +{HEARTS.band['50']}. Exams also pay +
+          {HEARTS.examRight} per right answer
+        </li>
+        <li>Study every day: +3 ♥ on the first day, up to +10 when you keep a streak going</li>
+        <li>Below 50%, or 3 wrong in a row, and {plain ? 'you get a short review task' : `${me} gives you a teasing punishment`}. Finish it to get your hearts back, plus a bonus</li>
+      </ul>
+    </details>
+  )
+}
+
+/** The hearts you earned lately, and what for. */
+export function HeartLog({ limit = 6, empty }: { limit?: number; empty?: ReactNode }) {
+  const r = useRewards()
+  if (!r.log.length) return empty ? <>{empty}</> : null
+  return (
+    <div className="rw-log">
+      <ul>
+        {r.log.slice(0, limit).map((e, i) => (
+          <li key={`${e.at}-${i}`}>
+            <span className="grow">{e.text}</span>
+            <span className={`rw-amt ${e.hearts < 0 ? 'neg' : ''}`}>{e.hearts ? `${fmt(e.hearts)} ♥` : ''}</span>
+            <small className="muted">{ago(e.at)}</small>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Every level and what it unlocks, marked got / next / locked, with the unlocked things usable right there. */
+export function UnlockLevels() {
+  const r = useRewards()
+  const s = useSettings()
+  const plain = s.persona === 'plain'
+  const pr = progressIn(r.hearts)
+  return (
+    <div className="rw-levels">
+      {LEVELS.filter((l) => l.n > 1).map((l) => {
+        const open = pr.level.n >= l.n
+        const next = pr.next?.n === l.n
+        const status = open ? 'got' : next ? 'next' : 'locked'
+        return (
+          <div key={l.n} className={`rw-level ${open ? 'open' : 'shut'} is-${status}`}>
+            <div className="rw-level-head">
+              <HeartGauge frac={open ? 1 : next ? pr.frac : 0} label={l.n} size={26} />
+              <strong>{levelLabel(l, plain)}</strong>
+              <span className={`rw-badge ${status}`}>{open ? 'Got it' : next ? `Next · ${pr.toNext} ♥ to go` : `Locked · at ${l.at} ♥`}</span>
+            </div>
+            <div className="rw-level-items">
+              {unlocksAt(l.n).map((u) => (
+                <UnlockTile key={u.id} u={u} r={r} unlocked={open} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A compact card about the two of you, with one tap to the full page (on the Progress tab). */
+export function RelationshipCard() {
+  const r = useRewards()
+  const s = useSettings()
+  const plain = s.persona === 'plain'
+  const me = nameOf(s)
+  const pr = progressIn(r.hearts)
+  return (
+    <section className="card rw-rel-card">
+      <HeartGauge frac={pr.frac} label={pr.level.n} size={56} />
+      <div className="grow rw-rel-text">
+        <p className="eyebrow">You &amp; {me}</p>
+        <strong className="rw-rel-level">{levelLabel(pr.level, plain)}</strong>
+        <span className="rw-track">
+          <span style={{ transform: `scaleX(${pr.frac})` }} />
+        </span>
+        <span className="small muted">
+          {r.hearts} ♥{pr.next ? ` · ${pr.toNext} more to ${levelLabel(pr.next, plain)}` : ' · top level'}
+          {r.penance ? ` · ${plain ? 'a review task is waiting' : 'a punishment is waiting'}` : ''}
+        </span>
+      </div>
+      <Link className="btn secondary small rw-rel-go" to={HER_PATH} data-sfx="page">
+        {plain ? 'Levels and unlocks' : 'Open'} <span aria-hidden>›</span>
+      </Link>
+    </section>
+  )
+}
+
+/** Her affection, in full: level, hearts, streaks, the penance (if any), unlocks and what you did lately. */
+export function RewardsPanel({ terms }: { terms?: Term[] }) {
+  const r = useRewards()
+  const s = useSettings()
+  const plain = s.persona === 'plain'
+  const me = nameOf(s)
   return (
     <>
       <section className="card rw-panel">
-        <div className="rw-panel-head">
-          <div className="rw-big-heart">
-            <HeartGauge frac={pr.frac} label={pr.level.n} size={92} />
-          </div>
-          <div className="grow">
-            <p className="eyebrow">{plain ? 'Your level' : `${me}’s affection`}</p>
-            <h2>{levelLabel(pr.level, plain)}</h2>
-            <p className="muted small rw-sub">
-              Level {pr.level.n} · <strong className="rw-count">{Math.round(shown ?? r.hearts)} ♥</strong>
-              {pr.next ? ` · ${pr.toNext} more to ${levelLabel(pr.next, plain)}` : ' · the top level'}
-            </p>
-            <div className="rw-track big" aria-label={`${Math.round(pr.frac * 100)}% of the way to the next level`}>
-              <span style={{ transform: `scaleX(${pr.frac})` }} />
-            </div>
-          </div>
-        </div>
-        <div className="rw-stats">
-          <Stat icon="flame" value={r.streak} label="right in a row" best={`best ${r.bestStreak}`} />
-          <Stat icon="calendar" value={r.days} label={r.days === 1 ? 'day studied' : 'days in a row'} best={`best ${r.bestDays}`} />
-          <Stat icon="heart" value={r.forgiven} label={r.forgiven === 1 ? 'time forgiven' : 'times forgiven'} />
-        </div>
-        <details className="rw-how">
-          <summary>How to win {plain ? 'levels' : 'her heart'}</summary>
-          <ul className="small">
-            <li>Right answer in practice or a lesson check: +{HEARTS.right} ♥ (flashcard you know: +{HEARTS.card})</li>
-            <li>Answer streaks: bonus hearts at 3, 5, 10 and every 5 after</li>
-            <li>Finish a lesson: +{HEARTS.lesson} ♥. Clear a flashcard deck: +{HEARTS.deck} ♥</li>
-            <li>
-              Results: 90%+ gives +{HEARTS.band['90']} ♥ (perfect +{HEARTS.perfect}), 70%+ gives +{HEARTS.band['70']}, 50%+ gives +{HEARTS.band['50']}. Exams also pay +
-              {HEARTS.examRight} per right answer
-            </li>
-            <li>Study every day: +3 ♥ on the first day, up to +10 when you keep a streak going</li>
-            <li>Below 50%, or 3 wrong in a row, and {plain ? 'you get a short review task' : `${me} gives you a teasing punishment`}. Finish it to get your hearts back, plus a bonus</li>
-          </ul>
-        </details>
+        <AffectionHead />
+        <StreakStats />
+        <HowToWin />
         {r.log.length > 0 && (
-          <div className="rw-log">
+          <>
             <p className="menu-h">Lately</p>
-            <ul>
-              {r.log.slice(0, 6).map((e, i) => (
-                <li key={`${e.at}-${i}`}>
-                  <span className="grow">{e.text}</span>
-                  <span className={`rw-amt ${e.hearts < 0 ? 'neg' : ''}`}>{e.hearts ? `${fmt(e.hearts)} ♥` : ''}</span>
-                  <small className="muted">{ago(e.at)}</small>
-                </li>
-              ))}
-            </ul>
-          </div>
+            <HeartLog />
+          </>
         )}
       </section>
 
@@ -870,25 +1000,7 @@ export function RewardsPanel({ terms }: { terms?: Term[] }) {
         <p className="muted small">
           {plain ? 'Earn levels to unlock new looks.' : `The closer you get, the more ${me} shows you. All cosmetic: new names, greetings, board looks, stamps, and things she wears.`}
         </p>
-        <div className="rw-levels">
-          {LEVELS.filter((l) => l.n > 1).map((l) => {
-            const open = pr.level.n >= l.n
-            return (
-              <div key={l.n} className={`rw-level ${open ? 'open' : 'shut'}`}>
-                <div className="rw-level-head">
-                  <HeartGauge frac={open ? 1 : 0} label={l.n} size={26} />
-                  <strong>{levelLabel(l, plain)}</strong>
-                  <span className="small muted">{open ? 'unlocked' : `at ${l.at} ♥`}</span>
-                </div>
-                <div className="rw-level-items">
-                  {UNLOCKS.filter((u) => u.level === l.n).map((u) => (
-                    <UnlockTile key={u.id} u={u} r={r} unlocked={open} />
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        <UnlockLevels />
       </section>
     </>
   )

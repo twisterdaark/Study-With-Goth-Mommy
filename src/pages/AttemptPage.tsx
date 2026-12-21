@@ -16,6 +16,8 @@ import { rewardEvent, type Term, useRewards } from '../lib/rewards'
 import { type CourseData, useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 import { momentLine, PenanceCard, ResultStamp } from '../components/Rewards'
+import { BackToLesson, LearnThis, LessonLink } from '../components/QuizLinks'
+import { lessonsToRevisit } from '../lib/crosslink'
 
 /** Key terms near a question (its lesson's, else its unit's, else the course's), for a "write it out" penance. */
 function termsFor(data: CourseData, q?: Question): Term[] {
@@ -151,6 +153,11 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
 
   return (
     <div className="stack runner">
+      {attempt.from && (
+        <div className="ql-from">
+          <BackToLesson data={data} attempt={attempt} />
+        </div>
+      )}
       <div className="row wrap sticky">
         <strong className="grow">{attempt.title}</strong>
         <span className="muted">
@@ -194,6 +201,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
           onChange={(x) => update(i, x)}
           revealed={!isExam && a.score != null}
           onStar={() => db.questions.update(q.id, { starred: !q.starred })}
+          extra={!isExam && <LearnThis data={data} question={q} attempt={attempt} strong={a.score != null && a.score < 0.7} />}
         />
       ) : (
         <p className="muted">This question was deleted from the bank.</p>
@@ -285,12 +293,22 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s, attempt.id, mood])
+  const revisit = useMemo(
+    () => lessonsToRevisit(missed.map((id) => qmap.get(id)!).filter(Boolean), data.units, data.lessons),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [missed.join(), data.units, data.lessons],
+  )
   const pen = rewards.penance
   const showPenance = !!pen && (pen.kind !== 'redo' || pen.courseId === data.course.id)
 
   return (
     <div className="stack">
       <JobStatus job={job} />
+      {attempt.from && (
+        <div className="ql-from">
+          <BackToLesson data={data} attempt={attempt} className="secondary" />
+        </div>
+      )}
       <section className="card score">
         <ResultStamp score={s} />
         <div>
@@ -321,6 +339,21 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
       </section>
 
       {showPenance && <PenanceCard terms={termsFor(data)} />}
+
+      {revisit.length > 0 && (
+        <section className="card ql-revisit">
+          <h3>Go back over</h3>
+          <p className="muted small">The lessons behind what you missed. Open one, then come straight back here.</p>
+          <ul>
+            {revisit.slice(0, 5).map(({ lesson, n }) => (
+              <li key={lesson.id}>
+                <LessonLink data={data} lesson={lesson} attempt={attempt} className="secondary" label={<span className="ql-back-t">{lesson.title}</span>} title={`Open “${lesson.title}”`} />
+                <span className="ql-n">{n} missed</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {attempt.summary && (
         <section className="card">
@@ -371,6 +404,7 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
             answer={a}
             revealed
             onStar={() => db.questions.update(q.id, { starred: !q.starred })}
+            extra={<LearnThis data={data} question={q} attempt={attempt} strong={a.score != null && a.score < 0.7} />}
           />
         )
       })}

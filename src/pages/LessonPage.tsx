@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BackPill, BoardLesson } from '../components/board/BoardLesson'
 import { boardFor } from '../lib/board'
 import { nameOf, useSettings } from '../lib/settings'
@@ -7,7 +7,6 @@ import { useMedia } from '../lib/motion'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
-import { createAttempt } from '../lib/attempts'
 import { markOpened } from '../lib/progress'
 import { type AnswerRecord, db } from '../lib/db'
 import { emptyAnswer, scoreChoice, isWritten } from '../lib/grading'
@@ -19,6 +18,7 @@ import type { Lesson, Unit } from '../lib/db'
 import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
 import { ConfirmButton } from '../components/Confirm'
+import { BackToQuiz, QuizMeButton, useLessonBack } from '../components/QuizLinks'
 import { formulaCount, looksMathy, useMakingSheet } from '../lib/formulas'
 import './formulas.css'
 
@@ -33,6 +33,7 @@ export function LessonPage() {
   const setView = (v: 'board' | 'notes') => setParams(v === 'notes' ? { view: 'notes' } : {})
   const boardJob = useJob()
   const tried = useRef('')
+  const back = useLessonBack(data, lessonId)
 
   const lesson = lessons.find((l) => l.id === lessonId)
   const unit = lesson && units.find((u) => u.id === lesson.unitId)
@@ -78,7 +79,7 @@ export function LessonPage() {
             }}
           />
         ) : (
-          <Preparing job={boardJob} lesson={lesson} courseName={course.name} courseId={course.id} onRetry={makeIt} onNotes={() => setView('notes')} />
+          <Preparing job={boardJob} lesson={lesson} back={back} onRetry={makeIt} onNotes={() => setView('notes')} />
         )}
       </div>
     )
@@ -90,7 +91,7 @@ export function LessonPage() {
           <Link className="btn ghost small crumb" to={`/c/${course.id}`}>
             ‹ All units
           </Link>{' '}
-          <span className="crumb-unit">{unit.title}</span>
+          <span className="crumb-unit">{unit.title}</span> <BackToQuiz data={data} lessonId={lesson.id} />
         </p>
         <h2 className="lesson-title">{lesson.title}</h2>
         <div className="view-switch" role="tablist">
@@ -103,9 +104,12 @@ export function LessonPage() {
         </div>
       </div>
 
-      <button className="back-to-board self-start" onClick={() => setView('board')} data-sfx="page">
-        <span aria-hidden>▶</span> Back to the lesson
-      </button>
+      <div className="row wrap">
+        <button className="back-to-board" onClick={() => setView('board')} data-sfx="page">
+          <span aria-hidden>▶</span> Back to the lesson
+        </button>
+        <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
+      </div>
       <Notes data={data} unit={unit} lesson={lesson} />
 
       <nav className="row pager">
@@ -139,15 +143,13 @@ export function LessonPage() {
 function Preparing({
   job,
   lesson,
-  courseName,
-  courseId,
+  back,
   onRetry,
   onNotes,
 }: {
   job: Job
   lesson: Lesson
-  courseName: string
-  courseId: string
+  back: { name: string; to: string }
   onRetry: () => void
   onNotes: () => void
 }) {
@@ -156,7 +158,7 @@ function Preparing({
   return (
     <div className={`lesson-stage prep ${wide ? 'wide' : 'narrow'} board-${s.boardStyle}`}>
       <header className="lp-top">
-        <BackPill name={courseName} to={`/c/${courseId}`} />
+        <BackPill name={back.name} to={back.to} />
       </header>
       <div className="lp-board">
         <div className="board">
@@ -202,13 +204,11 @@ function Preparing({
 
 /** The lesson written out, to read at your own pace. */
 function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: Lesson }) {
-  const { course, questions } = data
-  const nav = useNavigate()
+  const { questions } = data
   const job = useJob()
   const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({})
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const checks = questions.filter((q) => q.lessonId === lesson.id && q.source === 'lesson')
-  const related = questions.filter((q) => q.lessonId === lesson.id)
   const write = () => job.run(lesson.generatedAt ? 'Rewriting the notes' : 'Writing the notes', (opts) => writeLesson(data, unit, lesson, opts))
 
   return (
@@ -290,17 +290,7 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
                 Studied ✓ (undo)
               </button>
             )}
-            {related.length > 0 && (
-              <button
-                className="secondary"
-                onClick={async () => {
-                  const id = await createAttempt(course.id, 'practice', `Practice: ${lesson.title}`, related.map((q) => q.id))
-                  nav(`/c/${course.id}/attempt/${id}`)
-                }}
-              >
-                Practice all {related.length} questions on this lesson
-              </button>
-            )}
+            <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
             <span className="grow" />
             <ConfirmButton className="ghost" ask="Rewrite these notes from scratch?" onConfirm={() => void write()} disabled={job.busy}>
               Rewrite notes
