@@ -79,6 +79,8 @@ export interface Lesson {
   board?: Board | null
   /** Where you got to on the board, to pick up from there. */
   boardAt?: { part: number; step: number } | null
+  /** When you last opened it (a lesson you've opened but not finished shows as in progress). */
+  openedAt?: number | null
 }
 
 export interface Question {

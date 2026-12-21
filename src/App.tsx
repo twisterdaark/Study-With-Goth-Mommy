@@ -3,6 +3,7 @@ import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-rou
 import moon from './assets/art/moon.svg'
 import { Companion, Dock } from './components/Companion'
 import { RewardMoments } from './components/Rewards'
+import { ResumePill } from './components/ResumePill'
 import { Scene } from './components/Scene'
 import { inClaude } from './lib/claude'
 import { installRipples, useMedia } from './lib/motion'
@@ -123,6 +124,7 @@ function Shell() {
         {!solo && wide && <Companion />}
       </div>
       {!solo && !wide && <Dock />}
+      <ResumePill />
       <RewardMoments />
     </div>
   )

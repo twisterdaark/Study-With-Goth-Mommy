@@ -1,6 +1,7 @@
 // What the home page shows besides the new-course box: the next lesson, course progress and a few
 // suggestions, all worked out locally from what is stored (no AI call).
 import type { Attempt, Course, Lesson, Question, Unit } from './db'
+import { lastOpen } from './progress'
 
 export interface HomeData {
   /** Newest first (by updatedAt). */
@@ -66,11 +67,18 @@ function inOrder(d: HomeData, courseId: string): { unit: Unit; unitIndex: number
 /** The first unfinished lesson of a course, or null when it has none left (or no outline yet). */
 export function nextInCourse(d: HomeData, course: Course): NextLesson | null {
   const hit = inOrder(d, course.id).find((x) => !x.lesson.completedAt)
-  return hit ? { course, ...hit, started: !!hit.lesson.boardAt } : null
+  return hit ? { course, ...hit, started: !!(hit.lesson.boardAt || hit.lesson.openedAt) } : null
 }
 
-/** The next unfinished lesson across all courses: the most recently used course first. */
+/** The next lesson across all courses: the unfinished lesson you were last in, if any (so you carry on where
+ *  you left off), else the first unfinished lesson of the most recently used course. */
 export function upNext(d: HomeData): NextLesson | null {
+  const open = lastOpen(d.lessons)
+  if (open) {
+    const course = d.courses.find((c) => c.id === open.courseId)
+    const hit = course && inOrder(d, course.id).find((x) => x.lesson.id === open.id)
+    if (course && hit) return { course, ...hit, started: true }
+  }
   for (const c of [...d.courses].sort((a, b) => b.updatedAt - a.updatedAt)) {
     const n = nextInCourse(d, c)
     if (n) return n

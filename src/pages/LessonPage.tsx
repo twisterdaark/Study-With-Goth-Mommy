@@ -7,6 +7,7 @@ import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
 import { createAttempt } from '../lib/attempts'
+import { markOpened } from '../lib/progress'
 import { type AnswerRecord, db } from '../lib/db'
 import { emptyAnswer, scoreChoice, isWritten } from '../lib/grading'
 import { sfx } from '../lib/sfx'
@@ -36,6 +37,11 @@ export function LessonPage() {
     tried.current = lesson.id
     void boardJob.run(`${nameOf(settings)} is getting your lesson ready`, (opts) => boardFor(data, unit, lesson, opts))
   }
+  // Opening a lesson marks it as in progress, so you can find it again from anywhere.
+  useEffect(() => {
+    if (lesson) markOpened(lesson)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson?.id])
   // The first time a lesson is opened, she prepares it for the board.
   useEffect(() => {
     if (!lesson || hasBoard || view !== 'board' || tried.current === lesson.id) return

@@ -325,6 +325,16 @@ export function BoardLesson({
     [],
   )
 
+  // Keep your place saved as she goes (not only when you leave), so a closed tab still picks up where you were.
+  useEffect(() => {
+    if (saved.current < 0) return
+    const t = window.setTimeout(() => {
+      if (saved.current >= 0) save(posRef.current)
+    }, 900)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos.part, pos.step])
+
   // Captions: light up the words as she says them.
   useEffect(() => {
     const t = window.setInterval(() => {
