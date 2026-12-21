@@ -30,6 +30,46 @@ export interface Course {
   overview: string
   createdAt: number
   updatedAt: number
+  /** Every formula in the course, grouped by topic (made on request from the Formulas tab). Kept on the course row,
+   *  so it syncs and backs up with the course without a table of its own. */
+  formulaSheet?: FormulaSheet | null
+}
+
+/** One symbol in a formula: `symbol` is LaTeX (no $). */
+export interface FormulaSymbol {
+  symbol: string
+  meaning: string
+  /** Empty when it has none. */
+  units: string
+}
+
+export interface Formula {
+  name: string
+  /** LaTeX, no $ signs. */
+  latex: string
+  symbols: FormulaSymbol[]
+  /** The situation that calls for it. */
+  whenToUse: string
+  /** Words or phrases in a question that tell you to reach for it. */
+  cues: string[]
+  gotcha: string
+  /** A one-line worked example (Markdown, $...$ for math). */
+  example: string
+}
+
+export interface FormulaGroup {
+  topic: string
+  /** The course unit it belongs to, when one fits. */
+  unitId: string | null
+  /** "Which one do I use?": how to tell its similar formulas apart. Empty when there's nothing to confuse. */
+  whichOne: string
+  formulas: Formula[]
+}
+
+export interface FormulaSheet {
+  /** Empty when the materials have no formulas. */
+  groups: FormulaGroup[]
+  madeAt: number
 }
 
 /** A file or pasted text the student gave us. */

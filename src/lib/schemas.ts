@@ -63,6 +63,43 @@ export const GradeSchema = z.object({
 })
 export type GradeResult = z.infer<typeof GradeSchema>
 
+// ---------- formula sheets ----------
+
+export const FormulaSchema = z.object({
+  name: z.string().describe('What the formula is called, e.g. "Newton\'s second law" or "Quadratic formula"'),
+  latex: z.string().describe('The formula in LaTeX only, no $ signs, using the notation the materials use'),
+  symbols: z
+    .array(
+      z.object({
+        symbol: z.string().describe('The symbol in LaTeX, no $ signs'),
+        meaning: z.string().describe('What it stands for, a few words'),
+        units: z.string().describe('Its units (SI, or the units the materials use), or empty if it has none'),
+      }),
+    )
+    .describe('Every symbol in the formula, once each'),
+  whenToUse: z.string().describe('1-2 sentences: the situation or kind of question that calls for this formula'),
+  cues: z.array(z.string()).describe('2-5 short words or phrases in a question that tell you to reach for it'),
+  gotcha: z.string().describe('One common mistake or trap with it, one sentence'),
+  example: z.string().describe('A tiny worked example on one line, with numbers: Markdown with $...$ for the math'),
+})
+export type GeneratedFormula = z.infer<typeof FormulaSchema>
+
+export const FormulaSheetSchema = z.object({
+  groups: z
+    .array(
+      z.object({
+        topic: z.string().describe('Short name of the topic these formulas belong to'),
+        unitTitle: z.string().describe('Title of the course unit this topic is in, exactly as given, or empty if none fits'),
+        whichOne: z
+          .string()
+          .describe('"Which one do I use?": 1-3 sentences telling similar formulas in this group apart ("if... use...; if... use..."). Empty if nothing here is easy to confuse.'),
+        formulas: z.array(FormulaSchema),
+      }),
+    )
+    .describe('Topics in course order. Empty if the materials have no formulas.'),
+})
+export type GeneratedFormulaSheet = z.infer<typeof FormulaSheetSchema>
+
 // ---------- board lessons ----------
 // She teaches a lesson as a script: parts, each made of short steps. In each step she says a few sentences and
 // writes or draws on the board. Everything is a flat, required shape so structured outputs accept it.

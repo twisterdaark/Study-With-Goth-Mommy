@@ -10,6 +10,7 @@ import { GIRLS } from './girls'
 import { getSettings, nameOf } from './settings'
 import {
   BoardSchema,
+  FormulaSheetSchema,
   type GeneratedQuestion,
   GradeSchema,
   LessonSchema,
@@ -369,6 +370,39 @@ ${siblings}
 Write the lesson "${lesson.title}" (${lesson.summary}).
 Structure it as: a short hook on why it matters; the core ideas explained step by step in plain language, building from what earlier lessons covered; at least one worked example or walkthrough (worked problems for quantitative topics); common mistakes and exam traps; and a short recap. Use headings, lists and tables where they help. Stick to this lesson's scope; later lessons cover the rest.
 Then give the key terms with exact definitions, and 3-5 check questions (mix of types) with full explanations. Set lessonTitle on each to "${lesson.title}".`,
+    opts,
+  )
+}
+
+// ---------- formula sheets ----------
+
+/** Every formula in the course, grouped by topic: what each symbol means, when to reach for it, a trap and an example. */
+export async function generateFormulaSheet(course: Course, units: Unit[], materials: Material[], opts?: RunOptions) {
+  const outline = units.length
+    ? `\n\nThe course's units, in order (follow this order, and set unitTitle to the unit each topic is in):\n${units.map((u, i) => `${i + 1}. ${u.title}`).join('\n')}`
+    : ''
+  return runStructured(
+    FormulaSheetSchema,
+    course,
+    materials,
+    `TASK: Make a formula sheet for the course "${course.name}": a summary of every formula in the materials and when to use each, the sheet a student keeps beside them while revising and doing problems.${outline}
+
+What goes on it:
+- Every formula, equation, law, identity and rule written as an equation that the materials use or that a student needs to solve their problems. Leave out plain facts and constants on their own (a constant goes in the symbols of the formula that uses it).
+- Use the materials' notation and symbols. Don't add formulas from outside the materials, except standard results the materials clearly rely on.
+- Group them by topic, in course order, a handful of formulas per topic. Put closely related formulas side by side in the same group, so they can be compared.
+
+For each formula:
+- latex: the formula in LaTeX only (no $ signs), so it renders with KaTeX.
+- symbols: every symbol in it, once each, with its meaning and units (empty units if it has none).
+- whenToUse: the situation that calls for it, in plain words, the way a tutor says "use this when...".
+- cues: 2-5 short trigger words or phrases in a question that should make the student reach for it (e.g. "at rest", "constant acceleration", "half-life").
+- gotcha: the most common mistake with it (wrong units, a sign, a condition it needs, mixing it up with a similar one).
+- example: a tiny worked example on one line, with real numbers, ending in the answer and its units.
+
+For each group, whichOne is a short "which one do I use?" tip that tells its similar formulas apart. Leave it empty when nothing in the group is easy to confuse.
+
+If the materials contain no formulas at all (for example a purely descriptive course), return an empty groups list. Don't invent formulas to fill the sheet.`,
     opts,
   )
 }
