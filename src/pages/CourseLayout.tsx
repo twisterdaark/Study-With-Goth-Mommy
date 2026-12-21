@@ -13,6 +13,9 @@ export interface CourseData {
   attempts: Attempt[]
 }
 
+/** Is this the board lesson player (a lesson, not its notes)? It hides the app's and the course's headers. */
+export const isPlayer = (pathname: string, search: string) => pathname.includes('/lesson/') && new URLSearchParams(search).get('view') !== 'notes'
+
 export function useCourse() {
   return useOutletContext<CourseData>()
 }
@@ -78,11 +81,13 @@ export function CourseLayout() {
     ['tutor', `Ask ${nameOf(settings)}`],
     ['progress', 'Progress'],
   ]
+  // A board lesson owns the whole screen (its own back pill returns here); its notes view shows the course again.
+  const player = isPlayer(loc.pathname, loc.search)
   return (
-    <div className="page">
-      <p className="eyebrow">Course</p>
-      <h1 className="course-title">{data.course.name}</h1>
-      <Tabs tabs={tabs} courseId={courseId} />
+    <div className={`page ${player ? 'player-page' : ''}`}>
+      {!player && <p className="eyebrow">Course</p>}
+      {!player && <h1 className="course-title">{data.course.name}</h1>}
+      {!player && <Tabs tabs={tabs} courseId={courseId} />}
       <div key={loc.pathname} className="tab-in">
         <Outlet context={data} />
       </div>

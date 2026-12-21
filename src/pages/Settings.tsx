@@ -169,7 +169,7 @@ export function SettingsPage() {
 
       <section className="card stack lesson-look">
         <h2>Lessons</h2>
-        <p className="muted small">How she teaches at the board. You can change these in any lesson too, from its ⋯ menu.</p>
+        <p className="muted small">How she teaches at the board. You can change these in any lesson too, from its ≡ menu.</p>
         <LessonLook />
       </section>
 
