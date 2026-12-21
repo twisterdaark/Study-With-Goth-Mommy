@@ -334,3 +334,11 @@
   .ht-btn.ht-her { padding: 0; width: 38px; justify-content: center; }
   .ht-her-label { display: none; }
 }
+
+/* A close-up standing in for a full-body picture: its sides fade into the room instead of ending in a hard edge. */
+.hs-rig.hs-close.rig, .hs-rig.hs-close.rig-fallback {
+  -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 97%), linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, #000 68%, transparent 97%), linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  mask-composite: intersect;
+}

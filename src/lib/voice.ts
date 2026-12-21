@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getDictation, inClaude, type Tts, useAgain } from './claude'
 import { GIRLS, type GirlId } from './girls'
 import { line, type LineKey } from './lines'
-import { getSettings, saveSettings, voiceOf } from './settings'
+import { clampRate, getSettings, saveSettings, voiceOf } from './settings'
 
 // ---------- Mommy's speech bubble, voice and lip-sync ----------
 
@@ -385,7 +385,7 @@ let live: Live | null = null
 let gen = 0
 
 function rateNow() {
-  return getSettings().rate
+  return clampRate(getSettings().rate)
 }
 /** How long a line takes at speaking pace, for silent playback. */
 export function lineMs(text: string, rate = rateNow()) {
@@ -477,7 +477,7 @@ async function playClaude(r: Live, from: number, my: number) {
   }
   enterLine(r, from)
   try {
-    await tts!.speak(rest.map((l) => ({ text: l.text, voice, rate: s.rate, language: 'en', id: l.id })))
+    await tts!.speak(rest.map((l) => ({ text: l.text, voice, rate: clampRate(s.rate), language: 'en', id: l.id })))
     if (my === gen) endReading(r, 'done')
   } catch (e) {
     if (my !== gen) return
@@ -658,7 +658,7 @@ export function setMood(mood: Mood) {
 
 /** Apply a pace change to the reading under way (for the slider). */
 export function setLiveRate(r: number) {
-  void tts?.setRate?.(r)
+  void tts?.setRate?.(clampRate(r))
 }
 
 // ---------- microphone ----------

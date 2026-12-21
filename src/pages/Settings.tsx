@@ -13,7 +13,7 @@ import { READY } from '../lib/art'
 import { line } from '../lib/lines'
 import { lookFor } from '../lib/looks'
 import type { Mood } from '../lib/voice'
-import { type Effort, MODELS, nameOf, saveSettings, type Settings, useSettings, voiceOf } from '../lib/settings'
+import { clampRate, type Effort, MODELS, nameOf, RATE_MAX, RATE_MIN, saveSettings, type Settings, useSettings, voiceOf } from '../lib/settings'
 import { NOISES } from '../lib/noise'
 import { sfx, syncAmbience } from '../lib/sfx'
 import { chooseDeviceVoice, deviceVoiceChoices, deviceVoiceReport, say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
@@ -225,9 +225,9 @@ export function SettingsPage() {
         )}
         <Slider
           label="Pace"
-          value={s.rate}
-          min={0.7}
-          max={1.3}
+          value={clampRate(s.rate)}
+          min={RATE_MIN}
+          max={RATE_MAX}
           step={0.05}
           format={(v) => `${v.toFixed(2)}×`}
           marks={['Slow', 'Normal', 'Fast']}

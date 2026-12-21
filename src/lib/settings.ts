@@ -134,8 +134,14 @@ let current: Settings = load()
 const listeners = new Set<() => void>()
 
 /** Brings settings saved by older versions up to date (the old single `voice` could be a male voice). */
+/** Claude's voice speaks at 0.7x to 1.5x; anything outside that makes it refuse to speak at all. */
+export const RATE_MIN = 0.7
+export const RATE_MAX = 1.5
+export const clampRate = (r: number) => (Number.isFinite(r) ? Math.min(RATE_MAX, Math.max(RATE_MIN, r)) : 0.95)
+
 function migrate(raw: Record<string, unknown>): Partial<Settings> {
   const out = { ...raw } as Record<string, unknown>
+  if (out.rate !== undefined) out.rate = clampRate(Number(out.rate))
   if ('voice' in out) {
     const v = out.voice
     delete out.voice

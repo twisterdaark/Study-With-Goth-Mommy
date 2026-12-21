@@ -25,7 +25,8 @@ export function Slider({
   const id = useId()
   const [active, setActive] = useState(false)
   const last = useRef(0)
-  const p = ((value - min) / (max - min)) * 100
+  // Held inside the track even if a saved value is outside the range.
+  const p = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
   return (
     <div className={`slider ${active ? 'active' : ''}`} style={{ '--p': `${p}%` } as React.CSSProperties}>
       <div className="slider-head">

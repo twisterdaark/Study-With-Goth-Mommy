@@ -64,7 +64,7 @@ export function HerStage({ narrow, course }: { narrow: boolean; course: Course |
           key={narrow ? 'n' : 'w'}
           rig={full ? 'full' : 'bust'}
           view={full ? (narrow ? NARROW_VIEW : WIDE_VIEW) : narrow ? BUST_NARROW : BUST_WIDE}
-          className="hs-rig"
+          className={full ? 'hs-rig' : 'hs-rig hs-close'}
           label={`${me} (tap her)`}
         />
         <Emote className="full" />

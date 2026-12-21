@@ -37,7 +37,8 @@ interface Answer {
   error: string
 }
 
-const SPEEDS = [0.75, 0.95, 1.15, 1.35, 1.6]
+// Claude's voice takes 0.7x to 1.5x.
+const SPEEDS = [0.75, 0.95, 1.15, 1.3, 1.5]
 /** Her head and shoulders for the lesson (picture pixels); the bottom fades out into the room. */
 const BUST_VIEW: RigView = { x: 0, y: 64, w: 1024, h: 800 }
 const HINTS_KEY = 'swgm.lessonKeyHints'
