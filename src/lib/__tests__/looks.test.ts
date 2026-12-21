@@ -5,11 +5,17 @@ import { LOOKS, lookFor, mixHex, paletteOf, tintSkin } from '../looks'
 import { BUST, FULL } from '../rigs'
 
 describe('looks', () => {
+  it('draws every girl in her own picture, not a recolour', () => {
+    for (const g of GIRL_IDS) expect(lookFor(g, 'goth').art).toBe(g)
+    for (const l of Object.values(LOOKS)) expect(l.recolor).toBe(false)
+  })
   it('gives every girl her own look and a plain look', () => {
     for (const g of GIRL_IDS) {
       expect(lookFor(g, 'goth').id).toBe(g)
       expect(lookFor(g, 'plain').id).toBe(`${g}-plain`)
-      expect(lookFor(g, 'plain').extras).toContain('glasses')
+      // plain means reading glasses: drawn into Mommy's plain picture, an accessory on the others
+      const p = lookFor(g, 'plain')
+      expect(p.art === 'goth-plain' || p.extras.includes('glasses')).toBe(true)
     }
   })
   it('only ever adds clothing: every recoloured look covers the neckline opening', () => {
@@ -21,7 +27,7 @@ describe('looks', () => {
     expect(p.lid).toBe(BUST.lid)
   })
   it('tints skin the way the shader does (a plain multiply)', () => {
-    expect(tintSkin('#ffffff', LOOKS.gyaru)).toBe(LOOKS.gyaru.skin)
+    expect(tintSkin('#ffffff', { ...LOOKS.gyaru, recolor: true, skin: '#eed2bc' })).toBe('#eed2bc')
     expect(tintSkin('#808080', LOOKS.goth)).toBe('#808080')
     expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080')
   })

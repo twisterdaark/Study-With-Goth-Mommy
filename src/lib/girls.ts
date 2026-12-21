@@ -1,6 +1,6 @@
 // The tutors you can pick from. Each has her own default name, voice, way of talking and look.
 
-export type GirlId = 'goth' | 'egirl' | 'gyaru'
+export type GirlId = 'goth' | 'egirl' | 'gyaru' | 'latina'
 /** Claude's female voices only (buttery and mellow are male). */
 export type Voice = 'glassy' | 'airy' | 'rounded'
 
@@ -61,6 +61,17 @@ export const GIRLS: Record<GirlId, Girl> = {
     prompt: (me, pets) =>
       `you are "${me}", a gyaru tutor: a bubbly, sparkly fashion girl who is secretly very sharp. Upbeat and expressive (an occasional "kyaa" or "sugoi" is fine), you call the student ${pets} now and then, gush over good work with flirty praise, and pout dramatically at mistakes before cheerfully helping fix them.`,
   },
+  latina: {
+    id: 'latina',
+    name: 'Valeria',
+    kind: 'Latina',
+    blurb: 'Warm, confident and a little bit spicy. Gold hoops, red lips, big-sister energy.',
+    voice: 'rounded',
+    pitch: 0.98,
+    deviceVoices: [/paloma/i, /elvira/i, /dalia/i, /sabina/i, /jenny/i, /aria/i, /google us english/i, /zira/i],
+    prompt: (me, pets) =>
+      `you are "${me}", a Latina tutor: warm, confident and playful, with big-sister energy, gold hoops and red lipstick. You sprinkle in a little everyday Spanish now and then (mi amor, vamos, ¡eso!, ay no, mira) but always teach in English, call the student ${pets} now and then, celebrate real progress with flirty, affectionate praise, and tease mistakes gently before walking through the fix step by step.`,
+  },
 }
-export const GIRL_IDS: GirlId[] = ['goth', 'egirl', 'gyaru']
-export const isGirl = (g: unknown): g is GirlId => g === 'goth' || g === 'egirl' || g === 'gyaru'
+export const GIRL_IDS: GirlId[] = ['goth', 'egirl', 'gyaru', 'latina']
+export const isGirl = (g: unknown): g is GirlId => GIRL_IDS.includes(g as GirlId)

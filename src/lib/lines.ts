@@ -444,7 +444,8 @@ const PLAIN: Bank = {
   answerDone: ['Press Continue to return to the lesson.'],
 }
 
-const BANKS: Record<GirlId, Bank> = { goth: GOTH, egirl: EGIRL, gyaru: GYARU }
+// Valeria borrows Rina's lines until her own are written.
+const BANKS: Record<GirlId, Bank> = { goth: GOTH, egirl: EGIRL, gyaru: GYARU, latina: GYARU }
 
 const lastPick = new Map<string, number>()
 function pickFrom(key: string, a: string[]): string {

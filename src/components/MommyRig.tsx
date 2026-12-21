@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drawFace, EXPRESSIONS, type Expression, type Eyes, type Face, faceKey, type Lips } from '../lib/face'
-import { drawAccessories, type Look, lookOf, mixPalette, type Palette, paletteOf, rgb } from '../lib/looks'
+import { type Framing, rigOf } from '../lib/art'
+import { drawAccessories, type Look, lookOf, mixPalette, type Palette, paletteOf, rgb, useLook } from '../lib/looks'
 import type { Pt, Rig } from '../lib/rigs'
 import { getSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
@@ -151,7 +152,17 @@ export interface RigView {
  * and fills its container's width. She wears the look of the tutor picked in Settings unless `look` is given, and
  * follows the companion's mood unless `mood` is given (then she ignores talking and taps, like a portrait).
  */
-export function MommyRig({
+/**
+ * Her animated picture. `rig` is 'bust' (close-up) or 'full' (full body) to show the tutor you picked in her own
+ * drawing (or the drawing of `look`, when given), or a specific rig.
+ */
+export function MommyRig(props: { rig: Rig | Framing; view?: RigView; className?: string; label?: string; look?: Look; mood?: Mood }) {
+  const current = useLook()
+  const r = typeof props.rig === 'string' ? rigOf((props.look ?? current).art, props.rig) : props.rig
+  return <RigCanvas key={r.src} {...props} rig={r} />
+}
+
+function RigCanvas({
   rig,
   view,
   className = '',
@@ -347,7 +358,7 @@ export function MommyRig({
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL)
       masked = true
     }
-    mimg.src = rig.mask
+    if (rig.mask) mimg.src = rig.mask
 
     // each look's accessories, drawn once into their own texture
     const accTex = new Map<string, WebGLTexture>()

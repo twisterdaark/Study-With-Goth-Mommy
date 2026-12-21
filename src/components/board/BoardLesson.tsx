@@ -9,7 +9,6 @@ import { rewardEvent, unlockedBoards } from '../../lib/rewards'
 import { db, type Lesson } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
-import { BUST } from '../../lib/rigs'
 import { type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
 import { sfx } from '../../lib/sfx'
 import { type Mood, read, type Reading, type ReadingLine, readingProgress, setLiveRate, setMood, speakable, toLines, useCompanion, useMic } from '../../lib/voice'
@@ -494,14 +493,14 @@ export function BoardLesson({
   const herBig = wide || s.hud === 'face'
   const face = (
     <div className={`ls-face ${companion.speaking ? 'speaking' : ''}`}>
-      <MommyRig rig={BUST} view={FACE} label={`${me} (tap her)`} />
+      <MommyRig rig="bust" view={FACE} label={`${me} (tap her)`} />
       <Emote className="mini" />
     </div>
   )
   const bust = (
     <div className={`lp-bust mood-${companion.mood} ${companion.speaking ? 'speaking' : ''}`}>
       <span className="lp-bust-glow" aria-hidden />
-      <MommyRig rig={BUST} view={BUST_VIEW} label={`${me} (tap her)`} />
+      <MommyRig rig="bust" view={BUST_VIEW} label={`${me} (tap her)`} />
       <Emote />
     </div>
   )

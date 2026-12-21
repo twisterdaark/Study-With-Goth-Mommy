@@ -40,8 +40,9 @@ export interface Anchors {
 
 export interface Rig {
   src: string
-  /** Region masks for recolouring (made by art/looks/masks.py): three tiles side by side, half size. */
-  mask: string
+  /** Region masks for recolouring (made by art/looks/masks.py): three tiles side by side, half size. Only Mommy's
+   *  goth drawing has them; the other drawings are never recoloured. */
+  mask?: string
   w: number
   h: number
   /** Face tilt in degrees (negative = tipped toward her left shoulder, as drawn). */

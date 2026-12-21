@@ -1,6 +1,7 @@
 // How each tutor looks. Every look is made from the same picture (so all of her animation keeps working): the
 // shader recolours her hair, skin, outfit, lips, eyes and jewellery by region masks, and accessories are drawn on top
 // in picture space so they move with her. Looks only ever add clothing, never take any away.
+import type { ArtId } from './art'
 import type { GirlId } from './girls'
 import type { Pt, Rig } from './rigs'
 import { getSettings, type Persona, type Settings, useSettings } from './settings'
@@ -34,6 +35,8 @@ export type Extra = 'catHeadphones' | 'heartClip' | 'heartPendant' | 'goldHeart'
 export interface Look {
   id: LookId
   girl: GirlId
+  /** Which drawing she is in (src/lib/art). */
+  art: ArtId
   plain: boolean
   /** Shown in pickers. */
   label: string
@@ -83,7 +86,6 @@ const GOTH_FACE: FaceStyle = {
   blushLines: false,
 }
 
-const HAIR_RANGE: Range = [0, 0.2, 0.7]
 const PLAIN_FACE = (lip: Hex, iris: [Hex, Hex]): FaceStyle => ({
   lipTop: lip,
   lipLow: [lip, '#c08886', '#a46e6e'],
@@ -94,108 +96,61 @@ const PLAIN_FACE = (lip: Hex, iris: [Hex, Hex]): FaceStyle => ({
   sparkle: false,
   blushLines: false,
 })
-// Plain: a soft knit cardigan over a plain top, glasses, natural brown hair, bare lips. Each girl keeps a hint of
-// herself (Mommy's darker brown, Kiki's warmer brown, Rina's light caramel and her tan).
-const plain = (girl: GirlId, o: { hair?: Ramp; streak?: Ramp; skin?: Hex; top: Ramp; knit: Ramp; lips: Ramp; iris: Ramp }): Look => ({
-  id: `${girl}-plain`,
+
+const KIKI_FACE: FaceStyle = {
+  lipTop: '#b8456e',
+  lipLow: ['#b44a74', '#f08cb0', '#d0668e'],
+  sheen: 'rgba(255, 235, 245, 0.6)',
+  iris: ['#8a1a52', '#ff86bc'],
+  blush: [255, 120, 170],
+  lashes: true,
+  sparkle: false,
+  blushLines: true,
+}
+const RINA_FACE: FaceStyle = {
+  lipTop: '#c0606a',
+  lipLow: ['#c0626e', '#f4a4ae', '#dc808c'],
+  sheen: 'rgba(255, 250, 250, 0.7)',
+  iris: ['#5a2a06', '#e8a040'],
+  blush: [255, 140, 150],
+  lashes: true,
+  sparkle: true,
+  blushLines: false,
+}
+const VALE_FACE: FaceStyle = {
+  lipTop: '#7a1420',
+  lipLow: ['#7e1822', '#c23a46', '#a02631'],
+  sheen: 'rgba(255, 220, 220, 0.45)',
+  iris: ['#3a1c0c', '#a8683a'],
+  blush: [220, 110, 100],
+  lashes: true,
+  sparkle: false,
+  blushLines: false,
+}
+
+/** A girl in her own drawing (nothing recoloured). */
+const own = (id: LookId, girl: GirlId, art: ArtId, label: string, face: FaceStyle, extras: Extra[] = [], plain = false): Look => ({
+  id,
   girl,
-  plain: true,
-  label: 'Plain',
-  recolor: true,
-  // Her own hair unless the look says otherwise: recolouring by mask leaves dark patches at the edges.
-  hair: o.hair && o.streak ? { ramp: o.hair, streak: o.streak, range: [0, 0.2, 0.8] } : undefined,
-  skin: o.skin,
-  body: { ramp: o.top, range: [0, 0.14, 1] },
-  lace: { ramp: o.knit, range: [0, 0.4, 0.6] },
-  cover: [mixHex(o.top[0], o.top[1], 0.6), o.top[1], o.top[2]],
-  lips: o.lips,
-  iris: o.iris,
-  metal: ['#5c5a60', '#a8a6ae', '#e4e2ea'],
-  face: PLAIN_FACE(o.lips[1], [o.iris[0], o.iris[2]]),
-  extras: ['glasses'],
+  art,
+  plain,
+  label,
+  recolor: false,
+  face,
+  extras,
 })
 
 export const LOOKS: Record<LookId, Look> = {
-  goth: { id: 'goth', girl: 'goth', plain: false, label: 'Goth', recolor: false, face: GOTH_FACE, extras: [] },
-  egirl: {
-    id: 'egirl',
-    girl: 'egirl',
-    plain: false,
-    label: 'E-girl',
-    recolor: true,
-    // split dye: pastel pink on one side, black with pink streaks on the other
-    hair: { ramp: ['#7a2c56', '#f08cbc', '#ffd6ea'], streak: ['#c0508a', '#ffb6d8', '#fff0f8'], range: HAIR_RANGE },
-    hair2: { ramp: ['#060408', '#1a141c', '#4a3c4e'], streak: ['#a03a72', '#ff8cc6', '#ffd0e8'] },
-    skin: '#fbeeee',
-    body: { ramp: ['#0c0910', '#1d1620', '#3a2a3a'], range: [0, 0.14, 1] },
-    lace: { ramp: ['#6a2a4a', '#f2a0c4', '#e8c2b4'], range: [0, 0.32, 0.55] },
-    cover: ['#8a3462', '#e87cac', '#ffc4dc'],
-    lips: ['#5a1030', '#d0578a', '#ff9cc0'],
-    iris: ['#5a0e3a', '#ff5fa8', '#ffd0e6'],
-    metal: ['#8a5a78', '#e8c6dc', '#fff4fa'],
-    face: {
-      lipTop: '#7a1c44',
-      lipLow: ['#8a2450', '#e0739e', '#b04a76'],
-      sheen: 'rgba(255, 230, 240, 0.5)',
-      iris: ['#7a1048', '#ff79b6'],
-      blush: [255, 120, 170],
-      lashes: false,
-      sparkle: false,
-      blushLines: true,
-    },
-    extras: ['catHeadphones', 'heartClip', 'heartPendant'],
-  },
-  gyaru: {
-    id: 'gyaru',
-    girl: 'gyaru',
-    plain: false,
-    label: 'Gyaru',
-    recolor: true,
-    hair: { ramp: ['#5a3414', '#c88a40', '#ffe1a0'], streak: ['#c99a55', '#fff0c8', '#fffaf0'], range: HAIR_RANGE },
-    skin: '#eed2bc',
-    body: { ramp: ['#7a2a4c', '#ee86ac', '#ffd0e2'], range: [0, 0.14, 0.8] },
-    lace: { ramp: ['#b8a4b4', '#fbf6f8', '#e8bca8'], range: [0, 0.32, 0.55] },
-    cover: ['#c9a2b6', '#f6e2ec', '#fffafc'],
-    lips: ['#8a2c48', '#e8789a', '#ffb6c8'],
-    iris: ['#4a2408', '#d98a2a', '#ffe2a8'],
-    metal: ['#7a5010', '#e0b040', '#fff0b0'],
-    face: {
-      lipTop: '#b2405e',
-      lipLow: ['#b44866', '#f39ab4', '#d6708e'],
-      sheen: 'rgba(255, 250, 250, 0.7)',
-      iris: ['#5a2a06', '#e8a040'],
-      blush: [255, 140, 150],
-      lashes: true,
-      sparkle: true,
-      blushLines: false,
-    },
-    extras: ['hoops', 'goldHeart'],
-  },
-  // Plain Mommy: her own black hair, a deep navy dress and charcoal sleeves (dark, so the shading still reads).
-  'goth-plain': plain('goth', {
-    top: ['#10131c', '#262d40', '#4e5874'],
-    knit: ['#1e1c22', '#3a3640', '#686270'],
-    lips: ['#6a3436', '#b47a78', '#d8a4a0'],
-    iris: ['#2a1a10', '#7a5434', '#c8a884'],
-  }),
-  'egirl-plain': plain('egirl', {
-    hair: ['#24160e', '#5a3a26', '#a07a5a'],
-    streak: ['#4a2e1e', '#7a5238', '#b08a6a'],
-    skin: '#fbeeee',
-    top: ['#3a3440', '#6a6070', '#9a90a0'],
-    knit: ['#94807e', '#b8a2a0', '#d0bebc'],
-    lips: ['#7a3a42', '#c4848a', '#e4aab0'],
-    iris: ['#2e1a12', '#80583a', '#cca888'],
-  }),
-  'gyaru-plain': plain('gyaru', {
-    hair: ['#3a2210', '#8a6038', '#c8a070'],
-    streak: ['#5a3a1e', '#a07848', '#d8b484'],
-    skin: '#f6e2d2',
-    top: ['#3a3c44', '#62666e', '#8e929a'],
-    knit: ['#a09682', '#c6bca6', '#ddd3be'],
-    lips: ['#7a3e3e', '#c48a84', '#e4b0a8'],
-    iris: ['#3a2010', '#8a6034', '#d0ac80'],
-  }),
+  goth: own('goth', 'goth', 'goth', 'Goth', GOTH_FACE),
+  egirl: own('egirl', 'egirl', 'egirl', 'E-girl', KIKI_FACE),
+  gyaru: own('gyaru', 'gyaru', 'gyaru', 'Gyaru', RINA_FACE),
+  latina: own('latina', 'latina', 'latina', 'Latina', VALE_FACE),
+  // Plain: Mommy has her own plain drawing (cable-knit sweater, long skirt, glasses); the others wear their own
+  // outfit with reading glasses and a softer face.
+  'goth-plain': own('goth-plain', 'goth', 'goth-plain', 'Plain', PLAIN_FACE('#b07476', ['#3a2a5c', '#a690d0']), [], true),
+  'egirl-plain': own('egirl-plain', 'egirl', 'egirl', 'Plain', KIKI_FACE, ['glasses'], true),
+  'gyaru-plain': own('gyaru-plain', 'gyaru', 'gyaru', 'Plain', RINA_FACE, ['glasses'], true),
+  'latina-plain': own('latina-plain', 'latina', 'latina', 'Plain', VALE_FACE, ['glasses'], true),
 }
 
 export const lookFor = (girl: GirlId, persona: Persona): Look => LOOKS[persona === 'plain' ? (`${girl}-plain` as const) : girl]

@@ -6,7 +6,6 @@ import { CallMode, type MicStart, PhoneIcon, placeCall } from '../components/Cal
 import { Emote, SpeechBubble } from '../components/Companion'
 import { MommyRig } from '../components/MommyRig'
 import { type Course, db, uid } from '../lib/db'
-import { FULL } from '../lib/rigs'
 import { nameOf, useSettings } from '../lib/settings'
 import { say, stopSpeaking, useCompanion } from '../lib/voice'
 
@@ -55,7 +54,7 @@ export function HerStage({ narrow, course }: { narrow: boolean; course: Course |
   return (
     <aside className={`hs ${c.speaking ? 'speaking' : ''}`} aria-label={me}>
       <div className="hs-figure">
-        <MommyRig key={narrow ? 'n' : 'w'} rig={FULL} view={narrow ? NARROW_VIEW : WIDE_VIEW} className="hs-rig" label={`${me} (tap her)`} />
+        <MommyRig key={narrow ? 'n' : 'w'} rig="full" view={narrow ? NARROW_VIEW : WIDE_VIEW} className="hs-rig" label={`${me} (tap her)`} />
         <Emote className="full" />
         <button
           type="button"

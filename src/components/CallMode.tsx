@@ -9,7 +9,6 @@ import { type Dictation, getDictation, inClaude } from '../lib/claude'
 import type { Course, Material } from '../lib/db'
 import { fill } from '../lib/lines'
 import { useMedia } from '../lib/motion'
-import { BUST } from '../lib/rigs'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { mouthNow, read, type Reading, type ReadingLine, readingProgress, setMood, speakable, stopSpeaking, toLines, useCompanion } from '../lib/voice'
@@ -692,7 +691,7 @@ function CallFace({ phase, label, onTap }: { phase: Phase; label: string; onTap:
       <span className="call-halo" aria-hidden />
       <span className="call-spin" aria-hidden />
       <div className="call-photo">
-        <MommyRig rig={BUST} view={PORTRAIT} label={label} />
+        <MommyRig rig="bust" view={PORTRAIT} label={label} />
       </div>
       <button type="button" className="call-poke" onClick={onTap} aria-label={talking || phase === 'thinking' ? `Interrupt ${label}` : label} data-sfx="soft" />
     </div>

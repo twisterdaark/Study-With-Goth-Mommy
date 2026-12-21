@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { BUST } from '../lib/rigs'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { say, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
@@ -111,7 +110,7 @@ export function Arch({ className = '' }: { className?: string }) {
     <div className={`arch ${className} mood-${c.mood} ${c.speaking ? 'speaking' : ''}`}>
       <Scene id={s.scene} still />
       <div className="arch-shade" />
-      <MommyRig rig={BUST} className="arch-rig" />
+      <MommyRig rig="bust" className="arch-rig" />
       <Emote />
       <div className="arch-frame" />
     </div>
@@ -150,7 +149,7 @@ export function Dock() {
       )}
       <div className="dock-bar">
         <div className="dock-face">
-          <MommyRig rig={BUST} view={FACE} label={`${me} (tap her)`} />
+          <MommyRig rig="bust" view={FACE} label={`${me} (tap her)`} />
           {!open && <Emote className="mini" />}
         </div>
         <button className="dock-line" onClick={toggle} aria-expanded={open} data-sfx="soft">

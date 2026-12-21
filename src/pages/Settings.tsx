@@ -9,7 +9,6 @@ import { inClaude } from '../lib/claude'
 import { GIRL_IDS, GIRLS, type GirlId, VOICES } from '../lib/girls'
 import { line } from '../lib/lines'
 import { lookFor } from '../lib/looks'
-import { BUST } from '../lib/rigs'
 import type { Mood } from '../lib/voice'
 import { type Effort, MODELS, nameOf, saveSettings, type Settings, useSettings, voiceOf } from '../lib/settings'
 import { NOISES } from '../lib/noise'
@@ -41,7 +40,7 @@ function Picks<T extends string>({ value, options, onPick }: { value: T; options
 }
 
 const PORTRAIT = { x: 262, y: 30, w: 476, h: 476 }
-const PORTRAIT_MOOD: Record<GirlId, Mood> = { goth: 'smug', egirl: 'wink', gyaru: 'happy' }
+const PORTRAIT_MOOD: Record<GirlId, Mood> = { goth: 'smug', egirl: 'wink', gyaru: 'happy', latina: 'smug' }
 
 /** Pick your tutor: a live portrait of each girl (in the plain look when the plain persona is on). */
 function TutorPicker({ s }: { s: Settings }) {
@@ -71,7 +70,7 @@ function TutorPicker({ s }: { s: Settings }) {
                 boxShadow: on ? '0 0 0 2px rgba(240, 182, 200, 0.55)' : 'inset 0 0 0 1px rgba(255,255,255,0.06)',
               }}
             >
-              <MommyRig rig={BUST} view={PORTRAIT} look={lookFor(id, s.persona)} mood={PORTRAIT_MOOD[id]} label={`${nameOf(s, id)}, ${g.kind}`} />
+              <MommyRig rig="bust" view={PORTRAIT} look={lookFor(id, s.persona)} mood={PORTRAIT_MOOD[id]} label={`${nameOf(s, id)}, ${g.kind}`} />
             </span>
             <strong>{nameOf(s, id)}</strong>
             <small style={{ color: 'var(--rose)', fontSize: '0.78rem', letterSpacing: '0.04em' }}>{g.kind}</small>
