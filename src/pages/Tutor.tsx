@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
+import { CallMode, type MicStart, PhoneIcon, placeCall } from '../components/CallMode'
 import { MuteButton } from '../components/Companion'
 import { Markdown } from '../components/Markdown'
 import { chatStream } from '../lib/ai'
 import { db, uid } from '../lib/db'
 import { ACCEPT, base64ToBlob, fileToMaterial, fileToText, isImageFile } from '../lib/files'
 import { useLine } from '../lib/lines'
+import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { murmur, say, setMood, stopSpeaking, useCompanion, useMic } from '../lib/voice'
 import { useCourse } from './CourseLayout'
@@ -42,7 +44,12 @@ export function Tutor() {
   const ctrl = useRef<AbortController | null>(null)
   const end = useRef<HTMLDivElement>(null)
   const pick = useRef<HTMLInputElement>(null)
-  const mic = useMic((t) => setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)))
+  const me = nameOf(useSettings())
+  // A call with her takes the mic: while it's on, what you say goes to the call, not into the box.
+  const [call, setCall] = useState<MicStart | null>(null)
+  const onCall = useRef(false)
+  onCall.current = !!call
+  const mic = useMic((t) => !onCall.current && setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)))
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
@@ -250,6 +257,17 @@ export function Tutor() {
               }
             }}
           />
+          <button
+            type="button"
+            className="icon-btn call-start"
+            title={`Call ${me}: talk it through out loud, hands-free`}
+            aria-label={`Call ${me}`}
+            disabled={streaming != null}
+            onClick={() => setCall(placeCall())}
+          >
+            <PhoneIcon size={19} />
+            <span>Call her</span>
+          </button>
           <MuteButton compact />
           {streaming != null ? (
             <button type="button" className="secondary" onClick={() => ctrl.current?.abort()}>
@@ -262,6 +280,24 @@ export function Tutor() {
           )}
         </form>
       </div>
+      {call && (
+        <CallMode
+          course={course}
+          materials={materials}
+          started={call}
+          history={history.map((m) => ({ role: m.role, text: m.text }))}
+          topic={course.name}
+          onTurn={(said, _sent, reply) => {
+            // Saved like typed messages, so the call shows up in the chat.
+            const at = Date.now()
+            void db.chats.bulkAdd([
+              { id: uid(), courseId: course.id, role: 'user', text: said, createdAt: at },
+              { id: uid(), courseId: course.id, role: 'assistant', text: reply, createdAt: at + 1 },
+            ])
+          }}
+          onClose={() => setCall(null)}
+        />
+      )}
       {history.length > 0 && (
         <span className="self-start">
           <ConfirmButton className="ghost small" ask="Clear this chat?" onConfirm={() => void db.chats.where({ courseId: course.id }).delete()}>

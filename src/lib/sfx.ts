@@ -161,6 +161,19 @@ export const sfx = {
   slide(v: number) {
     tone(400 + v * 900, { peak: 0.018, attack: 0.002, decay: 0.035 })
   },
+  /** A call: a soft trilling ring (two bursts), the line connecting, and hanging up. */
+  ring() {
+    for (const at of [0, 0.75])
+      for (let i = 0; i < 6; i++) tone(i % 2 ? 1318.5 : 1046.5, { at: at + i * 0.055, peak: 0.028, attack: 0.004, decay: 0.08 })
+  },
+  connect() {
+    bell(587.33, 0, 0.045, 0.35)
+    bell(880, 0.1, 0.05, 0.5)
+  },
+  hangup() {
+    tone(659.25, { type: 'triangle', peak: 0.06, attack: 0.006, decay: 0.16 })
+    tone(440, { type: 'triangle', peak: 0.06, at: 0.14, attack: 0.006, decay: 0.28 })
+  },
 }
 
 /** Hover and click sounds for every button, link and choice in the app. */

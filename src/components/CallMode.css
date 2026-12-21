@@ -1,0 +1,144 @@
+/* ---------- call mode: a phone call with her (full-screen sheet on phones, a centred dialog on wide screens) ---------- */
+
+.call-scrim { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgba(6, 3, 9, 0.74); backdrop-filter: blur(10px);
+  animation: call-fade 0.35s var(--out) both; }
+.call-scrim.out { animation: call-fade-out 0.32s ease-in forwards; }
+@keyframes call-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes call-fade-out { to { opacity: 0; } }
+
+.call { position: relative; display: flex; flex-direction: column; gap: 0.7rem; overflow: hidden; outline: none; color: var(--text);
+  background: radial-gradient(ellipse 120% 60% at 50% -8%, rgba(194, 59, 99, 0.34), transparent 62%), radial-gradient(ellipse 90% 50% at 50% 108%, rgba(140, 95, 196, 0.22), transparent 70%),
+    linear-gradient(180deg, #1d1024, #0d0711 70%); }
+.call-scrim.narrow .call { width: 100%; height: 100%; height: 100dvh; padding: max(0.8rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); animation: call-up 0.55s var(--spring) both; }
+.call-scrim.wide .call { width: min(460px, 94vw); height: min(840px, 94vh); padding: 1rem 1.3rem 1.3rem; border-radius: 30px; border: 1px solid var(--line);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 60px rgba(194, 59, 99, 0.18); animation: call-pop 0.5s var(--spring) both; }
+.call-scrim.narrow.out .call { animation: call-down 0.32s ease-in forwards; }
+.call-scrim.wide.out .call { animation: call-shrink 0.32s ease-in forwards; }
+@keyframes call-up { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes call-down { to { transform: translateY(70px); opacity: 0; } }
+@keyframes call-pop { from { transform: translateY(24px) scale(0.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes call-shrink { to { transform: scale(0.94); opacity: 0; } }
+
+/* ---- the top line: live dot, timer, her voice ---- */
+.call-top { display: flex; align-items: center; gap: 0.6rem; min-height: 38px; font-size: 0.8rem; color: var(--muted); letter-spacing: 0.04em; }
+.call-live { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.2rem 0.65rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line-soft); text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.16em; }
+.call-dot { width: 8px; height: 8px; border-radius: 50%; background: #5fdc8f; box-shadow: 0 0 8px #5fdc8f; animation: call-blink 1.6s ease-in-out infinite; }
+.ph-connecting .call-dot { background: var(--flame); box-shadow: 0 0 8px var(--flame); animation-duration: 0.7s; }
+.ph-ended .call-dot { background: var(--bad); box-shadow: none; animation: none; }
+@keyframes call-blink { 50% { opacity: 0.35; } }
+.call-time { font-variant-numeric: tabular-nums; font-size: 0.92rem; color: var(--text); }
+.call-top .grow { flex: 1; }
+
+/* ---- her, in a ring ---- */
+.call-her { display: flex; flex-direction: column; align-items: center; text-align: center; flex: none; }
+.call-face { --talk: 0; position: relative; width: min(260px, 60vw, 31vh); aspect-ratio: 1; margin: 0.6rem 0 0.2rem; transition: filter 0.6s, transform 0.6s var(--spring); }
+.call-scrim.wide .call-face { width: min(230px, 28vh); }
+.call-photo { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; z-index: 2;
+  background: radial-gradient(circle at 50% 30%, #4a2140, #1a0d1f 62%, #0c060f); border: 3px solid rgba(240, 182, 200, 0.4);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(0, 0, 0, 0.5); transition: border-color 0.4s, box-shadow 0.4s; }
+.call-photo .rig, .call-photo .rig-fallback { width: 100%; height: 100%; }
+.call-poke { position: absolute; inset: 0; z-index: 3; border-radius: 50%; padding: 0; background: transparent; border: 0; box-shadow: none; cursor: pointer; }
+.call-poke:hover:not(:disabled), .call-poke:active:not(:disabled) { transform: none; filter: none; box-shadow: none; }
+.call-poke:focus-visible { outline-offset: 6px; }
+.call-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(240, 182, 200, 0.7); opacity: 0; z-index: 1; pointer-events: none; }
+.ph-listening .call-ring { animation: call-ring 2.4s var(--out) infinite; }
+.ph-listening .call-ring.r2 { animation-delay: 0.8s; }
+.ph-listening .call-ring.r3 { animation-delay: 1.6s; }
+.ph-connecting .call-ring { animation: call-ring 1.2s var(--out) infinite; border-color: rgba(255, 213, 143, 0.7); }
+.ph-connecting .call-ring.r2 { animation-delay: 0.4s; }
+.ph-connecting .call-ring.r3 { animation-delay: 0.8s; }
+@keyframes call-ring { from { transform: scale(1); opacity: 0.75; } to { transform: scale(1.42); opacity: 0; } }
+.ph-listening .call-photo { border-color: rgba(240, 182, 200, 0.85); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 28px rgba(240, 182, 200, 0.35); }
+/* she talks: a glow that breathes with her mouth */
+.call-halo { position: absolute; inset: -26px; border-radius: 50%; z-index: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(240, 110, 150, 0.85) 78%, rgba(194, 59, 99, 0.35) 88%, rgba(194, 59, 99, 0) 100%); transition: opacity 0.4s; }
+.ph-speaking .call-halo, .ph-greeting .call-halo { opacity: calc(0.4 + var(--talk) * 0.6); transform: scale(calc(0.96 + var(--talk) * 0.1)); }
+.ph-speaking .call-photo, .ph-greeting .call-photo { border-color: rgba(255, 190, 210, 0.9); }
+/* she thinks: a slow spinning arc */
+.call-spin { position: absolute; inset: -9px; border-radius: 50%; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  background: conic-gradient(from 0deg, transparent 0 62%, rgba(199, 166, 240, 0.9) 88%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+.ph-thinking .call-spin { opacity: 1; animation: call-spin 1.1s linear infinite; }
+@keyframes call-spin { to { transform: rotate(360deg); } }
+.ph-ended .call-face { filter: grayscale(0.55) brightness(0.7); transform: scale(0.94); }
+.ph-muted .call-photo, .ph-tap .call-photo, .ph-typing .call-photo { border-color: rgba(171, 155, 183, 0.45); }
+
+.call-name { margin: 0.55rem 0 0; font-family: var(--display); font-size: 1.45rem; letter-spacing: 0.06em; line-height: 1.2; color: #f7ecff; }
+.call-topic { margin: 0.1rem 0 0; max-width: 90%; font-size: 0.82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.call-state { margin: 0.25rem 0 0; font-size: 0.95rem; color: var(--rose); letter-spacing: 0.03em; }
+.ph-thinking .call-state { color: var(--accent); }
+.ph-muted .call-state, .ph-tap .call-state, .ph-typing .call-state, .ph-ended .call-state { color: var(--muted); }
+
+/* ---- what's being said ---- */
+.call-talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.55rem; padding: 0.4rem 0.2rem;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px); mask-image: linear-gradient(180deg, transparent 0, #000 18px); scrollbar-width: thin; }
+.call-talk > :first-child { margin-top: auto; }
+.call-you { align-self: flex-end; max-width: 88%; padding: 0.4rem 0.8rem 0.5rem; border-radius: 16px 16px 4px 16px; background: rgba(199, 166, 240, 0.1); border: 1px solid var(--line-soft);
+  animation: call-in 0.35s var(--out) both; }
+.call-you.live { border-color: rgba(240, 182, 200, 0.45); box-shadow: 0 0 18px rgba(194, 59, 99, 0.2); }
+.call-you p { margin: 0; font-size: 1rem; line-height: 1.4; }
+.call-you em { color: var(--muted); }
+.call-who { display: block; font-family: var(--display); font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+@keyframes call-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.call-said { animation: call-in 0.4s var(--out) both; }
+.call-cap { margin: 0; font-family: var(--serif); font-size: 1.32rem; line-height: 1.38; color: rgba(240, 232, 244, 0.42); text-align: center; text-wrap: pretty; }
+.call-cap .said { color: #fff6fb; text-shadow: 0 0 14px rgba(240, 182, 200, 0.35); transition: color 0.2s; }
+.call-cap .later { color: rgba(240, 232, 244, 0.3); }
+.call-cap.drafting { font-size: 1.05rem; font-style: italic; color: rgba(240, 232, 244, 0.5); display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.call-cap.waiting { display: flex; justify-content: center; gap: 6px; padding: 0.6rem 0; }
+.call-cap.waiting i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: call-bob 1s ease-in-out infinite; }
+.call-cap.waiting i:nth-child(2) { animation-delay: 0.15s; }
+.call-cap.waiting i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes call-bob { 0%, 100% { transform: translateY(0); opacity: 0.4; } 50% { transform: translateY(-6px); opacity: 1; } }
+.call-note { margin: 0; padding: 0.5rem 0.75rem; border-radius: 12px; font-size: 0.88rem; line-height: 1.45; color: var(--text); background: rgba(236, 192, 106, 0.1); border: 1px solid rgba(236, 192, 106, 0.3); animation: call-in 0.35s var(--out) both; }
+.call-note.bad { background: rgba(238, 111, 140, 0.1); border-color: rgba(238, 111, 140, 0.35); }
+
+/* ---- the bottom: your voice, then the round buttons ---- */
+.call-foot { flex: none; display: flex; flex-direction: column; gap: 0.75rem; }
+.call-mid { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; }
+.call-wave { display: flex; align-items: center; gap: 3px; height: 34px; }
+.call-wave i { display: block; width: 4px; height: 100%; border-radius: 3px; transform: scaleY(0.12); background: linear-gradient(180deg, var(--rose), var(--accent)); opacity: 0.55; transition: opacity 0.3s; }
+.call-wave.on i { opacity: 1; box-shadow: 0 0 8px rgba(240, 182, 200, 0.4); }
+.call-hint { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.call-cut, .call-tap-talk { padding: 0.45rem 1.05rem; border-radius: 999px; font-size: 0.9rem; font-weight: 500; background: rgba(255, 255, 255, 0.07); color: var(--text); border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: none; animation: call-in 0.3s var(--out) both; }
+.call-cut:hover:not(:disabled), .call-tap-talk:hover:not(:disabled) { box-shadow: 0 0 16px rgba(240, 182, 200, 0.25); filter: none; }
+.call-tap-talk { background: linear-gradient(180deg, var(--wine), var(--wine-deep)); border-color: rgba(255, 200, 220, 0.35); animation: call-in 0.3s var(--out) both, call-breathe 1.8s ease-in-out 0.3s infinite; }
+@keyframes call-breathe { 50% { box-shadow: 0 0 0 8px rgba(194, 59, 99, 0.12), 0 0 22px rgba(194, 59, 99, 0.45); } }
+.call-type { display: flex; gap: 0.45rem; width: 100%; animation: call-in 0.3s var(--out) both; }
+.call-type input { flex: 1; min-width: 0; border-radius: 999px; padding-left: 1rem; }
+.call-type .send { border-radius: 50%; width: 44px; height: 44px; justify-content: center; padding: 0; }
+
+.call-buttons { display: flex; justify-content: space-evenly; align-items: flex-start; }
+.call-btn-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 86px; font-size: 0.78rem; color: var(--muted); letter-spacing: 0.02em; }
+.call-btn { width: 62px; height: 62px; padding: 0; border-radius: 50%; color: var(--text); background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px); transition: background-color 0.25s, color 0.25s, transform 0.25s var(--spring), box-shadow 0.25s; }
+.call-btn:hover:not(:disabled) { filter: none; background: rgba(255, 255, 255, 0.16); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 16px rgba(199, 166, 240, 0.25); }
+.call-btn.on { background: #f3e9f7; color: #1a1121; border-color: #fff; }
+.call-btn.on:hover:not(:disabled) { background: #fff; }
+.call-btn .ico { width: 26px; height: 26px; }
+.call-btn.call-end { width: 70px; height: 70px; margin-top: -4px; color: #fff; background: linear-gradient(180deg, #ff5d72, #c72641); border-color: rgba(255, 190, 200, 0.45);
+  box-shadow: 0 10px 28px rgba(214, 38, 70, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.call-btn.call-end:hover:not(:disabled) { background: linear-gradient(180deg, #ff7186, #d52f4c); box-shadow: 0 12px 32px rgba(214, 38, 70, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.call-btn.call-end .ico { width: 30px; height: 30px; }
+
+/* ---- the call ended ---- */
+.call-talk.over .call-you, .call-talk.over .call-said { opacity: 0.55; filter: saturate(0.6); }
+.call-over { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; padding: 0.6rem 0 0.4rem; text-align: center; animation: call-in 0.4s var(--out) both; }
+.call-over-title { margin: 0; font-family: var(--serif); font-size: 1.25rem; color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .call-ring, .ph-thinking .call-spin, .call-dot, .call-tap-talk { animation: none !important; }
+  .call-scrim, .call { animation-duration: 0.01s !important; }
+}
+
+/* ---- the buttons that start a call (lesson ask row, tutor chat) ---- */
+.call-start .ico { width: 19px; height: 19px; }
+.call-start:hover:not(:disabled) { color: #7fe0a6; border-color: rgba(127, 224, 166, 0.45); box-shadow: 0 0 14px rgba(127, 224, 166, 0.25); }
+/* The lesson's ask row gained the phone: in a narrow side column its round buttons tighten up so the box keeps room. */
+.ls-ask { container-type: inline-size; }
+@container (max-width: 380px) {
+  .ls-ask .ask-row { gap: 0.15rem; }
+  .ls-ask .ask-row .icon-btn { width: 35px; height: 35px; }
+  .ls-ask .ask-row .icon-btn .ico { width: 18px; height: 18px; }
+}
