@@ -1,9 +1,28 @@
+import { useEffect, useRef, useState } from 'react'
 import { fill } from '../lib/lines'
-import { saveSettings, useSettings } from '../lib/settings'
+import { saveSettings, useSettings, type SceneId } from '../lib/settings'
 import { say } from '../lib/voice'
 import { SCENES, Scene } from './Scene'
 
-/** Pick where you study: each card is a still of the scene. */
+/** A live little window into a room: it only moves while it's on screen (six full scenes at once would be wasteful). */
+function Thumb({ id, animate }: { id: SceneId; animate: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { rootMargin: '60px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <span ref={ref} className="scene-thumb">
+      <Scene id={id} still={!animate || !seen} lite />
+    </span>
+  )
+}
+
+/** Pick where you study: each card is the room, gently moving. */
 export function ScenePicker() {
   const s = useSettings()
   return (
@@ -22,9 +41,7 @@ export function ScenePicker() {
             void say(fill(sc.line), { mood: 'happy' })
           }}
         >
-          <span className="scene-thumb">
-            <Scene id={sc.id} still />
-          </span>
+          <Thumb id={sc.id} animate={s.animateMommy} />
           <span className="scene-name">{sc.name}</span>
           <small>{sc.note}</small>
         </button>
