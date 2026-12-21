@@ -183,8 +183,9 @@ export function BoardView({
       return
     }
     const pad = parseFloat(getComputedStyle(box).getPropertyValue('--follow-pad')) || 28
-    const bottom = el.offsetTop + el.offsetHeight + pad - box.clientHeight
-    if (bottom > box.scrollTop) box.scrollTo({ top: bottom, behavior: 'smooth' })
+    // Keep her newest writing in view: scroll down to it, or back up when a new part starts on a clean board.
+    const target = Math.max(0, Math.min(el.offsetTop - 8, el.offsetTop + el.offsetHeight + pad - box.clientHeight))
+    if (Math.abs(target - box.scrollTop) > 2) box.scrollTo({ top: target, behavior: 'smooth' })
   }, [last])
 
   // ---- pencil ----
