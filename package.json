@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@fontsource/caveat": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/inter": "^5.3.2",

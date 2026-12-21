@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { Board } from './schemas'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -74,6 +75,10 @@ export interface Lesson {
   keyTerms: KeyTerm[]
   generatedAt: number | null
   completedAt: number | null
+  /** The lesson as she teaches it on the board (made the first time it is opened). */
+  board?: Board | null
+  /** Where you got to on the board, to pick up from there. */
+  boardAt?: { part: number; step: number } | null
 }
 
 export interface Question {

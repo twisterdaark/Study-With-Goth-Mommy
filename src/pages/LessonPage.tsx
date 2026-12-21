@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { BoardLesson } from '../components/board/BoardLesson'
+import { boardFor } from '../lib/board'
+import { nameOf, useSettings } from '../lib/settings'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
@@ -8,48 +11,176 @@ import { type AnswerRecord, db } from '../lib/db'
 import { emptyAnswer, scoreChoice, isWritten } from '../lib/grading'
 import { sfx } from '../lib/sfx'
 import { say, setMood, stopSpeaking, useCompanion } from '../lib/voice'
+import type { Job } from '../components/Job'
+import type { CourseData } from './CourseLayout'
+import type { Lesson, Unit } from '../lib/db'
 import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
 import { ConfirmButton } from '../components/Confirm'
 
 export function LessonPage() {
   const data = useCourse()
-  const { course, units, lessons, questions } = data
+  const { course, units, lessons } = data
   const { lessonId } = useParams()
-  const nav = useNavigate()
-  const job = useJob()
-  const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({})
-  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const settings = useSettings()
+  const [view, setView] = useState<'board' | 'notes'>('board')
+  const boardJob = useJob()
+  const tried = useRef('')
 
   const lesson = lessons.find((l) => l.id === lessonId)
-  if (!lesson) return <p>Lesson not found.</p>
-  const unit = units.find((u) => u.id === lesson.unitId)!
+  const unit = lesson && units.find((u) => u.id === lesson.unitId)
+  const hasBoard = !!lesson?.board
+
+  const makeIt = () => {
+    if (!lesson || !unit) return
+    tried.current = lesson.id
+    void boardJob.run(`${nameOf(settings)} is getting your lesson ready`, (opts) => boardFor(data, unit, lesson, opts))
+  }
+  // The first time a lesson is opened, she prepares it for the board.
+  useEffect(() => {
+    if (!lesson || hasBoard || view !== 'board' || tried.current === lesson.id) return
+    makeIt()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson?.id, hasBoard, view])
+
+  if (!lesson || !unit) return <p>Lesson not found.</p>
   // Lessons in course order: by unit order, then lesson order.
   const ordered = units.flatMap((u) => lessons.filter((l) => l.unitId === u.id))
   const idx = ordered.findIndex((l) => l.id === lesson.id)
   const prev = ordered[idx - 1]
   const next = ordered[idx + 1]
-  const checks = questions.filter((q) => q.lessonId === lesson.id && q.source === 'lesson')
-  const related = questions.filter((q) => q.lessonId === lesson.id)
-
-  const write = () => job.run(lesson.generatedAt ? 'Rewriting the lesson' : 'Writing your lesson', (opts) => writeLesson(data, unit, lesson, opts))
 
   return (
     <div className="stack lesson">
-      <p className="muted small">
-        <Link className="btn ghost small crumb" to={`/c/${course.id}`}>
-          ‹ All units
-        </Link>{' '}
-        <span className="crumb-unit">{unit.title}</span>
-      </p>
-      <h2 className="lesson-title">{lesson.title}</h2>
-      <JobStatus job={job} />
+      <div className="lesson-head">
+        <p className="muted small crumbs">
+          <Link className="btn ghost small crumb" to={`/c/${course.id}`}>
+            ‹ All units
+          </Link>{' '}
+          <span className="crumb-unit">{unit.title}</span>
+        </p>
+        <h2 className="lesson-title">{lesson.title}</h2>
+        <div className="view-switch" role="tablist">
+          <button role="tab" aria-selected={view === 'board'} className={view === 'board' ? 'on' : ''} onClick={() => setView('board')} data-sfx="page">
+            Lesson
+          </button>
+          <button role="tab" aria-selected={view === 'notes'} className={view === 'notes' ? 'on' : ''} onClick={() => setView('notes')} data-sfx="page">
+            Notes
+          </button>
+        </div>
+      </div>
 
+      {view === 'board' ? (
+        lesson.board ? (
+          <BoardLesson
+            key={lesson.id}
+            data={data}
+            lesson={lesson}
+            next={next}
+            onNotes={() => setView('notes')}
+            onRedo={() => {
+              void db.lessons.update(lesson.id, { board: null, boardAt: null }).then(makeIt)
+            }}
+          />
+        ) : (
+          <Preparing job={boardJob} lesson={lesson} onRetry={makeIt} onNotes={() => setView('notes')} />
+        )
+      ) : (
+        <Notes data={data} unit={unit} lesson={lesson} />
+      )}
+
+      <nav className="row pager">
+        {prev ? (
+          <Link className="btn secondary pager-btn" to={`/c/${course.id}/lesson/${prev.id}`} data-sfx="page">
+            <span aria-hidden>‹</span>
+            <span>
+              <small>Previous</small>
+              {prev.title}
+            </span>
+          </Link>
+        ) : (
+          <span />
+        )}
+        <span className="grow" />
+        {next && (
+          <Link className="btn secondary pager-btn next" to={`/c/${course.id}/lesson/${next.id}`} data-sfx="page">
+            <span>
+              <small>Next lesson</small>
+              {next.title}
+            </span>
+            <span aria-hidden>›</span>
+          </Link>
+        )}
+      </nav>
+    </div>
+  )
+}
+
+/** While she writes the lesson's board script: a board with her chalk going, and how far she's got. */
+function Preparing({ job, lesson, onRetry, onNotes }: { job: Job; lesson: Lesson; onRetry: () => void; onNotes: () => void }) {
+  const s = useSettings()
+  return (
+    <div className={`lesson-stage prep board-${s.boardStyle}`}>
+      <div className="board">
+        <div className="board-frame" aria-hidden />
+        <div className="board-over center">
+          {job.error ? (
+            <>
+              <p className="error">{job.error}</p>
+              <div className="row wrap center-x">
+                <button onClick={onRetry}>Try again</button>
+                <button className="secondary" onClick={onNotes}>
+                  Read the notes instead
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <svg className="chalk-scribble" viewBox="0 0 220 90" aria-hidden>
+                <path d="M10,60 C30,20 50,80 70,40 S110,20 120,55 S160,70 175,30 S205,40 210,55" pathLength={1} />
+                <path d="M30,78 L190,78" pathLength={1} />
+              </svg>
+              <p className="prep-title">{nameOf(s)} is preparing “{lesson.title}”</p>
+              <p className="muted small">
+                {job.chars ? `Writing the board… ${job.chars.toLocaleString()} characters so far` : 'Reading your materials and planning the parts, diagrams and examples…'}
+              </p>
+              {job.busy && (
+                <button className="ghost small" onClick={job.stop}>
+                  Stop
+                </button>
+              )}
+              {!job.busy && (
+                <button onClick={onRetry} className="small">
+                  Make this lesson
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The lesson written out, to read at your own pace. */
+function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: Lesson }) {
+  const { course, questions } = data
+  const nav = useNavigate()
+  const job = useJob()
+  const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({})
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const checks = questions.filter((q) => q.lessonId === lesson.id && q.source === 'lesson')
+  const related = questions.filter((q) => q.lessonId === lesson.id)
+  const write = () => job.run(lesson.generatedAt ? 'Rewriting the notes' : 'Writing the notes', (opts) => writeLesson(data, unit, lesson, opts))
+
+  return (
+    <div className="stack">
+      <JobStatus job={job} />
       {!lesson.content ? (
         <section className="card stack">
           <p className="muted">{lesson.summary}</p>
-          <button onClick={write} disabled={job.busy}>
-            Write this lesson
+          <button className="self-start" onClick={write} disabled={job.busy}>
+            Write the notes for this lesson
           </button>
         </section>
       ) : (
@@ -132,36 +263,12 @@ export function LessonPage() {
               </button>
             )}
             <span className="grow" />
-            <ConfirmButton className="ghost" ask="Rewrite this lesson from scratch?" onConfirm={() => void write()} disabled={job.busy}>
-              Rewrite lesson
+            <ConfirmButton className="ghost" ask="Rewrite these notes from scratch?" onConfirm={() => void write()} disabled={job.busy}>
+              Rewrite notes
             </ConfirmButton>
           </div>
         </>
       )}
-
-      <nav className="row pager">
-        {prev ? (
-          <Link className="btn secondary pager-btn" to={`/c/${course.id}/lesson/${prev.id}`} data-sfx="page">
-            <span aria-hidden>‹</span>
-            <span>
-              <small>Previous</small>
-              {prev.title}
-            </span>
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span className="grow" />
-        {next && (
-          <Link className="btn secondary pager-btn next" to={`/c/${course.id}/lesson/${next.id}`} data-sfx="page">
-            <span>
-              <small>Next lesson</small>
-              {next.title}
-            </span>
-            <span aria-hidden>›</span>
-          </Link>
-        )}
-      </nav>
     </div>
   )
 }
@@ -176,7 +283,7 @@ function ReadAloud({ text }: { text: string }) {
           ■ Stop reading
         </button>
       ) : (
-        <button className="secondary small" onClick={() => say(text, { force: true, mood: 'speaking', murmur: 'reading' })}>
+        <button className="secondary small" onClick={() => say(text, { force: true, mood: 'speaking' })}>
           🔊 Read it to me
         </button>
       )}

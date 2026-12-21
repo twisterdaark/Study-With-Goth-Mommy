@@ -36,6 +36,8 @@ export interface Tts {
   onLine?(cb: (e: { line: number; id?: string }) => void): () => void
   onPosition?(cb: (e: { ms: number; line: number; id?: string }) => void): () => void
   setRate?(r: number): Promise<void>
+  pause?(): Promise<void>
+  resume?(): Promise<void>
 }
 export interface Dictation {
   start(): Promise<void>

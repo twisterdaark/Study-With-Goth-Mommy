@@ -49,7 +49,26 @@ export interface Settings {
   scene: SceneId
   /** Let Mommy move (breathing, swaying). Off keeps her still apart from blinking and talking. */
   animateMommy: boolean
+  /** Board lessons: start teaching as soon as a lesson opens. */
+  autoTeach: boolean
+  /** Board lessons: stop after each part until you say you're ready. */
+  pauseParts: boolean
+  /** Board lessons: show what she says under the board. */
+  captions: boolean
+  /** Board lessons: how the board looks, and how big her writing is. */
+  boardStyle: BoardStyle
+  boardSize: 's' | 'm' | 'l'
+  /** Board lessons: how the lesson screen is laid out. */
+  hud: HudId
+  /** Board lessons: make the next lesson's board while you study this one. */
+  prepareNext: boolean
 }
+
+/** classroom: board on the left, her on the right with captions (like a video lesson). focus: the board fills the
+ *  screen, her face in a corner and subtitles over the board. face: her up close, the board beside her. */
+export type HudId = 'classroom' | 'focus' | 'face'
+
+export type BoardStyle = 'chalk' | 'white' | 'neon' | 'paper'
 
 export type SceneId = 'library' | 'cathedral' | 'attic' | 'graveyard' | 'parlour' | 'beach'
 export type NoiseId = 'off' | 'rain' | 'storm' | 'ocean' | 'stream' | 'fire' | 'forest' | 'wind' | 'lofi' | 'brown' | 'pink' | 'white' | 'fan'
@@ -87,6 +106,13 @@ const DEFAULTS: Settings = {
   noiseVolume: 0.5,
   scene: 'library',
   animateMommy: true,
+  autoTeach: true,
+  pauseParts: true,
+  captions: true,
+  boardStyle: 'chalk',
+  boardSize: 'm',
+  hud: 'classroom',
+  prepareNext: true,
 }
 
 let current: Settings = load()

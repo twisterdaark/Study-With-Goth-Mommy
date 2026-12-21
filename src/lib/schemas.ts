@@ -62,3 +62,47 @@ export const GradeSchema = z.object({
   summary: z.string().describe('Overall feedback on the written answers, 2-4 sentences'),
 })
 export type GradeResult = z.infer<typeof GradeSchema>
+
+// ---------- board lessons ----------
+// She teaches a lesson as a script: parts, each made of short steps. In each step she says a few sentences and
+// writes or draws on the board. Everything is a flat, required shape so structured outputs accept it.
+
+export const BOARD_KINDS = ['heading', 'point', 'formula', 'diagram', 'table', 'example', 'question', 'tip'] as const
+export const DIAGRAM_LAYOUTS = ['none', 'flow', 'cycle', 'tree', 'layers', 'timeline', 'compare'] as const
+
+export const BoardItemSchema = z.object({
+  kind: z
+    .enum(BOARD_KINDS)
+    .describe(
+      'heading: a sub-title. point: one short note (a few words to one line). formula: LaTeX only, no $ signs. diagram: a drawn diagram. table: a small table. example: a real-life example or analogy written as a sticky note. question: a multiple-choice check question. tip: an exam tip or common mistake.',
+    ),
+  text: z
+    .string()
+    .describe('heading/point/tip/example: the text (Markdown, $...$ for inline math, keep it short). formula: LaTeX. diagram: its caption. table: its caption or empty. question: the question.'),
+  layout: z
+    .enum(DIAGRAM_LAYOUTS)
+    .describe('diagram only (else "none"). flow: steps left to right. cycle: steps in a loop. tree: the first item is the root and every other item is "parent > child". layers: a stack, top item first. timeline: "when: what" items in order. compare: two columns, items "left | right", the first item is the two column titles.'),
+  items: z
+    .array(z.string())
+    .describe('diagram: its nodes (2-7, each at most 6 words). table: rows as "cell | cell | cell", the first row is the header. question: 3-4 choices. Otherwise empty.'),
+  answer: z.number().int().describe('question: 0-based index of the right choice. Otherwise -1.'),
+  explain: z.string().describe('question: one or two spoken sentences on why that answer is right. Otherwise empty.'),
+})
+export type BoardItem = z.infer<typeof BoardItemSchema>
+
+export const BoardSchema = z.object({
+  parts: z
+    .array(
+      z.object({
+        title: z.string().describe('Short title of this part, a few words'),
+        steps: z.array(
+          z.object({
+            say: z.string().describe('What she says aloud in this step: 1-3 short spoken sentences, no Markdown, no LaTeX, numbers and symbols in words.'),
+            board: z.array(BoardItemSchema).describe('What she writes or draws while saying it: 0-2 items.'),
+          }),
+        ),
+      }),
+    )
+    .describe('3-6 parts that build the lesson up one idea at a time'),
+})
+export type Board = z.infer<typeof BoardSchema>

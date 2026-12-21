@@ -55,6 +55,9 @@ function Shell() {
   const settings = useSettings()
   const loc = useLocation()
   const home = loc.pathname === '/'
+  // A lesson brings her into the lesson itself (beside the board), so the side column and dock step aside.
+  const teaching = loc.pathname.includes('/lesson/')
+  const solo = home || teaching
   const wide = useMedia('(min-width: 1080px)')
   useEffect(installOnce, [])
   useEffect(() => {
@@ -69,7 +72,7 @@ function Shell() {
   // Course pages animate their own tabs, so the page fade is keyed on the top level of the path only.
   const section = loc.pathname.split('/').slice(0, 3).join('/')
   return (
-    <div className={`app ${home ? 'is-home' : ''} ${!home && !wide ? 'with-dock' : ''}`}>
+    <div className={`app ${home ? 'is-home' : ''} ${teaching ? 'is-teaching' : ''} ${!solo && !wide ? 'with-dock' : ''}`}>
       <Backdrop bright={home} />
       <header className="topbar">
         <Link to="/" className="brand">
@@ -86,7 +89,7 @@ function Shell() {
           </NavLink>
         </nav>
       </header>
-      <div className={`layout ${home || !wide ? 'solo' : ''}`}>
+      <div className={`layout ${solo || !wide ? 'solo' : ''}`}>
         <main key={section} className="route-in">
           <Routes>
             <Route path="/" element={<Home />} />
@@ -116,9 +119,9 @@ function Shell() {
             />
           </Routes>
         </main>
-        {!home && wide && <Companion />}
+        {!solo && wide && <Companion />}
       </div>
-      {!home && !wide && <Dock />}
+      {!solo && !wide && <Dock />}
     </div>
   )
 }

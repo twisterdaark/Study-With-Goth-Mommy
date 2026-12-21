@@ -9,6 +9,7 @@ import { uid } from './db'
 import { GIRLS } from './girls'
 import { getSettings, nameOf } from './settings'
 import {
+  BoardSchema,
   type GeneratedQuestion,
   GradeSchema,
   LessonSchema,
@@ -319,6 +320,71 @@ Structure it as: a short hook on why it matters; the core ideas explained step b
 Then give the key terms with exact definitions, and 3-5 check questions (mix of types) with full explanations. Set lessonTitle on each to "${lesson.title}".`,
     opts,
   )
+}
+
+// ---------- board lessons ----------
+
+/** The lesson as she teaches it at the board: parts of short spoken steps, with notes, diagrams, real-life
+ *  examples and check questions written as she goes. */
+export async function generateBoard(
+  course: Course,
+  units: Unit[],
+  unit: Unit,
+  lesson: Lesson,
+  lessonsInUnit: Lesson[],
+  materials: Material[],
+  opts?: RunOptions,
+) {
+  const outline = units.map((u) => `- ${u.title}`).join('\n')
+  const siblings = lessonsInUnit.map((l) => `${l.order + 1}. ${l.title}${l.id === lesson.id ? '  <-- this lesson' : ''}`).join('\n')
+  const written = lesson.content.trim()
+    ? `\n\nThe written version of this lesson, to teach from (cover all of it, in this order):\n<lesson>\n${lesson.content.slice(0, 40000)}\n</lesson>`
+    : ''
+  return runStructured(
+    BoardSchema,
+    materials,
+    `TASK: Teach one lesson of the course "${course.name}" out loud, at a board, the way a great private tutor would: one small piece at a time, writing and drawing as you talk.
+
+Units in the course:
+${outline}
+
+Unit "${unit.title}": ${unit.summary}
+Lessons in this unit:
+${siblings}
+
+The lesson to teach: "${lesson.title}" (${lesson.summary}).${written}
+
+How to teach it:
+- Split it into 3-6 parts, one idea per part, from simple to harder. Each part has 3-8 steps.
+- In each step, "say" is 1-3 short spoken sentences, the way you'd talk to the student face to face: warm, clear, no filler, in your own voice. Point at what you write ("see this arrow", "look at the second box"). It is read aloud, so never use Markdown, LaTeX or symbols there: say "x squared", "is greater than", "about forty percent".
+- Write on the board as you go: short notes, never paragraphs; key formulas; and a diagram whenever there's a process, cause and effect, cycle, structure, hierarchy, timeline or comparison. Most parts should have a diagram or a small table.
+- Every part has at least one real-life example or analogy the student can picture, from everyday life (kind "example"), and you talk it through.
+- For anything quantitative, work an example step by step: one line of working per step, saying why each line follows.
+- End most parts with one quick check question (kind "question", 3-4 choices) in its own last step; that step's "say" asks it aloud. Start the next part by building on its answer.
+- Mention the common mistakes and exam traps where they come up (kind "tip").
+- The last part is a recap of the 3-5 things to remember.
+- Stay within this lesson's scope and the materials. Don't invent figures, dates or names the materials don't give.`,
+    opts,
+  )
+}
+
+/** A question asked in the middle of a board lesson: what is on the board and what she just said go with it. */
+export function lessonQuestion(q: {
+  lesson: string
+  part: string
+  board: string[]
+  said: string
+  circled: string[]
+  question: string
+}): string {
+  return `(We're in the middle of the board lesson "${q.lesson}", in the part "${q.part}".
+On the board right now:
+${q.board.map((b) => `- ${b}`).join('\n') || '- (nothing yet)'}
+You just said: "${q.said}"${q.circled.length ? `\nI circled this on the board: ${q.circled.map((c) => `"${c}"`).join(', ')}` : ''})
+
+${q.question}
+
+Answer like you're at the board with me: 2-5 short spoken sentences, plain words, no tables or long lists, and one everyday example if it helps.`
 }
 
 // ---------- question bank / exams ----------

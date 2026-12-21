@@ -41,6 +41,11 @@ export type LineKey =
   | 'reading'
   | 'outfit'
   | 'picked'
+  | 'partDone'
+  | 'boardReady'
+  | 'boardRight'
+  | 'boardWrong'
+  | 'answerDone'
 
 type Bank = Partial<Record<LineKey, string[]>> & { pet: string[] }
 
@@ -89,7 +94,7 @@ const GOTH: Bank = {
   pokeSpam: ['Alright, that’s enough poking. Do I need to tie your hands, {you}? Study!', 'You’re very restless tonight. Ten questions, then you may bother me again.'],
   idle: ['Still with me, {you}?', 'Mm, it’s gone quiet. Don’t make me come over there.', 'Shall we do a few questions, {you}?'],
   welcomeBack: ['Welcome back, {you}. I missed you.'],
-  lessonDone: ['Lesson done. Mm, you read so nicely.', 'Another one finished. Good, {you}.'],
+  lessonDone: ['Lesson done. Mm, you listened so nicely, {you}.', 'Another one finished. Good, {you}.'],
   cardsDone: ['All cards done. Sharp mind, {you}.'],
   unlock: ['Ooh, a new look for me. Do you like it, {you}?'],
   outfit: ['How do I look, {you}? Be honest.', 'Mm, something new. Don’t stare too long.'],
@@ -99,6 +104,11 @@ const GOTH: Bank = {
   tease: ['Hehe.', 'Ara ara.', 'Mm, hehe.', 'Oh my.'],
   comfort: ['Shh, shh.', 'Aww, {you}.', 'Mm, come here.'],
   reading: ['Mm, let me read this to you.', 'Come, listen.', 'Settle in, {you}.'],
+  partDone: ['That part’s done, {you}. Take a breath, and tap Continue when you’re ready.', 'Mm, good. Let that sink in a moment. Ask me anything, or tap Continue.', 'One piece down, {you}. Questions? Or shall we carry on?'],
+  boardReady: ['Your lesson’s on the board, {you}. Press play and I’ll walk you through it.'],
+  boardRight: ['Yes, {you}. That’s it.', 'Mm, correct. Good.', 'That’s right. Clever thing.'],
+  boardWrong: ['Not quite, {you}. Here’s why.', 'Ah, no. Look with me.', 'Close, but no. Let me explain.'],
+  answerDone: ['Does that make sense, {you}? Tap Continue and we’ll pick up where we were.', 'Better? Then back to the board with me.'],
 }
 
 const EGIRL: Bank = {
@@ -156,6 +166,11 @@ const EGIRL: Bank = {
   tease: ['Hehe.', 'Nyeh~', 'Heh.', 'Lol.'],
   comfort: ['Aww, it’s okay.', 'Hey, hey. You got this.', 'Come here, {you}.'],
   reading: ['Story time! Listen up.', 'Okay, reading it to you.', 'Get comfy, {you}.'],
+  partDone: ['Checkpoint! Take a sec, then hit Continue.', 'Part cleared! Questions? Or next level, {you}?'],
+  boardReady: ['Board’s ready, {you}! Hit play and I’ll carry you through it.'],
+  boardRight: ['Yesss, correct!', 'Big brain! That’s it.', 'Nailed it, {you}.'],
+  boardWrong: ['Nope! Here’s why.', 'Oof, not that one. Lemme explain.'],
+  answerDone: ['Get it now? Hit Continue and we’re back in.', 'Okay, back to the board, {you}!'],
 }
 
 const GYARU: Bank = {
@@ -213,6 +228,11 @@ const GYARU: Bank = {
   tease: ['Hehe.', 'Ehehe~', 'Fufu.', 'Hmm~?'],
   comfort: ['Aww, it’s okay.', 'Don’t worry, I’m here.', 'Come here, {you}.'],
   reading: ['Okay, listen to me!', 'I’ll read it to you.', 'Get comfy, {you}!'],
+  partDone: ['Yay, one part done! Take a little break, then tap Continue!', 'That part’s done, {you}! Any questions? Or keep going?'],
+  boardReady: ['Your lesson’s all set, {you}! Press play and let’s go!'],
+  boardRight: ['Yes! You got it!', 'Correct! So smart, {you}!'],
+  boardWrong: ['Aww, not quite! Here’s why.', 'Hmm, nope! Let me explain.'],
+  answerDone: ['Makes sense now? Tap Continue and let’s keep going!'],
 }
 
 /** A plain tutor: no flirting, no pet names. */
@@ -254,6 +274,11 @@ const PLAIN: Bank = {
   tease: ['Hm.'],
   comfort: ['It’s alright.'],
   reading: ['Here it is.'],
+  partDone: ['End of this part. Continue when you are ready.'],
+  boardReady: ['The lesson is ready. Press play to start.'],
+  boardRight: ['Correct.'],
+  boardWrong: ['Not quite. Here is why.'],
+  answerDone: ['Press Continue to return to the lesson.'],
 }
 
 const BANKS: Record<GirlId, Bank> = { goth: GOTH, egirl: EGIRL, gyaru: GYARU }

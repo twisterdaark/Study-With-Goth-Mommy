@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScenePicker } from '../components/ScenePicker'
+import { LessonLook } from '../components/board/BoardLesson'
 import { Slider } from '../components/Slider'
 import { Toggle } from '../components/Toggle'
 import { download, exportAll, importAll } from '../lib/backup'
@@ -117,6 +118,12 @@ export function SettingsPage() {
           label={`Living room and ${nameOf(s)}`}
           note="Candles flicker, rain falls, she breathes, blinks and talks. Turn off to keep everything still."
         />
+      </section>
+
+      <section className="card stack lesson-look">
+        <h2>Lessons</h2>
+        <p className="muted small">How she teaches at the board. You can change these in any lesson too, from its ⋯ menu.</p>
+        <LessonLook />
       </section>
 
       <section className="card stack">

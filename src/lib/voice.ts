@@ -122,18 +122,17 @@ function attachTts(t: Tts) {
   t.onState(({ state: st, reason }) => {
     // Speech from the device voice reports through its own events.
     if (state.voice !== 'claude') return
-    const speaking = st !== 'idle'
+    const speaking = st === 'speaking' || st === 'starting'
     set({ speaking, mood: speaking ? (state.mood === 'idle' ? 'speaking' : state.mood) : state.mood === 'speaking' ? 'idle' : state.mood })
     if (!speaking && reason === 'not_granted') deny()
     else if (!speaking && reason === 'unavailable') set({ voiceNote: "Claude's voice isn't available just now." })
   })
   t.onLine?.(({ line }) => {
-    lip.line = line
+    claudeLine?.(line)
     lip.ms = 0
     lip.stamp = performance.now()
   })
-  t.onPosition?.(({ ms, line }) => {
-    lip.line = line
+  t.onPosition?.(({ ms }) => {
     lip.ms = ms
     lip.stamp = performance.now()
   })
@@ -256,50 +255,6 @@ function stopAll() {
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
 }
 
-let gen = 0
-async function speakDevice(lines: string[], my: number): Promise<void> {
-  const s = getSettings()
-  const voice = await deviceVoiceFor(s.girl)
-  if (!voice || my !== gen) return
-  speechSynthesis.cancel()
-  return new Promise((resolve) => {
-    let i = 0
-    const next = () => {
-      if (my !== gen) return resolve()
-      if (i >= lines.length) {
-        set({ speaking: false, mood: state.mood === 'speaking' ? 'idle' : state.mood })
-        resolve()
-        return
-      }
-      const u = new SpeechSynthesisUtterance(lines[i])
-      u.voice = voice
-      u.lang = voice.lang
-      u.pitch = GIRLS[s.girl].pitch
-      u.volume = Math.max(0, Math.min(1, s.voiceVolume * s.masterVolume))
-      u.rate = Math.max(0.6, Math.min(1.4, s.rate * 0.95))
-      lip.devText = lines[i]
-      lip.devChar = 0
-      lip.stamp = performance.now()
-      lip.rate = u.rate
-      u.onboundary = (e) => {
-        lip.devChar = e.charIndex
-        lip.stamp = performance.now()
-      }
-      u.onend = () => {
-        i++
-        next()
-      }
-      u.onerror = () => {
-        if (my === gen) set({ speaking: false })
-        resolve()
-      }
-      speechSynthesis.speak(u)
-    }
-    set({ speaking: true })
-    next()
-  })
-}
-
 /** Markdown and LaTeX read badly aloud: keep the words. */
 export function speakable(md: string): string {
   return md
@@ -316,18 +271,33 @@ export function speakable(md: string): string {
     .trim()
 }
 
-/** Paragraph-sized lines under the 2,000-character limit of one spoken line. */
-function toLines(text: string): string[] {
+/**
+ * Lines of a few sentences each (at most ~450 letters). Short lines start sooner, and if one fails the reading
+ * can pick up again from the next one.
+ */
+export function toLines(text: string, max = 450): string[] {
   const out: string[] = []
   for (const para of text.split(/\n\s*\n/)) {
-    let p = para.replace(/\s+/g, ' ').trim()
-    while (p.length > 1800) {
-      const cut = p.lastIndexOf('. ', 1800)
-      const at = cut > 400 ? cut + 1 : 1800
-      out.push(p.slice(0, at))
-      p = p.slice(at).trim()
+    const p = para.replace(/\s+/g, ' ').trim()
+    if (!p) continue
+    const sentences = p.match(/[^.!?]+(?:[.!?]+["”’)\]]*|$)\s*/g) ?? [p]
+    let cur = ''
+    for (let sen of sentences) {
+      sen = sen.trim()
+      while (sen.length > max) {
+        const cut = sen.lastIndexOf(', ', max)
+        const at = cut > 120 ? cut + 1 : max
+        if (cur) out.push(cur), (cur = '')
+        out.push(sen.slice(0, at).trim())
+        sen = sen.slice(at).trim()
+      }
+      if (cur && cur.length + sen.length + 1 > max) {
+        out.push(cur)
+        cur = ''
+      }
+      cur = cur ? `${cur} ${sen}` : sen
     }
-    if (p) out.push(p)
+    if (cur) out.push(cur)
   }
   return out.slice(0, 99)
 }
@@ -351,12 +321,12 @@ export function murmur(kind: MurmurKind | LineKey, mood?: Mood, opts: { speak?: 
   set({ emote: { text, at: Date.now() }, ...(mood ? { mood } : {}) })
   const s = getSettings()
   // A little sound may cut off another little sound (so taps feel instant), never a lesson or an answer.
-  if (opts.speak === false || !s.murmurs || s.muted || (state.speaking && speakingKind === 'long') || !state.voiceAvailable) return
+  if (opts.speak === false || !s.murmurs || s.muted || !state.voiceAvailable) return
   // Taps in quick succession: the words still pop up, but she only says one every second or so.
   const now = performance.now()
   if (now - lastShort < 900) return
   lastShort = now
-  void voiceOut([text], false, 'short')
+  voiceShort(text)
 }
 
 let lastShort = 0
@@ -376,46 +346,261 @@ export function poke(where: 'head' | 'body' | 'hand') {
   murmur(where === 'head' ? 'pokeHead' : where === 'hand' ? 'pokeHand' : 'pokeBody', pick(moods))
 }
 
-let speakingKind: 'short' | 'long' | null = null
-async function voiceOut(lines: string[], gap = false, kind: 'short' | 'long' = 'long') {
-  const my = ++gen
-  speakingKind = kind
-  // Before she has ever spoken, wait (briefly) until we know which voice she has, so the first words aren't in a
-  // different voice from the rest. After that, never wait.
-  if (!locked && (state.voice === 'loading' || retrying)) await Promise.race([settled, new Promise((r) => setTimeout(r, 1200))])
-  if (my !== gen || denied) return
-  const s = getSettings()
-  lip.lines = lines
-  lip.line = 0
+// ---------- the reading engine ----------
+// Everything she says goes through one reading at a time: a list of lines, spoken in her one voice (Claude's or the
+// device's), or, when she can't be heard, played silently at speaking pace so lessons still move along with
+// captions. Readings can be paused, resumed and stopped; a line that fails is skipped silently, never retried in
+// another voice.
+
+export interface ReadingLine {
+  id: string
+  text: string
+}
+/** 'blocked': the browser wants a tap before she may speak (nothing was said). */
+export type ReadingEnd = 'done' | 'stopped' | 'blocked'
+export interface Reading {
+  readonly lines: ReadingLine[]
+  /** Resolves when every line has been said ('done') or the reading was stopped or replaced. */
+  done: Promise<ReadingEnd>
+  pause(): void
+  resume(): void
+  stop(): void
+  isPaused(): boolean
+}
+interface Live {
+  lines: ReadingLine[]
+  index: number
+  /** When the current line started, and how much of it was heard before a pause (ms of speech). */
+  lineStart: number
+  heard: number
+  paused: boolean
+  mode: 'claude' | 'device' | 'silent'
+  kind: 'short' | 'long'
+  onLine?: (id: string, index: number) => void
+  finish: (e: ReadingEnd) => void
+  timer?: number
+}
+let live: Live | null = null
+let gen = 0
+
+function rateNow() {
+  return getSettings().rate
+}
+/** How long a line takes at speaking pace, for silent playback. */
+export function lineMs(text: string, rate = rateNow()) {
+  return Math.max(1400, (text.length / (CPS * rate)) * 1000 + 350)
+}
+
+/** Where the current reading is: which line, and roughly how many letters of it have been said. */
+export function readingProgress(t = performance.now()): { id: string; index: number; chars: number } | null {
+  if (!live) return null
+  const l = live.lines[live.index]
+  if (!l) return null
+  let ms = live.heard
+  if (live.mode === 'claude') ms = lip.stamp ? lip.ms + Math.min(400, t - lip.stamp) : 0
+  else if (!live.paused) ms += t - live.lineStart
+  if (live.mode === 'device' && lip.devChar >= 0) return { id: l.id, index: live.index, chars: lip.devChar + Math.floor(((t - lip.stamp) / 1000) * CPS * lip.rate) }
+  return { id: l.id, index: live.index, chars: Math.floor((ms / 1000) * CPS * rateNow()) }
+}
+
+function enterLine(r: Live, i: number) {
+  r.index = i
+  r.lineStart = performance.now()
+  r.heard = 0
+  lip.line = i
   lip.ms = 0
-  lip.stamp = 0
+  lip.stamp = r.mode === 'claude' ? 0 : performance.now()
   lip.start = performance.now()
-  lip.rate = s.rate
-  if (state.voice === 'claude' && tts) {
-    locked = 'claude'
-    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
-    const voice = voiceOf(s)
-    try {
-      await tts.speak(
-        lines.map((l, i) => ({ text: l, voice, rate: s.rate, language: 'en', id: String(i), gapBeforeMs: gap && i === 1 ? 250 : undefined })),
-      )
-    } catch (e) {
-      const code = (e as { code?: string })?.code
-      // The viewer said no to reading aloud: respect that and don't speak another way.
-      if (code === 'not_granted') deny()
-    }
-  } else if (state.voice === 'device') {
-    locked = 'device'
-    tts?.stop().catch(() => {})
-    await speakDevice(lines, my)
+  const l = r.lines[i]
+  if (l) r.onLine?.(l.id, i)
+}
+
+function endReading(r: Live, e: ReadingEnd) {
+  if (r.timer) window.clearTimeout(r.timer)
+  if (live === r) {
+    live = null
+    set({ speaking: false, mood: state.mood === 'speaking' ? 'idle' : state.mood })
   }
+  r.finish(e)
+}
+
+/** Silent playback from line i: captions and the board move at speaking pace. */
+function playSilent(r: Live, from: number, my: number) {
+  r.mode = 'silent'
+  set({ speaking: false })
+  const step = (i: number) => {
+    if (my !== gen) return
+    if (i >= r.lines.length) return endReading(r, 'done')
+    enterLine(r, i)
+    const wait = () => {
+      if (my !== gen) return
+      if (r.paused) {
+        r.timer = window.setTimeout(wait, 120)
+        return
+      }
+      const left = lineMs(r.lines[i].text) - r.heard - (performance.now() - r.lineStart)
+      if (left <= 0) step(i + 1)
+      else r.timer = window.setTimeout(wait, Math.min(left, 200))
+    }
+    wait()
+  }
+  step(from)
+}
+
+async function playClaude(r: Live, from: number, my: number) {
+  r.mode = 'claude'
+  locked = 'claude'
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+  const s = getSettings()
+  const voice = voiceOf(s)
+  const rest = r.lines.slice(from)
+  claudeLine = (n) => {
+    if (my === gen) enterLine(r, from + n)
+  }
+  enterLine(r, from)
+  try {
+    await tts!.speak(rest.map((l) => ({ text: l.text, voice, rate: s.rate, language: 'en', id: l.id })))
+    if (my === gen) endReading(r, 'done')
+  } catch (e) {
+    if (my !== gen) return
+    const err = e as { code?: string; reason?: string }
+    if (err?.code === 'not_granted') {
+      deny()
+      return playSilent(r, r.index, my)
+    }
+    if (err?.code === 'stopped' && (err.reason === 'stopped' || err.reason === 'replaced')) return endReading(r, 'stopped')
+    if (err?.code === 'no_gesture') return endReading(r, 'blocked')
+    if (err?.code === 'stopped' && err.reason === 'viewer_stopped') {
+      // They pressed Claude's own Stop: respect it, and let the reading finish silently (paused).
+      r.paused = true
+      set({ voiceNote: '' })
+      return playSilent(r, r.index, my)
+    }
+    // Rate limits, a network hiccup, a busy microphone: carry on silently from where she was, so nothing is lost.
+    set({ emote: { text: err?.code === 'rate_limited' ? '(I need a breather. Reading on silently.)' : '(My voice cut out. Reading on silently.)', at: Date.now() } })
+    playSilent(r, Math.min(r.index + 1, r.lines.length), my)
+  }
+}
+/** Claude's onLine, routed to the reading under way (line numbers count from the call's first line). */
+let claudeLine: ((n: number) => void) | null = null
+
+async function playDevice(r: Live, from: number, my: number) {
+  r.mode = 'device'
+  locked = 'device'
+  tts?.stop().catch(() => {})
+  const s = getSettings()
+  const voice = await deviceVoiceFor(s.girl)
+  if (my !== gen) return
+  if (!voice) return playSilent(r, from, my)
+  speechSynthesis.cancel()
+  const next = (i: number) => {
+    if (my !== gen) return
+    if (i >= r.lines.length) return endReading(r, 'done')
+    const text = r.lines[i].text
+    const u = new SpeechSynthesisUtterance(text)
+    u.voice = voice
+    u.lang = voice.lang
+    u.pitch = GIRLS[s.girl].pitch
+    u.volume = Math.max(0, Math.min(1, s.voiceVolume * s.masterVolume))
+    u.rate = Math.max(0.6, Math.min(1.4, s.rate * 0.95))
+    enterLine(r, i)
+    lip.devText = text
+    lip.devChar = 0
+    lip.rate = u.rate
+    u.onboundary = (e) => {
+      lip.devChar = e.charIndex
+      lip.stamp = performance.now()
+    }
+    u.onend = () => next(i + 1)
+    u.onerror = (e) => {
+      if (my !== gen || e.error === 'interrupted' || e.error === 'canceled') return
+      if (e.error === 'not-allowed' && i === 0) return endReading(r, 'blocked')
+      playSilent(r, i + 1, my)
+    }
+    speechSynthesis.speak(u)
+  }
+  set({ speaking: true })
+  next(from)
 }
 
 /**
- * Show a line in Mommy's speech bubble and, unless muted, say it.
+ * Start a reading. It replaces whatever she was saying. `onLine` fires as each line starts (also in silent
+ * playback), which is how the board and captions keep in step with her.
+ */
+export function read(
+  lines: ReadingLine[],
+  opts: { onLine?: (id: string, index: number) => void; mood?: Mood; silent?: boolean; kind?: 'short' | 'long'; force?: boolean } = {},
+): Reading {
+  const my = ++gen
+  if (live) {
+    const old = live
+    live = null
+    if (old.timer) window.clearTimeout(old.timer)
+    old.finish('stopped')
+  }
+  let finish: (e: ReadingEnd) => void = () => {}
+  const done = new Promise<ReadingEnd>((res) => (finish = res))
+  const r: Live = { lines, index: 0, lineStart: performance.now(), heard: 0, paused: false, mode: 'silent', kind: opts.kind ?? 'long', onLine: opts.onLine, finish }
+  live = r
+  lip.lines = lines.map((l) => l.text)
+  lip.rate = getSettings().rate
+  if (opts.mood) set({ mood: opts.mood })
+  const s = getSettings()
+  const audible = !opts.silent && !denied && (!s.muted || opts.force)
+  void (async () => {
+    // Before she has ever spoken, wait (briefly) until we know which voice she has, so the first words aren't in a
+    // different voice from the rest. After that, never wait.
+    if (audible && !locked && (state.voice === 'loading' || retrying)) await Promise.race([settled, new Promise((res) => setTimeout(res, 1200))])
+    if (my !== gen) return
+    if (!lines.length) return endReading(r, 'done')
+    if (audible && state.voice === 'claude' && tts) void playClaude(r, 0, my)
+    else if (audible && state.voice === 'device') void playDevice(r, 0, my)
+    else playSilent(r, 0, my)
+  })()
+  return {
+    lines,
+    done,
+    isPaused: () => r.paused,
+    pause() {
+      if (r.paused || live !== r) return
+      r.paused = true
+      r.heard += performance.now() - r.lineStart
+      if (r.mode === 'claude') void tts?.pause?.().catch(() => {})
+      else if (r.mode === 'device') speechSynthesis.pause()
+      set({ speaking: false })
+    },
+    resume() {
+      if (!r.paused || live !== r) return
+      r.paused = false
+      r.lineStart = performance.now()
+      if (r.mode === 'claude') {
+        void tts?.resume?.().catch(() => {})
+        set({ speaking: true })
+      } else if (r.mode === 'device') {
+        speechSynthesis.resume()
+        set({ speaking: true })
+      }
+    },
+    stop() {
+      if (live !== r) return
+      gen++
+      stopAll()
+      endReading(r, 'stopped')
+    },
+  }
+}
+
+/** A short sound of hers (a reaction): may cut off another short one, never a lesson or an answer. */
+function voiceShort(text: string) {
+  if (live && live.kind === 'long') return
+  read([{ id: 'm', text }], { kind: 'short' })
+}
+
+/**
+ * Show a line in her speech bubble and, unless muted, say it.
  * `force` speaks even when muted (a Play button). `murmur` may start with a little "Mm~" of hers.
  */
-export async function say(text: string, opts: { mood?: Mood; speak?: boolean; force?: boolean; murmur?: MurmurKind } = {}) {
+export async function say(text: string, opts: { mood?: Mood; speak?: boolean; force?: boolean; murmur?: MurmurKind } = {}): Promise<void> {
   set({ line: text, mood: opts.mood ?? 'gentle' })
   const s = getSettings()
   if (opts.speak === false || !state.voiceAvailable || (s.muted && !opts.force)) return
@@ -423,13 +608,20 @@ export async function say(text: string, opts: { mood?: Mood; speak?: boolean; fo
   if (!lines.length) return
   const pre = opts.murmur && s.murmurs && Math.random() < 0.6 ? [line(MURMUR_LINE[opts.murmur])] : []
   if (pre.length) set({ emote: { text: pre[0], at: Date.now() } })
-  await voiceOut([...pre, ...lines], pre.length > 0)
+  await read([...pre, ...lines].map((t, i) => ({ id: `s${i}`, text: t })), { force: opts.force }).done
 }
 
 export function stopSpeaking() {
-  gen++
-  stopAll()
-  set({ speaking: false })
+  if (live) {
+    const r = live
+    gen++
+    stopAll()
+    endReading(r, 'stopped')
+  } else {
+    gen++
+    stopAll()
+    set({ speaking: false })
+  }
 }
 
 export function setMuted(m: boolean) {
