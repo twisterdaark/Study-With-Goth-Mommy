@@ -1,4 +1,4 @@
-import { READY } from '../art'
+import { ART, READY, hasFull, rigOf } from '../art'
 import { describe, expect, it } from 'vitest'
 import { EXPRESSIONS } from '../face'
 import { GIRL_IDS } from '../girls'
@@ -43,13 +43,27 @@ describe('looks', () => {
     for (const e of Object.values(EXPRESSIONS)) expect(e.eyes).toBeTruthy()
   })
   it('places look anchors inside each picture', () => {
-    for (const r of [BUST, FULL]) {
+    const rigs = Object.values(ART).flatMap((a) => (a.full ? [a.bust, a.full] : [a.bust]))
+    for (const r of [BUST, FULL, ...rigs]) {
       for (const p of [r.look.c, r.look.lobe, r.look.pendant, r.look.clip]) {
         expect(p.x).toBeGreaterThan(0)
         expect(p.x).toBeLessThan(r.w)
         expect(p.y).toBeGreaterThan(0)
         expect(p.y).toBeLessThan(r.h)
       }
+    }
+  })
+  it('shows the close-up when a look has no full-body picture', () => {
+    for (const [id, a] of Object.entries(ART) as [keyof typeof ART, (typeof ART)[keyof typeof ART]][]) {
+      expect(hasFull(id)).toBe(!!a.full)
+      expect(rigOf(id, 'full')).toBe(a.full ?? a.bust)
+    }
+    expect(hasFull('goth')).toBe(true)
+  })
+  it('gives each plain look its own drawing, with no glasses drawn on top', () => {
+    for (const g of GIRL_IDS) {
+      expect(LOOKS[`${g}-plain`].art).toBe(`${g}-plain`)
+      expect(LOOKS[`${g}-plain`].extras).not.toContain('glasses')
     }
   })
 })

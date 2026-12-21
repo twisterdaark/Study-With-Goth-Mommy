@@ -5,7 +5,9 @@ import { useState } from 'react'
 import { CallMode, type MicStart, PhoneIcon, placeCall } from '../components/CallMode'
 import { Emote, SpeechBubble } from '../components/Companion'
 import { MommyRig } from '../components/MommyRig'
+import { hasFull } from '../lib/art'
 import { type Course, db, uid } from '../lib/db'
+import { useLook } from '../lib/looks'
 import { nameOf, useSettings } from '../lib/settings'
 import { say, stopSpeaking, useCompanion } from '../lib/voice'
 
@@ -13,6 +15,9 @@ import { say, stopSpeaking, useCompanion } from '../lib/voice'
 // she is big) in the top of a narrow pane. home.css sizes the figure from these (1000 / 744 and 680 / 600).
 const WIDE_VIEW = { x: 140, y: 0, w: 744, h: 1000 }
 const NARROW_VIEW = { x: 170, y: 0, w: 680, h: 600 }
+// The same shapes on the close-up picture, for a look that has no full-body picture yet.
+const BUST_WIDE = { x: 60, y: 50, w: 904, h: 1215 }
+const BUST_NARROW = { x: 100, y: 60, w: 824, h: 727 }
 
 /** When there is no course yet, the call is just a chat about whatever you want to study. */
 const ANYTHING: Course = {
@@ -46,6 +51,7 @@ export function HerStage({ narrow, course }: { narrow: boolean; course: Course |
   const s = useSettings()
   const c = useCompanion()
   const me = nameOf(s)
+  const full = hasFull(useLook().art)
   const about = course ?? ANYTHING
   // Loaded ahead, so the phone button can start the call (and the microphone) straight from the click.
   const materials = useLiveQuery(() => (course ? db.materials.where({ courseId: course.id }).sortBy('addedAt') : []), [course?.id])
@@ -54,7 +60,13 @@ export function HerStage({ narrow, course }: { narrow: boolean; course: Course |
   return (
     <aside className={`hs ${c.speaking ? 'speaking' : ''}`} aria-label={me}>
       <div className="hs-figure">
-        <MommyRig key={narrow ? 'n' : 'w'} rig="full" view={narrow ? NARROW_VIEW : WIDE_VIEW} className="hs-rig" label={`${me} (tap her)`} />
+        <MommyRig
+          key={narrow ? 'n' : 'w'}
+          rig={full ? 'full' : 'bust'}
+          view={full ? (narrow ? NARROW_VIEW : WIDE_VIEW) : narrow ? BUST_NARROW : BUST_WIDE}
+          className="hs-rig"
+          label={`${me} (tap her)`}
+        />
         <Emote className="full" />
         <button
           type="button"

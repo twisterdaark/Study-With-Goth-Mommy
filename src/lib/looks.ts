@@ -145,12 +145,11 @@ export const LOOKS: Record<LookId, Look> = {
   egirl: own('egirl', 'egirl', 'egirl', 'E-girl', KIKI_FACE),
   gyaru: own('gyaru', 'gyaru', 'gyaru', 'Gyaru', RINA_FACE),
   latina: own('latina', 'latina', 'latina', 'Latina', VALE_FACE),
-  // Plain: Mommy has her own plain drawing (cable-knit sweater, long skirt, glasses); the others wear their own
-  // outfit with reading glasses and a softer face.
+  // Plain: the same girl in her own plain drawing (everyday clothes, glasses drawn in), never a recolour.
   'goth-plain': own('goth-plain', 'goth', 'goth-plain', 'Plain', PLAIN_FACE('#b07476', ['#3a2a5c', '#a690d0']), [], true),
-  'egirl-plain': own('egirl-plain', 'egirl', 'egirl', 'Plain', KIKI_FACE, ['glasses'], true),
-  'gyaru-plain': own('gyaru-plain', 'gyaru', 'gyaru', 'Plain', RINA_FACE, ['glasses'], true),
-  'latina-plain': own('latina-plain', 'latina', 'latina', 'Plain', VALE_FACE, ['glasses'], true),
+  'egirl-plain': own('egirl-plain', 'egirl', 'egirl-plain', 'Plain', KIKI_FACE, [], true),
+  'gyaru-plain': own('gyaru-plain', 'gyaru', 'gyaru-plain', 'Plain', RINA_FACE, [], true),
+  'latina-plain': own('latina-plain', 'latina', 'latina-plain', 'Plain', VALE_FACE, [], true),
 }
 
 export const lookFor = (girl: GirlId, persona: Persona): Look => {
