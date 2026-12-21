@@ -97,15 +97,18 @@ const PLAIN_FACE = (lip: Hex, iris: [Hex, Hex]): FaceStyle => ({
   blushLines: false,
 })
 
+// Kiki's painted lips are a glossy rose pink (upper #c95e70, lower #d46677 with a lighter middle), her eyes violet into
+// pink. Her winged liner, lashes, blush lines and the little heart under her eye are painted already, so none of them
+// are drawn again over her open eyes or cheeks.
 const KIKI_FACE: FaceStyle = {
-  lipTop: '#b8456e',
-  lipLow: ['#b44a74', '#f08cb0', '#d0668e'],
-  sheen: 'rgba(255, 235, 245, 0.6)',
-  iris: ['#8a1a52', '#ff86bc'],
-  blush: [255, 120, 170],
-  lashes: true,
+  lipTop: '#c45a6c',
+  lipLow: ['#c4546a', '#e2808f', '#d0687a'],
+  sheen: 'rgba(255, 236, 240, 0.6)',
+  iris: ['#5c2266', '#f27cb6'],
+  blush: [236, 112, 128],
+  lashes: false,
   sparkle: false,
-  blushLines: true,
+  blushLines: false,
 }
 // Rina's painted lips are a glossy coral rose (upper #c65d52, lower #d87766), her eyes honey amber; her painted lashes
 // are already full, so none are drawn over her open eyes.
