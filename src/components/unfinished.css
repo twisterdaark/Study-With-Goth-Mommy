@@ -1,0 +1,50 @@
+/* ---------- unfinished practice sets and exams: carry on, or throw away ---------- */
+.uf { padding: 1rem 1.25rem 0.9rem; border-color: rgba(240, 182, 200, 0.26); }
+.uf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin-bottom: 0.45rem; padding-left: 0.6rem; }
+.uf-h { margin: 0; font-family: var(--display); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--rose); }
+.uf-count { min-width: 1.45rem; padding: 0 0.42rem; border-radius: 999px; font-size: 0.74rem; font-weight: 600; line-height: 1.4rem; text-align: center; font-variant-numeric: tabular-nums;
+  color: #fff; background: linear-gradient(180deg, #c84a74, #8f2148); border: 1px solid rgba(255, 200, 220, 0.3); box-shadow: 0 0 10px rgba(194, 59, 99, 0.35); }
+.uf-lead { flex: 1 1 100%; font-size: 0.84rem; color: var(--muted); }
+.uf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+
+.uf-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 2rem; align-items: center; gap: 0.45rem 0.75rem;
+  padding: 0.55rem 0.5rem 0.55rem 0.6rem; border-radius: 14px; border: 1px solid rgba(240, 182, 200, 0.14);
+  background: linear-gradient(90deg, rgba(194, 59, 99, 0.16), rgba(194, 59, 99, 0.03) 70%); box-shadow: inset 3px 0 0 #f07aa0;
+  animation: tab-in 0.35s var(--out) both; transition: background-color 0.25s, border-color 0.3s, transform 0.35s var(--spring); }
+.uf-row:hover { border-color: rgba(240, 182, 200, 0.3); background: linear-gradient(90deg, rgba(194, 59, 99, 0.24), rgba(194, 59, 99, 0.06) 70%); }
+.uf-row.is-exam { box-shadow: inset 3px 0 0 var(--flame); background: linear-gradient(90deg, rgba(255, 213, 143, 0.1), rgba(255, 213, 143, 0.02) 70%); border-color: rgba(255, 213, 143, 0.16); }
+.uf-row.is-exam:hover { border-color: rgba(255, 213, 143, 0.32); }
+
+/* how far: a ring like an in-progress lesson's */
+.uf-ring { --f: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; flex: none; font-size: 0.66rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--rose); box-shadow: 0 0 12px rgba(240, 122, 160, 0.3);
+  background: radial-gradient(closest-side, #22132b 76%, transparent 79% 100%), conic-gradient(#f07aa0 calc(var(--f) * 360deg), rgba(255, 255, 255, 0.14) 0); }
+.uf-row.is-exam .uf-ring { color: var(--flame); box-shadow: 0 0 12px rgba(255, 190, 120, 0.25);
+  background: radial-gradient(closest-side, #22132b 76%, transparent 79% 100%), conic-gradient(var(--flame) calc(var(--f) * 360deg), rgba(255, 255, 255, 0.14) 0); }
+
+.uf-text { display: flex; flex-direction: column; gap: 0.08rem; min-width: 0; }
+.uf-title { font-family: var(--serif); font-size: 1.14rem; font-weight: 600; line-height: 1.25; color: #fbeefe; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uf-title:hover { color: var(--rose); }
+.uf-meta { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+.uf-row.is-late .uf-meta { color: #ffc4a0; }
+.uf-go { flex: none; white-space: nowrap; }
+.uf-go > span[aria-hidden] { font-size: 0.72em; }
+.uf-x { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; color: var(--muted); }
+.uf-x:hover:not(:disabled) { color: var(--bad); background: rgba(238, 111, 140, 0.1); }
+/* "Discard?" takes its own line under the row */
+.uf-row > .confirm { grid-column: 1 / -1; justify-self: end; }
+
+@media (max-width: 560px) {
+  .uf { padding: 0.95rem 0.9rem 0.8rem; }
+  .uf-row { gap: 0.4rem 0.6rem; padding: 0.5rem 0.4rem 0.5rem 0.5rem; }
+  .uf-ring { width: 34px; height: 34px; font-size: 0.62rem; }
+  .uf-title { font-size: 1.06rem; }
+  .uf-meta { font-size: 0.78rem; }
+  .uf-go { padding: 0.32rem 0.7rem; }
+}
+@media (max-width: 380px) {
+  .uf-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .uf-go { grid-column: 2; justify-self: start; }
+  .uf-x { grid-column: 3; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .uf-row { animation: none; } }

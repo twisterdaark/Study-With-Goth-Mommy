@@ -12,6 +12,8 @@ export function ConfirmButton({
   yes = 'Yes',
   disabled,
   skip,
+  title,
+  label,
 }: {
   ask: string
   onConfirm: () => void | Promise<void>
@@ -21,6 +23,9 @@ export function ConfirmButton({
   disabled?: boolean
   /** When true, act straight away without asking. */
   skip?: boolean
+  /** Tooltip and accessible name, for a button that shows only an icon. */
+  title?: string
+  label?: string
 }) {
   const [asking, setAsking] = useState(false)
   if (asking)
@@ -42,7 +47,7 @@ export function ConfirmButton({
       </span>
     )
   return (
-    <button className={className} disabled={disabled} onClick={() => (skip ? onConfirm() : setAsking(true))}>
+    <button className={className} disabled={disabled} title={title} aria-label={label} onClick={() => (skip ? onConfirm() : setAsking(true))}>
       {children}
     </button>
   )
