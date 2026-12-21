@@ -96,13 +96,14 @@ const PLAIN_FACE = (lip: Hex, iris: [Hex, Hex]): FaceStyle => ({
 })
 // Plain: a soft knit cardigan over a plain top, glasses, natural brown hair, bare lips. Each girl keeps a hint of
 // herself (Mommy's darker brown, Kiki's warmer brown, Rina's light caramel and her tan).
-const plain = (girl: GirlId, o: { hair: Ramp; streak: Ramp; skin?: Hex; top: Ramp; knit: Ramp; lips: Ramp; iris: Ramp }): Look => ({
+const plain = (girl: GirlId, o: { hair?: Ramp; streak?: Ramp; skin?: Hex; top: Ramp; knit: Ramp; lips: Ramp; iris: Ramp }): Look => ({
   id: `${girl}-plain`,
   girl,
   plain: true,
   label: 'Plain',
   recolor: true,
-  hair: { ramp: o.hair, streak: o.streak, range: [0, 0.2, 0.8] },
+  // Her own hair unless the look says otherwise: recolouring by mask leaves dark patches at the edges.
+  hair: o.hair && o.streak ? { ramp: o.hair, streak: o.streak, range: [0, 0.2, 0.8] } : undefined,
   skin: o.skin,
   body: { ramp: o.top, range: [0, 0.14, 1] },
   lace: { ramp: o.knit, range: [0, 0.4, 0.6] },
@@ -170,11 +171,10 @@ export const LOOKS: Record<LookId, Look> = {
     },
     extras: ['hoops', 'goldHeart'],
   },
+  // Plain Mommy: her own black hair, a deep navy dress and charcoal sleeves (dark, so the shading still reads).
   'goth-plain': plain('goth', {
-    hair: ['#1c120c', '#4a3022', '#8a6648'],
-    streak: ['#3a2418', '#6a4630', '#a07c5c'],
-    top: ['#2a2c34', '#4c505c', '#7a7e8a'],
-    knit: ['#86807a', '#aaa39a', '#c2bbb0'],
+    top: ['#10131c', '#262d40', '#4e5874'],
+    knit: ['#1e1c22', '#3a3640', '#686270'],
     lips: ['#6a3436', '#b47a78', '#d8a4a0'],
     iris: ['#2a1a10', '#7a5434', '#c8a884'],
   }),

@@ -217,7 +217,8 @@ export function Overview() {
   useEffect(() => {
     const t = window.setTimeout(() => {
       const el = hereRow.current
-      if (!el) return
+      // On a narrow screen the Continue card at the top already takes you there; scrolling would hide it.
+      if (!el || window.innerWidth < 900) return
       const r = el.getBoundingClientRect()
       const dock = parseFloat(getComputedStyle(el).getPropertyValue('--dock-h')) || 0
       const bottom = window.innerHeight - dock - 20

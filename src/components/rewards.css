@@ -213,3 +213,13 @@ a.rw-meter.dock:hover { border-color: rgba(240, 182, 200, 0.5); transform: trans
   repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.016) 0 2px, transparent 2px 6px); }
 .sw-rose::before { background: radial-gradient(circle at 50% 55%, #c23b63 0 2.6px, transparent 3.2px), #fbeef2; }
 .sw-velvet::before { background: linear-gradient(135deg, #1f0b1e 45%, #f2cf7a); }
+
+/* In a lesson: on a narrow screen they sit just under the progress bar, over older writing (her newest writing and
+   questions are at the bottom); on a wide screen they go in the empty space in her column, off the board. */
+.is-teaching .rw-toasts { top: 58px; }
+.is-teaching .rw-pops { top: 62px; }
+@media (min-width: 900px) {
+  .is-teaching .rw-toasts, .is-teaching .rw-pops { top: auto; }
+  .is-teaching .rw-toasts { left: 55%; bottom: 230px; }
+  .is-teaching .rw-pops { bottom: 240px; right: 28px; }
+}
