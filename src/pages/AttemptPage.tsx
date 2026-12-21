@@ -1,0 +1,286 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { JobStatus, useJob } from '../components/Job'
+import { Markdown } from '../components/Markdown'
+import { QuestionCard } from '../components/QuestionCard'
+import { createAttempt, finishAttempt, gradeOne } from '../lib/attempts'
+import { type AnswerRecord, type Attempt, db, type Question, QUESTION_TYPE_LABELS } from '../lib/db'
+import { isWritten, letter, pct } from '../lib/grading'
+import { useSettings } from '../lib/settings'
+import { type CourseData, useCourse } from './CourseLayout'
+
+export function AttemptPage() {
+  const data = useCourse()
+  const { attemptId } = useParams()
+  const attempt = data.attempts.find((a) => a.id === attemptId)
+  const qmap = useMemo(() => new Map(data.questions.map((q) => [q.id, q])), [data.questions])
+  if (!attempt) return <p>Attempt not found.</p>
+  if (attempt.finishedAt) return <Results data={data} attempt={attempt} qmap={qmap} />
+  return <Runner key={attempt.id} data={data} attempt={attempt} qmap={qmap} />
+}
+
+function useCountdown(attempt: Attempt) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!attempt.timeLimit) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [attempt.timeLimit])
+  if (!attempt.timeLimit) return null
+  return Math.max(0, Math.round((attempt.startedAt + attempt.timeLimit * 1000 - now) / 1000))
+}
+
+function clock(s: number) {
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(sec).padStart(2, '0')}`
+}
+
+function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; qmap: Map<string, Question> }) {
+  const job = useJob()
+  const [answers, setAnswers] = useState<AnswerRecord[]>(attempt.answers)
+  const [i, setI] = useState(() => {
+    const first = attempt.answers.findIndex((a) => a.score == null)
+    return first < 0 ? 0 : first
+  })
+  const [flags, setFlags] = useState<Set<number>>(new Set())
+  const left = useCountdown(attempt)
+  const isExam = attempt.mode === 'exam'
+  const saveTimer = useRef<number | undefined>(undefined)
+  const submitted = useRef(false)
+
+  // Pick up grades written by gradeOne (practice) without clobbering typing.
+  useEffect(() => {
+    setAnswers((cur) => cur.map((a, k) => (attempt.answers[k]?.score != null ? attempt.answers[k] : a)))
+  }, [attempt.answers])
+
+  const update = (k: number, a: AnswerRecord) => {
+    const next = answers.map((x, j) => (j === k ? a : x))
+    setAnswers(next)
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => db.attempts.update(attempt.id, { answers: next }), 500)
+  }
+
+  const submit = () =>
+    job.run(isExam ? 'Marking your exam' : 'Wrapping up', async (opts) => {
+      window.clearTimeout(saveTimer.current)
+      const fresh = { ...attempt, answers }
+      await finishAttempt(fresh, qmap, data.course, data.materials, opts)
+    })
+
+  // Time's up: hand it in.
+  useEffect(() => {
+    if (left === 0 && !submitted.current) {
+      submitted.current = true
+      submit()
+    }
+  })
+
+  const q = qmap.get(attempt.questionIds[i])
+  const a = answers[i]
+  const answered = (x: AnswerRecord) => x.selected.length > 0 || x.text.trim().length > 0
+  const doneCount = answers.filter(answered).length
+
+  const check = () =>
+    job.run(q && isWritten(q) ? 'Marking your answer' : 'Checking', async (opts) => {
+      window.clearTimeout(saveTimer.current)
+      await db.attempts.update(attempt.id, { answers })
+      await gradeOne({ ...attempt, answers }, i, q!, data.course, data.materials, opts)
+    })
+
+  return (
+    <div className="stack runner">
+      <div className="row wrap sticky">
+        <strong className="grow">{attempt.title}</strong>
+        <span className="muted">
+          {doneCount}/{answers.length} answered
+        </span>
+        {left != null && <span className={`timer ${left < 300 ? 'low' : ''}`}>⏳ {clock(left)}</span>}
+        <button
+          onClick={() => {
+            const missing = answers.length - doneCount
+            if (missing && !confirm(`${missing} question(s) unanswered. Submit anyway?`)) return
+            submitted.current = true
+            submit()
+          }}
+          disabled={job.busy}
+        >
+          {isExam ? 'Submit exam' : 'Finish'}
+        </button>
+      </div>
+      <JobStatus job={job} />
+
+      <nav className="qnav" aria-label="Questions">
+        {answers.map((x, k) => (
+          <button
+            key={k}
+            className={[k === i && 'current', answered(x) && 'done', flags.has(k) && 'flag', !isExam && x.score != null && (x.score >= 0.999 ? 'good' : 'bad')]
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => setI(k)}
+          >
+            {k + 1}
+          </button>
+        ))}
+      </nav>
+
+      {q ? (
+        <QuestionCard
+          question={q}
+          number={i + 1}
+          answer={a}
+          onChange={(x) => update(i, x)}
+          revealed={!isExam && a.score != null}
+          onStar={() => db.questions.update(q.id, { starred: !q.starred })}
+        />
+      ) : (
+        <p className="muted">This question was deleted from the bank.</p>
+      )}
+
+      <div className="row">
+        <button className="secondary" disabled={i === 0} onClick={() => setI(i - 1)}>
+          ‹ Back
+        </button>
+        {isExam && (
+          <button
+            className="ghost"
+            onClick={() => {
+              const f = new Set(flags)
+              if (f.has(i)) f.delete(i)
+              else f.add(i)
+              setFlags(f)
+            }}
+          >
+            {flags.has(i) ? 'Unflag' : 'Flag for review'}
+          </button>
+        )}
+        <span className="grow" />
+        {!isExam && q && a.score == null && (
+          <button onClick={check} disabled={job.busy || !answered(a)}>
+            {isWritten(q) ? 'Mark my answer' : 'Check'}
+          </button>
+        )}
+        <button className={!isExam && a.score == null ? 'secondary' : ''} disabled={i === answers.length - 1} onClick={() => setI(i + 1)}>
+          Next ›
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; qmap: Map<string, Question> }) {
+  const job = useJob()
+  const nav = useNavigate()
+  const settings = useSettings()
+  const ungraded = attempt.answers.some((a) => a.score == null)
+  const [onlyMissed, setOnlyMissed] = useState(false)
+
+  const byType = new Map<string, { n: number; sum: number }>()
+  const byUnit = new Map<string, { n: number; sum: number }>()
+  attempt.answers.forEach((a) => {
+    const q = qmap.get(a.questionId)
+    if (!q || a.score == null) return
+    const t = byType.get(q.type) ?? { n: 0, sum: 0 }
+    byType.set(q.type, { n: t.n + 1, sum: t.sum + a.score })
+    const uk = q.unitId ?? ''
+    const u = byUnit.get(uk) ?? { n: 0, sum: 0 }
+    byUnit.set(uk, { n: u.n + 1, sum: u.sum + a.score })
+  })
+  const missed = attempt.answers.filter((a) => a.score != null && a.score < 0.7).map((a) => a.questionId).filter((id) => qmap.has(id))
+  const s = attempt.score
+  const mood =
+    s == null
+      ? ''
+      : settings.persona === 'goth'
+        ? s >= 0.9
+          ? 'Look at you. Mommy is so proud, darling.'
+          : s >= 0.7
+            ? 'Good work, little one. Let’s polish the rough edges.'
+            : 'Shh, it’s alright. Every mistake here is one you won’t make on the real thing.'
+        : ''
+
+  return (
+    <div className="stack">
+      <JobStatus job={job} />
+      <section className="card score">
+        <div>
+          <div className="big">{pct(s)}</div>
+          {s != null && attempt.mode === 'exam' && <div className="grade">{letter(s)}</div>}
+        </div>
+        <div className="grow stack">
+          <h2>{attempt.title}</h2>
+          {mood && <p className="mood">{mood}</p>}
+          <div className="row wrap small">
+            {[...byType].map(([t, v]) => (
+              <span key={t} className="tag">
+                {QUESTION_TYPE_LABELS[t as Question['type']]}: {pct(v.sum / v.n)}
+              </span>
+            ))}
+          </div>
+          <div className="row wrap small">
+            {[...byUnit].map(([u, v]) => {
+              const idx = data.units.findIndex((x) => x.id === u)
+              return (
+                <span key={u} className="tag faint">
+                  {idx >= 0 ? `Unit ${idx + 1}` : 'General'}: {pct(v.sum / v.n)}
+                </span>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {attempt.summary && (
+        <section className="card">
+          <h3>Feedback on your written answers</h3>
+          <Markdown>{attempt.summary}</Markdown>
+        </section>
+      )}
+
+      <div className="row wrap">
+        {ungraded && (
+          <button
+            onClick={() =>
+              job.run('Marking written answers', (opts) => finishAttempt(attempt, qmap, data.course, data.materials, opts))
+            }
+            disabled={job.busy}
+          >
+            Grade remaining answers
+          </button>
+        )}
+        {missed.length > 0 && (
+          <button
+            onClick={async () => {
+              const id = await createAttempt(data.course.id, 'practice', `Redo missed: ${attempt.title}`, missed)
+              nav(`/c/${data.course.id}/attempt/${id}`)
+            }}
+          >
+            Practise the {missed.length} I missed
+          </button>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={onlyMissed} onChange={(e) => setOnlyMissed(e.target.checked)} /> Show only missed
+        </label>
+        <span className="grow" />
+        <Link to={`/c/${data.course.id}/${attempt.mode === 'exam' ? 'exams' : 'practice'}`}>Back</Link>
+      </div>
+
+      {attempt.answers.map((a, k) => {
+        const q = qmap.get(a.questionId)
+        if (!q) return null
+        if (onlyMissed && (a.score == null || a.score >= 0.7)) return null
+        return (
+          <QuestionCard
+            key={a.questionId}
+            question={q}
+            number={k + 1}
+            answer={a}
+            revealed
+            onStar={() => db.questions.update(q.id, { starred: !q.starred })}
+          />
+        )
+      })}
+    </div>
+  )
+}

@@ -1,0 +1,97 @@
+import { gradeWritten, type RunOptions } from './ai'
+import { type Attempt, type Course, db, type Material, type Question, uid } from './db'
+import { attemptScore, emptyAnswer, isWritten, scoreChoice } from './grading'
+
+export async function createAttempt(
+  courseId: string,
+  mode: Attempt['mode'],
+  title: string,
+  questionIds: string[],
+  timeLimit = 0,
+): Promise<string> {
+  const id = uid()
+  await db.attempts.add({
+    id,
+    courseId,
+    mode,
+    title,
+    questionIds,
+    answers: questionIds.map(emptyAnswer),
+    timeLimit,
+    startedAt: Date.now(),
+    finishedAt: null,
+    score: null,
+    summary: '',
+  })
+  return id
+}
+
+/** Grades choice answers locally and written ones with Claude, then closes the attempt. */
+export async function finishAttempt(
+  attempt: Attempt,
+  questions: Map<string, Question>,
+  course: Course,
+  materials: Material[],
+  opts?: RunOptions,
+) {
+  const answers = attempt.answers.map((a) => {
+    const q = questions.get(a.questionId)
+    if (!q || isWritten(q)) return a
+    return { ...a, score: scoreChoice(q, a.selected) }
+  })
+  // Save choice grades first so a failed grading call doesn't lose them.
+  await db.attempts.update(attempt.id, { answers, finishedAt: attempt.finishedAt ?? Date.now() })
+
+  const written = answers
+    .filter((a) => a.score == null)
+    .map((a) => ({ question: questions.get(a.questionId)!, answer: a.text }))
+    .filter((w) => w.question)
+  let summary = attempt.summary
+  if (written.length) {
+    const blanks = written.filter((w) => !w.answer.trim())
+    const toGrade = written.filter((w) => w.answer.trim())
+    const byId = new Map<string, { score: number; feedback: string }>()
+    blanks.forEach((w) => byId.set(w.question.id, { score: 0, feedback: 'Left blank.' }))
+    if (toGrade.length) {
+      const res = await gradeWritten(course, materials, toGrade, opts)
+      res.results.forEach((r) =>
+        byId.set(r.questionId, { score: Math.min(100, Math.max(0, r.score)) / 100, feedback: r.feedback }),
+      )
+      summary = res.summary
+    }
+    for (const a of answers) {
+      const g = byId.get(a.questionId)
+      if (g && a.score == null) {
+        a.score = g.score
+        a.feedback = g.feedback
+      }
+    }
+  }
+  await db.attempts.update(attempt.id, { answers, score: attemptScore(answers), summary })
+}
+
+/** Grades a single answer during practice (instant feedback). */
+export async function gradeOne(
+  attempt: Attempt,
+  index: number,
+  q: Question,
+  course: Course,
+  materials: Material[],
+  opts?: RunOptions,
+) {
+  const a = { ...attempt.answers[index] }
+  if (!isWritten(q)) {
+    a.score = scoreChoice(q, a.selected)
+  } else if (!a.text.trim()) {
+    a.score = 0
+    a.feedback = 'Left blank.'
+  } else {
+    const res = await gradeWritten(course, materials, [{ question: q, answer: a.text }], opts)
+    const r = res.results[0]
+    a.score = r ? Math.min(100, Math.max(0, r.score)) / 100 : 0
+    a.feedback = r?.feedback ?? ''
+  }
+  const fresh = (await db.attempts.get(attempt.id))!
+  const answers = fresh.answers.map((x, i) => (i === index ? a : x))
+  await db.attempts.update(attempt.id, { answers })
+}

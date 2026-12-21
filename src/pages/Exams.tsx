@@ -1,0 +1,32 @@
+import { Link } from 'react-router-dom'
+import { AttemptList } from '../components/AttemptList'
+import { type Preset, SessionSetup } from '../components/SessionSetup'
+import { useCourse } from './CourseLayout'
+
+const PRESETS: Preset[] = [
+  { label: 'Quick quiz · 10 MCQ · 15 min', count: 10, minutes: 15, types: ['mcq', 'truefalse'] },
+  { label: 'Unit test · 20 mixed · 45 min', count: 20, minutes: 45, types: ['mcq', 'multi', 'truefalse', 'short'] },
+  { label: 'Midterm · 30 mixed + essays · 90 min', count: 30, minutes: 90, types: ['mcq', 'multi', 'truefalse', 'short', 'essay'] },
+  { label: 'Final · 45 mixed + essays · 150 min', count: 45, minutes: 150, types: ['mcq', 'multi', 'truefalse', 'short', 'essay'] },
+  { label: 'Essay paper · 3 essays · 90 min', count: 3, minutes: 90, types: ['essay'] },
+]
+
+export function Exams() {
+  const data = useCourse()
+  if (!data.units.length)
+    return (
+      <p>
+        Build the <Link to={`/c/${data.course.id}`}>units and lessons</Link> first.
+      </p>
+    )
+  return (
+    <div className="stack">
+      <p className="muted">
+        Exams run like the real thing: timed, no answers until you submit, then everything is graded at once (essays and short
+        answers by Claude against a rubric).
+      </p>
+      <SessionSetup data={data} mode="exam" presets={PRESETS} />
+      <AttemptList data={data} mode="exam" />
+    </div>
+  )
+}

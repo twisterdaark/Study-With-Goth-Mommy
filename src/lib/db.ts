@@ -1,0 +1,163 @@
+import Dexie, { type EntityTable } from 'dexie'
+
+export type QuestionType = 'mcq' | 'multi' | 'truefalse' | 'short' | 'essay'
+export type Difficulty = 'easy' | 'medium' | 'hard'
+
+export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  mcq: 'Multiple choice',
+  multi: 'Select all that apply',
+  truefalse: 'True / False',
+  short: 'Short answer',
+  essay: 'Essay',
+}
+
+export interface Course {
+  id: string
+  name: string
+  description: string
+  overview: string
+  createdAt: number
+  updatedAt: number
+}
+
+/** A file or pasted text the student gave us. */
+export interface Material {
+  id: string
+  courseId: string
+  name: string
+  /** pdf and image are sent to Claude as-is; text was extracted in the browser. */
+  kind: 'pdf' | 'image' | 'text'
+  mediaType: string
+  /** base64 for pdf/image, plain text for text */
+  data: string
+  bytes: number
+  included: boolean
+  addedAt: number
+}
+
+export interface Unit {
+  id: string
+  courseId: string
+  order: number
+  title: string
+  summary: string
+  objectives: string[]
+}
+
+export interface KeyTerm {
+  term: string
+  definition: string
+}
+
+export interface Lesson {
+  id: string
+  courseId: string
+  unitId: string
+  order: number
+  title: string
+  summary: string
+  /** Markdown; empty until the lesson is generated. */
+  content: string
+  keyTerms: KeyTerm[]
+  generatedAt: number | null
+  completedAt: number | null
+}
+
+export interface Question {
+  id: string
+  courseId: string
+  unitId: string | null
+  lessonId: string | null
+  type: QuestionType
+  difficulty: Difficulty
+  prompt: string
+  /** Options for mcq / multi / truefalse. */
+  choices: string[]
+  /** Indexes into choices that are correct. */
+  correct: number[]
+  explanation: string
+  /** For short / essay: what a full-marks answer covers. */
+  modelAnswer: string
+  rubric: string[]
+  source: 'bank' | 'lesson' | 'exam'
+  starred: boolean
+  createdAt: number
+}
+
+export interface AnswerRecord {
+  questionId: string
+  /** Chosen indexes for choice questions. */
+  selected: number[]
+  /** Written answer for short / essay. */
+  text: string
+  /** 0..1, null until graded. */
+  score: number | null
+  feedback: string
+}
+
+export interface Attempt {
+  id: string
+  courseId: string
+  mode: 'practice' | 'exam'
+  title: string
+  questionIds: string[]
+  answers: AnswerRecord[]
+  /** Seconds; 0 = untimed. */
+  timeLimit: number
+  startedAt: number
+  finishedAt: number | null
+  /** 0..1 overall, null until finished and graded. */
+  score: number | null
+  summary: string
+}
+
+export interface ChatMessage {
+  id: string
+  courseId: string
+  role: 'user' | 'assistant'
+  text: string
+  createdAt: number
+}
+
+class StudyDB extends Dexie {
+  courses!: EntityTable<Course, 'id'>
+  materials!: EntityTable<Material, 'id'>
+  units!: EntityTable<Unit, 'id'>
+  lessons!: EntityTable<Lesson, 'id'>
+  questions!: EntityTable<Question, 'id'>
+  attempts!: EntityTable<Attempt, 'id'>
+  chats!: EntityTable<ChatMessage, 'id'>
+
+  constructor() {
+    super('study-with-goth-mommy')
+    this.version(1).stores({
+      courses: 'id, updatedAt',
+      materials: 'id, courseId',
+      units: 'id, courseId, order',
+      lessons: 'id, courseId, unitId, order',
+      questions: 'id, courseId, unitId, lessonId, type',
+      attempts: 'id, courseId, startedAt',
+      chats: 'id, courseId, createdAt',
+    })
+  }
+}
+
+export const db = new StudyDB()
+
+export const uid = () => crypto.randomUUID()
+
+export async function touchCourse(courseId: string) {
+  await db.courses.update(courseId, { updatedAt: Date.now() })
+}
+
+export async function deleteCourse(courseId: string) {
+  await db.transaction('rw', [db.courses, db.materials, db.units, db.lessons, db.questions, db.attempts, db.chats], async () => {
+    await db.materials.where({ courseId }).delete()
+    await db.units.where({ courseId }).delete()
+    await db.lessons.where({ courseId }).delete()
+    await db.questions.where({ courseId }).delete()
+    await db.attempts.where({ courseId }).delete()
+    await db.chats.where({ courseId }).delete()
+    await db.courses.delete(courseId)
+  })
+}

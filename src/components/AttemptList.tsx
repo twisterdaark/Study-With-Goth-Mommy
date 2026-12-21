@@ -1,0 +1,31 @@
+import { Link } from 'react-router-dom'
+import { type Attempt, db } from '../lib/db'
+import { letter, pct } from '../lib/grading'
+import type { CourseData } from '../pages/CourseLayout'
+
+export function AttemptList({ data, mode }: { data: CourseData; mode: Attempt['mode'] }) {
+  const list = data.attempts.filter((a) => a.mode === mode).reverse()
+  if (!list.length) return null
+  return (
+    <section className="card">
+      <h2>{mode === 'exam' ? 'Past exams' : 'Past practice'}</h2>
+      <ul className="list">
+        {list.map((a) => (
+          <li key={a.id} className="row">
+            <Link className="grow" to={`/c/${data.course.id}/attempt/${a.id}`}>
+              {a.title}
+            </Link>
+            <span className="muted small">{new Date(a.startedAt).toLocaleDateString()}</span>
+            <span className="muted small">{a.questionIds.length} q</span>
+            <strong>
+              {a.finishedAt ? (a.score != null ? `${pct(a.score)}${mode === 'exam' ? ` (${letter(a.score)})` : ''}` : 'grading…') : 'in progress'}
+            </strong>
+            <button className="ghost danger small" onClick={() => confirm('Delete this attempt?') && db.attempts.delete(a.id)}>
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
