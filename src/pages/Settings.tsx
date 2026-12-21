@@ -7,6 +7,7 @@ import { inClaude } from '../lib/claude'
 import { GIRLS, VOICES } from '../lib/girls'
 import { line } from '../lib/lines'
 import { type Effort, MODELS, nameOf, saveSettings, useSettings, voiceOf } from '../lib/settings'
+import { NOISES } from '../lib/noise'
 import { sfx, syncAmbience } from '../lib/sfx'
 import { chooseDeviceVoice, deviceVoiceChoices, deviceVoiceReport, say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 
@@ -154,6 +155,16 @@ export function SettingsPage() {
             setLiveRate(v)
           }}
         />
+        {companion.voice === 'device' ? (
+          <Slider label="Her voice volume" value={s.voiceVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => saveSettings({ voiceVolume: v })} />
+        ) : (
+          companion.voice === 'claude' && (
+            <p className="muted small">
+              <strong>Her volume:</strong> Claude plays her voice itself, outside the app, so no slider in here can change it.
+              Turn her up or down with your computer's volume. The sliders under Sounds set everything else.
+            </p>
+          )
+        )}
         <div className="row">
           <button
             disabled={!companion.voiceAvailable}
@@ -177,17 +188,35 @@ export function SettingsPage() {
 
       <section className="card stack">
         <h2>Sounds</h2>
+        <Slider label="Master volume" value={s.masterVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => saveSettings({ masterVolume: v })} />
+        <h3 className="sub">Study sounds</h3>
+        <p className="muted small">Background sound to help you focus. It plays on every page until you turn it off.</p>
+        <div className="noise-picks" role="radiogroup" aria-label="Study sounds">
+          {NOISES.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              role="radio"
+              aria-checked={s.noise === n.id}
+              className={`noise-pick ${s.noise === n.id ? 'on' : ''}`}
+              onClick={() => saveSettings({ noise: n.id })}
+              data-sfx="soft"
+            >
+              <span className="noise-icon" aria-hidden>
+                {n.icon}
+              </span>
+              <span>{n.label}</span>
+              {s.noise === n.id && n.id !== 'off' && <span className="eq" aria-hidden><i /><i /><i /></span>}
+            </button>
+          ))}
+        </div>
+        {s.noise !== 'off' && (
+          <Slider label="Study sound volume" value={s.noiseVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => saveSettings({ noiseVolume: v })} />
+        )}
+        <h3 className="sub">Effects and room</h3>
         <Toggle checked={s.uiSounds} onChange={(on) => saveSettings({ uiSounds: on })} label="Button and page sounds" note="Soft clicks, chimes and page turns." />
         {s.uiSounds && (
-          <Slider
-            label="Sound volume"
-            value={s.sfxVolume}
-            min={0}
-            max={1}
-            step={0.05}
-            format={pct}
-            onChange={(v) => saveSettings({ sfxVolume: v })}
-          />
+          <Slider label="Effects volume" value={s.sfxVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => saveSettings({ sfxVolume: v })} />
         )}
         <Toggle
           checked={s.ambience}
@@ -199,15 +228,7 @@ export function SettingsPage() {
           note="Rain, a crackling fire, wind, an organ… to match the room you picked."
         />
         {s.ambience && (
-          <Slider
-            label="Ambience volume"
-            value={s.ambienceVolume}
-            min={0}
-            max={1}
-            step={0.05}
-            format={pct}
-            onChange={(v) => saveSettings({ ambienceVolume: v })}
-          />
+          <Slider label="Ambience volume" value={s.ambienceVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => saveSettings({ ambienceVolume: v })} />
         )}
       </section>
 

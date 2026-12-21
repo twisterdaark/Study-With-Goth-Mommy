@@ -6,7 +6,8 @@ import { Scene } from './components/Scene'
 import { inClaude } from './lib/claude'
 import { installRipples, useMedia } from './lib/motion'
 import { useSettings } from './lib/settings'
-import { installUiSounds, syncAmbience } from './lib/sfx'
+import { installUiSounds, syncAmbience, syncMasterVolume } from './lib/sfx'
+import { syncNoise } from './lib/noise'
 import { startSync, useSyncStatus } from './lib/sync'
 import { line } from './lib/lines'
 import { say } from './lib/voice'
@@ -59,6 +60,12 @@ function Shell() {
   useEffect(() => {
     syncAmbience()
   }, [settings.ambience, settings.ambienceVolume, settings.scene])
+  useEffect(() => {
+    syncNoise()
+  }, [settings.noise, settings.noiseVolume])
+  useEffect(() => {
+    syncMasterVolume()
+  }, [settings.masterVolume])
   // Course pages animate their own tabs, so the page fade is keyed on the top level of the path only.
   const section = loc.pathname.split('/').slice(0, 3).join('/')
   return (

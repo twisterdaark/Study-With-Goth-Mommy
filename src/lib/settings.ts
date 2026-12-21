@@ -38,13 +38,21 @@ export interface Settings {
   /** Background sounds of the chosen study area. */
   ambience: boolean
   ambienceVolume: number
+  /** Everything the app plays itself (effects, room, study sounds, the device voice). */
+  masterVolume: number
+  /** Her voice when it is the device's own voice (Claude plays its voice itself). */
+  voiceVolume: number
+  /** Background sound to help you focus, and its volume. */
+  noise: NoiseId
+  noiseVolume: number
   /** Which study area is shown behind everything. */
   scene: SceneId
   /** Let Mommy move (breathing, swaying). Off keeps her still apart from blinking and talking. */
   animateMommy: boolean
 }
 
-export type SceneId = 'library' | 'cathedral' | 'attic' | 'graveyard' | 'parlour'
+export type SceneId = 'library' | 'cathedral' | 'attic' | 'graveyard' | 'parlour' | 'beach'
+export type NoiseId = 'off' | 'rain' | 'storm' | 'ocean' | 'stream' | 'fire' | 'forest' | 'wind' | 'lofi' | 'brown' | 'pink' | 'white' | 'fan'
 
 export const MODELS: { id: string; label: string; note: string }[] = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'Best quality (default)' },
@@ -73,6 +81,10 @@ const DEFAULTS: Settings = {
   sfxVolume: 0.6,
   ambience: false,
   ambienceVolume: 0.5,
+  masterVolume: 1,
+  voiceVolume: 1,
+  noise: 'off',
+  noiseVolume: 0.5,
   scene: 'library',
   animateMommy: true,
 }

@@ -11,7 +11,7 @@ function ac(): AudioContext | null {
     const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     ctx = new C()
     master = ctx.createGain()
-    master.gain.value = 1
+    master.gain.value = getSettings().masterVolume
     master.connect(ctx.destination)
   } catch {
     ctx = null
@@ -24,8 +24,24 @@ export function unlockAudio() {
   const c = ac()
   if (!c) return
   if (c.state === 'suspended') void c.resume().catch(() => {})
-  unlocked = true
-  syncAmbience()
+  if (!unlocked) {
+    unlocked = true
+    syncAmbience()
+    unlockListeners.forEach((f) => f())
+  }
+}
+const unlockListeners: (() => void)[] = []
+/** For other sound makers (study sounds): the audio graph, once a click has unlocked it. */
+export function audioOut(): { ctx: AudioContext; master: GainNode } | null {
+  const c = ac()
+  return c && master && unlocked ? { ctx: c, master } : null
+}
+export function onAudioUnlocked(f: () => void) {
+  unlockListeners.push(f)
+}
+/** Follow the master volume slider. */
+export function syncMasterVolume() {
+  if (ctx && master) master.gain.setTargetAtTime(getSettings().masterVolume, ctx.currentTime, 0.08)
 }
 
 const vol = () => (getSettings().uiSounds ? getSettings().sfxVolume : 0)

@@ -159,12 +159,17 @@ async function loadTts() {
 }
 /** Settles once the voice source is known (the first load, and the second ask after the first click). */
 let settled: Promise<void> = loadTts()
+let retrying = false
 // Ask once more after the first click: some windows only offer the voice after the page has been used.
 if (typeof window !== 'undefined') {
   window.addEventListener(
     'pointerdown',
     () => {
-      if (state.voice !== 'claude') settled = loadTts()
+      if (state.voice === 'claude') return
+      retrying = true
+      settled = loadTts().finally(() => {
+        retrying = false
+      })
     },
     { once: true, capture: true },
   )
@@ -270,6 +275,7 @@ async function speakDevice(lines: string[], my: number): Promise<void> {
       u.voice = voice
       u.lang = voice.lang
       u.pitch = GIRLS[s.girl].pitch
+      u.volume = Math.max(0, Math.min(1, s.voiceVolume * s.masterVolume))
       u.rate = Math.max(0.6, Math.min(1.4, s.rate * 0.95))
       lip.devText = lines[i]
       lip.devChar = 0
@@ -344,10 +350,16 @@ export function murmur(kind: MurmurKind | LineKey, mood?: Mood, opts: { speak?: 
   const text = line((MURMUR_LINE as Record<string, LineKey>)[kind] ?? (kind as LineKey))
   set({ emote: { text, at: Date.now() }, ...(mood ? { mood } : {}) })
   const s = getSettings()
-  if (opts.speak === false || !s.murmurs || s.muted || state.speaking || !state.voiceAvailable) return
-  void voiceOut([text])
+  // A little sound may cut off another little sound (so taps feel instant), never a lesson or an answer.
+  if (opts.speak === false || !s.murmurs || s.muted || (state.speaking && speakingKind === 'long') || !state.voiceAvailable) return
+  // Taps in quick succession: the words still pop up, but she only says one every second or so.
+  const now = performance.now()
+  if (now - lastShort < 900) return
+  lastShort = now
+  void voiceOut([text], false, 'short')
 }
 
+let lastShort = 0
 const pokeTimes: number[] = []
 /** She reacts when you click or tap her. Poke her too often and she tells you off. */
 export function poke(where: 'head' | 'body' | 'hand') {
@@ -364,10 +376,13 @@ export function poke(where: 'head' | 'body' | 'hand') {
   murmur(where === 'head' ? 'pokeHead' : where === 'hand' ? 'pokeHand' : 'pokeBody', pick(moods))
 }
 
-async function voiceOut(lines: string[], gap = false) {
+let speakingKind: 'short' | 'long' | null = null
+async function voiceOut(lines: string[], gap = false, kind: 'short' | 'long' = 'long') {
   const my = ++gen
-  // Wait until we know which voice she has, so the first words aren't in a different voice from the rest.
-  await Promise.race([settled, new Promise((r) => setTimeout(r, 2500))])
+  speakingKind = kind
+  // Before she has ever spoken, wait (briefly) until we know which voice she has, so the first words aren't in a
+  // different voice from the rest. After that, never wait.
+  if (!locked && (state.voice === 'loading' || retrying)) await Promise.race([settled, new Promise((r) => setTimeout(r, 1200))])
   if (my !== gen || denied) return
   const s = getSettings()
   lip.lines = lines
