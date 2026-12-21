@@ -107,14 +107,16 @@ const KIKI_FACE: FaceStyle = {
   sparkle: false,
   blushLines: true,
 }
+// Rina's painted lips are a glossy coral rose (upper #c65d52, lower #d87766), her eyes honey amber; her painted lashes
+// are already full, so none are drawn over her open eyes.
 const RINA_FACE: FaceStyle = {
-  lipTop: '#c0606a',
-  lipLow: ['#c0626e', '#f4a4ae', '#dc808c'],
-  sheen: 'rgba(255, 250, 250, 0.7)',
+  lipTop: '#c25a4f',
+  lipLow: ['#b65649', '#e08270', '#cf6f5d'],
+  sheen: 'rgba(255, 232, 222, 0.6)',
   iris: ['#5a2a06', '#e8a040'],
-  blush: [255, 140, 150],
-  lashes: true,
-  sparkle: true,
+  blush: [250, 128, 130],
+  lashes: false,
+  sparkle: false,
   blushLines: false,
 }
 const VALE_FACE: FaceStyle = {
