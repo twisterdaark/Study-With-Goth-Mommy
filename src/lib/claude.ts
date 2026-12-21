@@ -25,11 +25,17 @@ export interface TtsLine {
   text: string
   voice?: string
   rate?: number
+  language?: string
+  gapBeforeMs?: number
+  id?: string
 }
 export interface Tts {
-  speak(text: string | TtsLine[], opts?: { voice?: string; rate?: number }): Promise<void>
-  stop(): void
-  onState(cb: (s: { state: string; reason?: string }) => void): void
+  speak(text: string | TtsLine[], opts?: { voice?: string; rate?: number; language?: string }): Promise<{ playedMs: number }>
+  stop(): Promise<void>
+  onState(cb: (s: { state: string; reason?: string }) => void): () => void
+  onLine?(cb: (e: { line: number; id?: string }) => void): () => void
+  onPosition?(cb: (e: { ms: number; line: number; id?: string }) => void): () => void
+  setRate?(r: number): Promise<void>
 }
 export interface Dictation {
   start(): Promise<void>
@@ -97,6 +103,18 @@ export function use<T>(name: string): Promise<T | null> {
       (window.claude!.use as (n: string) => Promise<unknown>)(name).catch(() => null),
     )
   return cache.get(name) as Promise<T | null>
+}
+
+/** Like `use`, but asks again if an earlier ask came back empty (a capability can light up after a reload of the frame). */
+export function useAgain<T>(name: string): Promise<T | null> {
+  if (!inClaude) return Promise.resolve(null)
+  const prev = cache.get(name) as Promise<T | null> | undefined
+  if (!prev) return use<T>(name)
+  return prev.then((v) => {
+    if (v) return v
+    cache.delete(name)
+    return use<T>(name)
+  })
 }
 
 export const getSample = () => use<SampleFn>('sample')

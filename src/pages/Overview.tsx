@@ -85,9 +85,12 @@ export function Overview() {
         <section className="card stack">
           <h2>Build the course</h2>
           {materials.length === 0 ? (
-            <p>
-              Start by <Link to={`/c/${course.id}/materials`}>adding your materials</Link>.
-            </p>
+            <div className="stack">
+              <p className="muted">First, give me your lecture slides, readings and notes.</p>
+              <Link className="btn self-start" to={`/c/${course.id}/materials`}>
+                Add your materials <span aria-hidden>›</span>
+              </Link>
+            </div>
           ) : (
             <>
               <p className="muted">
@@ -140,7 +143,9 @@ export function Overview() {
                   .filter((l) => l.unitId === u.id)
                   .map((l) => (
                     <li key={l.id}>
-                      <Link to={`/c/${course.id}/lesson/${l.id}`}>{l.title}</Link>
+                      <Link className="lesson-link" to={`/c/${course.id}/lesson/${l.id}`}>
+                        {l.title}
+                      </Link>
                       {l.completedAt ? (
                         <span className="tag good">studied</span>
                       ) : l.generatedAt ? (

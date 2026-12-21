@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { type Attempt, type Course, db, type Lesson, type Material, type Question, type Unit } from '../lib/db'
 
 export interface CourseData {
@@ -15,8 +16,40 @@ export function useCourse() {
   return useOutletContext<CourseData>()
 }
 
+/** The course's tab strip, with a pill that slides to the open tab. */
+function Tabs({ tabs, courseId }: { tabs: [string, string][]; courseId: string }) {
+  const nav = useRef<HTMLElement>(null)
+  const loc = useLocation()
+  const [ink, setInk] = useState<{ left: number; width: number } | null>(null)
+  const labels = tabs.map((t) => t[1]).join()
+  useLayoutEffect(() => {
+    const place = () => {
+      const n = nav.current
+      const a = n?.querySelector<HTMLElement>('a.active')
+      if (!n || !a) return setInk(null)
+      setInk({ left: a.offsetLeft, width: a.offsetWidth })
+      const target = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2
+      n.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [loc.pathname, labels])
+  return (
+    <nav className="tabs" ref={nav}>
+      {ink && <span className="tab-ink" style={{ transform: `translateX(${ink.left}px)`, width: ink.width }} aria-hidden />}
+      {tabs.map(([to, label]) => (
+        <NavLink key={to} to={to ? `/c/${courseId}/${to}` : `/c/${courseId}`} end data-sfx="page">
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
 export function CourseLayout() {
   const { courseId = '' } = useParams()
+  const loc = useLocation()
   const data = useLiveQuery(async () => {
     const course = await db.courses.get(courseId)
     if (!course) return null
@@ -45,15 +78,12 @@ export function CourseLayout() {
   ]
   return (
     <div className="page">
+      <p className="eyebrow">Course</p>
       <h1 className="course-title">{data.course.name}</h1>
-      <nav className="tabs">
-        {tabs.map(([to, label]) => (
-          <NavLink key={to} to={to ? `/c/${courseId}/${to}` : `/c/${courseId}`} end>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      <Outlet context={data} />
+      <Tabs tabs={tabs} courseId={courseId} />
+      <div key={loc.pathname} className="tab-in">
+        <Outlet context={data} />
+      </div>
     </div>
   )
 }

@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import bust from '../assets/art/mommy-bust.webp'
-import avatar from '../assets/art/mommy-avatar.webp'
+import { useEffect, useState } from 'react'
+import { BUST } from '../lib/rigs'
 import { useSettings } from '../lib/settings'
+import { sfx } from '../lib/sfx'
 import { say, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 import { Markdown } from './Markdown'
+import { MommyRig } from './MommyRig'
+import { Scene } from './Scene'
 
 function SpeakerIcon({ muted }: { muted: boolean }) {
   return (
@@ -25,8 +27,13 @@ export function MuteButton({ compact }: { compact?: boolean }) {
   return (
     <button
       className={`icon-btn ${s.muted ? '' : 'on'}`}
-      onClick={() => setMuted(!s.muted)}
+      data-sfx-off
+      onClick={() => {
+        sfx.toggle(s.muted)
+        setMuted(!s.muted)
+      }}
       title={s.muted ? 'Unmute Mommy' : 'Mute Mommy'}
+      aria-label={s.muted ? 'Unmute Mommy' : 'Mute Mommy'}
       aria-pressed={!s.muted}
     >
       <SpeakerIcon muted={s.muted} />
@@ -35,42 +42,124 @@ export function MuteButton({ compact }: { compact?: boolean }) {
   )
 }
 
-/** Mommy at the side of every page: her portrait, what she last said, and the voice controls. */
+/** Mute, and Stop or Say it again. */
+export function VoiceButtons({ compact }: { compact?: boolean }) {
+  const c = useCompanion()
+  if (!c.voiceAvailable) return null
+  return (
+    <div className="row center-x voice-buttons">
+      <MuteButton compact={compact} />
+      {c.speaking ? (
+        <button className="icon-btn" onClick={stopSpeaking}>
+          ■ Stop
+        </button>
+      ) : (
+        c.line && (
+          <button className="icon-btn" onClick={() => say(c.line, { force: true, mood: c.mood === 'idle' ? 'speaking' : c.mood })}>
+            ▶ {compact ? 'Again' : 'Say it again'}
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+/** Her little reactions ("Mm~", "Hmm…") that pop up by her head for a moment. */
+export function Emote({ className = '' }: { className?: string }) {
+  const c = useCompanion()
+  const [shown, setShown] = useState<{ text: string; at: number } | null>(null)
+  useEffect(() => {
+    if (!c.emote) return
+    setShown(c.emote)
+    const t = window.setTimeout(() => setShown(null), 2800)
+    return () => window.clearTimeout(t)
+  }, [c.emote])
+  if (!shown) return null
+  return (
+    <div key={shown.at} className={`emote ${className}`} aria-hidden>
+      {shown.text}
+    </div>
+  )
+}
+
+/** What she last said. A new line slides in; three dots pulse while she talks. */
+export function SpeechBubble({ className = '', max = 900 }: { className?: string; max?: number }) {
+  const c = useCompanion()
+  const text = c.line.length > max ? c.line.slice(0, max) + '…' : c.line
+  return (
+    <div className={`say ${className} ${c.speaking ? 'speaking' : ''}`} aria-live="polite">
+      <div key={c.line.slice(0, 120)} className="say-in">
+        {c.line ? <Markdown>{text}</Markdown> : <p className="muted">…</p>}
+      </div>
+      {c.speaking && (
+        <span className="say-wave" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** Her bust in a gothic arch window, standing in your study area. */
+function Arch({ className = '' }: { className?: string }) {
+  const s = useSettings()
+  const c = useCompanion()
+  return (
+    <div className={`arch ${className} mood-${c.mood} ${c.speaking ? 'speaking' : ''}`}>
+      <Scene id={s.scene} still />
+      <div className="arch-shade" />
+      <MommyRig rig={BUST} className="arch-rig" />
+      <Emote />
+      <div className="arch-frame" />
+    </div>
+  )
+}
+
+/** Wide screens: Mommy in a column at the side of every page. */
 export function Companion() {
   const c = useCompanion()
-  const [open, setOpen] = useState(false)
   return (
-    <>
-      <aside className={`companion ${open ? 'open' : ''} mood-${c.mood} ${c.speaking ? 'speaking' : ''}`}>
-        <div className="arch">
-          <img src={bust} alt="Goth Mommy, your tutor" />
-          <div className="arch-glow" />
+    <aside className={`companion ${c.speaking ? 'speaking' : ''}`}>
+      <Arch />
+      <SpeechBubble className="tail-up" />
+      <VoiceButtons />
+    </aside>
+  )
+}
+
+const FACE = { x: 300, y: 70, w: 400, h: 400 }
+
+/** Narrow screens: a dock along the bottom with her face and her last line; tap to open her panel. */
+export function Dock() {
+  const c = useCompanion()
+  const [open, setOpen] = useState(false)
+  const toggle = () => setOpen((o) => !o)
+  return (
+    <div className={`dock ${open ? 'open' : ''} ${c.speaking ? 'speaking' : ''}`}>
+      {open && (
+        <div className="dock-sheet">
+          <Arch className="small" />
+          <SpeechBubble max={2000} className="tail-up" />
         </div>
-        <div className="bubble-say" aria-live="polite">
-          {c.line ? <Markdown>{c.line.length > 900 ? c.line.slice(0, 900) + '…' : c.line}</Markdown> : <p className="muted">…</p>}
+      )}
+      <div className="dock-bar">
+        <div className="dock-face">
+          <MommyRig rig={BUST} view={FACE} label="Goth Mommy (tap her)" />
+          {!open && <Emote className="mini" />}
         </div>
-        <div className="row center-x">
-          <MuteButton />
-          {c.voiceAvailable &&
-            (c.speaking ? (
-              <button className="icon-btn" onClick={stopSpeaking}>
-                ■ Stop
-              </button>
-            ) : (
-              c.line && (
-                <button className="icon-btn" onClick={() => say(c.line, { force: true, mood: c.mood })}>
-                  ▶ Say it again
-                </button>
-              )
-            ))}
-        </div>
-        <button className="ghost close-companion" onClick={() => setOpen(false)} aria-label="Hide Mommy">
-          ✕
+        <button className="dock-line" onClick={toggle} aria-expanded={open} data-sfx="soft">
+          <span className="dock-name">Goth Mommy{c.speaking ? ' is speaking…' : ''}</span>
+          <span className="dock-text">{c.line ? c.line.replace(/[#*_`>]/g, '') : '…'}</span>
         </button>
-      </aside>
-      <button className={`companion-fab ${c.speaking ? 'speaking' : ''}`} onClick={() => setOpen(!open)} aria-label="Show Mommy">
-        <img src={avatar} alt="" />
-      </button>
-    </>
+        <VoiceButtons compact />
+        <button className="icon-btn dock-toggle" onClick={toggle} aria-label={open ? 'Hide Mommy' : 'Show Mommy'} data-sfx="soft">
+          <span className={`chev ${open ? 'down' : ''}`} aria-hidden>
+            ▴
+          </span>
+        </button>
+      </div>
+    </div>
   )
 }

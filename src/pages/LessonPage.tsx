@@ -6,7 +6,8 @@ import { QuestionCard } from '../components/QuestionCard'
 import { createAttempt } from '../lib/attempts'
 import { type AnswerRecord, db } from '../lib/db'
 import { emptyAnswer, scoreChoice, isWritten } from '../lib/grading'
-import { say, stopSpeaking, useCompanion } from '../lib/voice'
+import { sfx } from '../lib/sfx'
+import { say, setMood, stopSpeaking, useCompanion } from '../lib/voice'
 import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
 import { ConfirmButton } from '../components/Confirm'
@@ -36,7 +37,10 @@ export function LessonPage() {
   return (
     <div className="stack lesson">
       <p className="muted small">
-        <Link to={`/c/${course.id}`}>Units</Link> › {unit.title}
+        <Link className="btn ghost small crumb" to={`/c/${course.id}`}>
+          ‹ All units
+        </Link>{' '}
+        <span className="crumb-unit">{unit.title}</span>
       </p>
       <h2 className="lesson-title">{lesson.title}</h2>
       <JobStatus job={job} />
@@ -87,7 +91,18 @@ export function LessonPage() {
                       revealed={!!done}
                     />
                     {!done && (
-                      <button className="secondary self-start" onClick={() => setChecked({ ...checked, [q.id]: true })}>
+                      <button
+                        className="secondary self-start"
+                        data-sfx-off
+                        onClick={() => {
+                          setChecked({ ...checked, [q.id]: true })
+                          if (isWritten(q)) return sfx.page()
+                          const ok = scoreChoice(q, a.selected) >= 0.999
+                          if (ok) sfx.right()
+                          else sfx.wrong()
+                          setMood(ok ? 'happy' : 'sad')
+                        }}
+                      >
                         {isWritten(q) ? 'Show model answer' : 'Check'}
                       </button>
                     )}
@@ -125,9 +140,27 @@ export function LessonPage() {
       )}
 
       <nav className="row pager">
-        {prev ? <Link to={`/c/${course.id}/lesson/${prev.id}`}>‹ {prev.title}</Link> : <span />}
+        {prev ? (
+          <Link className="btn secondary pager-btn" to={`/c/${course.id}/lesson/${prev.id}`} data-sfx="page">
+            <span aria-hidden>‹</span>
+            <span>
+              <small>Previous</small>
+              {prev.title}
+            </span>
+          </Link>
+        ) : (
+          <span />
+        )}
         <span className="grow" />
-        {next && <Link to={`/c/${course.id}/lesson/${next.id}`}>{next.title} ›</Link>}
+        {next && (
+          <Link className="btn secondary pager-btn next" to={`/c/${course.id}/lesson/${next.id}`} data-sfx="page">
+            <span>
+              <small>Next lesson</small>
+              {next.title}
+            </span>
+            <span aria-hidden>›</span>
+          </Link>
+        )}
       </nav>
     </div>
   )
@@ -143,7 +176,7 @@ function ReadAloud({ text }: { text: string }) {
           ■ Stop reading
         </button>
       ) : (
-        <button className="secondary small" onClick={() => say(text, { force: true, mood: 'speaking' })}>
+        <button className="secondary small" onClick={() => say(text, { force: true, mood: 'speaking', murmur: 'reading' })}>
           🔊 Read it to me
         </button>
       )}

@@ -158,9 +158,11 @@ export function Materials() {
             ))}
           </ul>
           {units.length === 0 && (
-            <p>
-              Next: <Link to={`/c/${course.id}`}>build the units and lessons</Link>.
-            </p>
+            <div className="row next-step">
+              <Link className="btn" to={`/c/${course.id}`}>
+                Next: build the units and lessons <span aria-hidden>›</span>
+              </Link>
+            </div>
           )}
         </section>
       )}

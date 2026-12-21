@@ -40,8 +40,11 @@ export function Progress() {
 
       {weakest && weakest.mastery! < 0.8 && (
         <p className="notice">
-          Weakest area: <strong>Unit {weakest.i + 1}, {weakest.u.title}</strong> ({pct(weakest.mastery)}). Head to{' '}
-          <Link to={`/c/${course.id}/practice`}>Practice</Link> and pick just that unit.
+          Weakest area: <strong>Unit {weakest.i + 1}, {weakest.u.title}</strong> ({pct(weakest.mastery)}). Practise just
+          that unit to lift it.{' '}
+          <Link className="btn small" to={`/c/${course.id}/practice`}>
+            Practise it <span aria-hidden>›</span>
+          </Link>
         </p>
       )}
 

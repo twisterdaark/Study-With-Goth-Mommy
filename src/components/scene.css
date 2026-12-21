@@ -1,0 +1,35 @@
+/* Study-area motion. Every effect is slow and small so it never pulls the eye off the page. */
+.scene { display: block; width: 100%; height: 100%; }
+.scene .glow, .scene .flame, .scene .fire, .scene .steam { transform-box: fill-box; }
+.scene .glow { transform-origin: center; animation: sc-glow 3.4s ease-in-out infinite alternate; }
+.scene .flame, .scene .fire { transform-origin: 50% 100%; animation: sc-flame 0.9s ease-in-out infinite alternate; }
+.scene .fire { animation-duration: 0.6s; }
+.scene .mote { animation: sc-mote 14s linear infinite; opacity: 0; }
+.scene .glass { animation: sc-glass 6s ease-in-out infinite alternate; }
+.scene .beam { animation: sc-beam 7s ease-in-out infinite alternate; }
+.scene .citylight { animation: sc-blink 9s steps(1) infinite; }
+.scene .rain { animation: sc-rain 0.55s linear infinite; }
+.scene .rain2 { animation-duration: 0.8s; }
+.scene .lightning { opacity: 0; animation: sc-lightning 11s linear infinite; }
+.scene .steam { animation: sc-steam 3.2s ease-out infinite; }
+.scene .twinkle { animation: sc-twinkle 3.6s ease-in-out infinite alternate; }
+.scene .clouds { animation: sc-clouds 60s ease-in-out infinite alternate; }
+.scene .fog { animation: sc-fog 22s ease-in-out infinite alternate; }
+.scene .fog2 { animation-duration: 30s; animation-direction: alternate-reverse; }
+.scene .firefly { animation: sc-firefly 8s ease-in-out infinite; }
+.scene.still *, .scene.still { animation-play-state: paused !important; }
+
+@keyframes sc-glow { 0% { opacity: 0.82; transform: scale(0.98) } 35% { opacity: 1; transform: scale(1.03) } 60% { opacity: 0.88; transform: scale(1) } 100% { opacity: 1; transform: scale(1.02) } }
+@keyframes sc-flame { 0% { transform: scale(1, 1) skewX(0deg) } 30% { transform: scale(0.94, 1.08) skewX(-3deg) } 65% { transform: scale(1.04, 0.95) skewX(2deg) } 100% { transform: scale(0.97, 1.05) skewX(-1deg) } }
+@keyframes sc-mote { 0% { opacity: 0; transform: translate(0, 0) } 15% { opacity: 0.7 } 50% { transform: translate(18px, -40px) } 85% { opacity: 0.5 } 100% { opacity: 0; transform: translate(-6px, -90px) } }
+@keyframes sc-glass { from { filter: brightness(0.85) } to { filter: brightness(1.25) } }
+@keyframes sc-beam { from { opacity: 0.45 } to { opacity: 1 } }
+@keyframes sc-blink { 0%, 100% { opacity: 1 } 40% { opacity: 0.2 } 70% { opacity: 1 } }
+@keyframes sc-rain { from { transform: translate(14px, -60px) } to { transform: translate(0, 0) } }
+@keyframes sc-lightning { 0%, 88%, 100% { opacity: 0 } 89% { opacity: 0.75 } 90% { opacity: 0.1 } 91.5% { opacity: 0.55 } 94% { opacity: 0 } }
+@keyframes sc-steam { 0% { opacity: 0; transform: translateY(6px) scaleY(0.9) } 30% { opacity: 1 } 100% { opacity: 0; transform: translateY(-26px) scaleY(1.1) } }
+@keyframes sc-twinkle { from { opacity: 0.25 } to { opacity: 1 } }
+@keyframes sc-clouds { from { transform: translateX(-60px) } to { transform: translateX(80px) } }
+@keyframes sc-fog { from { transform: translateX(-90px) } to { transform: translateX(110px) } }
+@keyframes sc-firefly { 0%, 100% { opacity: 0.1; transform: translate(0, 0) } 25% { opacity: 1; transform: translate(26px, -18px) } 50% { opacity: 0.35; transform: translate(-10px, -40px) } 75% { opacity: 0.9; transform: translate(-30px, -12px) } }
+@media (prefers-reduced-motion: reduce) { .scene * { animation: none !important; } }

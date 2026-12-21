@@ -22,6 +22,14 @@ The tutor has a warm goth persona by default; switch to a plain tutor in Setting
 
 Goth Mommy, the library backdrop and the ornaments are vector pen paths made with the Anime Eclipse UI studio toolkit. `art/` holds the scripts and the vector sources.
 
+## She's alive
+
+- **Mommy moves.** `src/components/MommyRig.tsx` lays her cut-out picture on a WebGL mesh that bends: breathing, swaying, a tilting head, lagging hair, a waving hand and springy chest physics. Her eyes and lips are redrawn on top for blinks, eight expressions and lip-sync while she talks. Tap or click her and she reacts. Face positions and spring settings live in `src/lib/rigs.ts`.
+- **Study areas.** Five hand-drawn rooms with their own small motions (`src/components/Scene.tsx`): the Old Library, a Moonlit Cathedral, a Rainy Attic, a Graveyard Garden and a Velvet Parlour. Pick one on the home page or in Settings.
+- **Sounds.** Button, hover, page and answer sounds plus optional room ambience, all made live with Web Audio (`src/lib/sfx.ts`), no sound files. She also murmurs little reactions while she thinks, reads and talks.
+- **Her voice.** Claude's voice where the window offers it; otherwise Settings explains why and offers your device's own voice instead. If you turn reading aloud off in the app's permissions, she stays silent.
+- Everything tweens (springy buttons with ripples, page and tab slides, a sliding tab pill, card entrances, growing bars, score count-ups) and holds still when your system asks for reduced motion.
+
 ## How the website copy works
 
 It's a static web app. Everything runs in your browser:

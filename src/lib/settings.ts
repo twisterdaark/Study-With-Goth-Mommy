@@ -19,7 +19,23 @@ export interface Settings {
   persona: Persona
   /** Name the tutor uses for the student. */
   studentName: string
+  /** Use the device's own speech voice when Claude's voice isn't offered in this window. */
+  deviceVoice: boolean
+  /** Little "Mm~", "Hmm..." sounds from Mommy around her replies. */
+  murmurs: boolean
+  /** Interface click and hover sounds, and their volume (0-1). */
+  uiSounds: boolean
+  sfxVolume: number
+  /** Background sounds of the chosen study area. */
+  ambience: boolean
+  ambienceVolume: number
+  /** Which study area is shown behind everything. */
+  scene: SceneId
+  /** Let Mommy move (breathing, swaying). Off keeps her still apart from blinking and talking. */
+  animateMommy: boolean
 }
+
+export type SceneId = 'library' | 'cathedral' | 'attic' | 'graveyard' | 'parlour'
 
 export const MODELS: { id: string; label: string; note: string }[] = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'Best quality (default)' },
@@ -39,6 +55,14 @@ const DEFAULTS: Settings = {
   effort: 'medium',
   persona: 'goth',
   studentName: '',
+  deviceVoice: false,
+  murmurs: true,
+  uiSounds: true,
+  sfxVolume: 0.6,
+  ambience: false,
+  ambienceVolume: 0.5,
+  scene: 'library',
+  animateMommy: true,
 }
 
 let current: Settings = load()

@@ -6,7 +6,8 @@ import { chatStream } from '../lib/ai'
 import { db, uid } from '../lib/db'
 import { ACCEPT, base64ToBlob, fileToMaterial, fileToText, isImageFile } from '../lib/files'
 import { useSettings } from '../lib/settings'
-import { say, setMood, stopSpeaking, useCompanion, useMic } from '../lib/voice'
+import { sfx } from '../lib/sfx'
+import { murmur, say, setMood, stopSpeaking, useCompanion, useMic } from '../lib/voice'
 import { useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 
@@ -102,6 +103,8 @@ export function Tutor() {
     setFiles([])
     setStreaming('')
     setMood('thinking')
+    sfx.send()
+    murmur('thinking', 'thinking')
     const c = new AbortController()
     ctrl.current = c
     try {
@@ -109,7 +112,8 @@ export function Tutor() {
       const reply = await chatStream(course, materials, turns, setStreaming, c.signal, images)
       await db.chats.add({ id: uid(), courseId: course.id, role: 'assistant', text: reply, createdAt: Date.now() })
       kept.forEach((f) => f.preview && URL.revokeObjectURL(f.preview))
-      say(reply, { mood: 'speaking' })
+      sfx.receive()
+      say(reply, { mood: 'speaking', murmur: 'pleased' })
     } catch (e) {
       setMood('idle')
       setError(e instanceof Error ? e.message : String(e))

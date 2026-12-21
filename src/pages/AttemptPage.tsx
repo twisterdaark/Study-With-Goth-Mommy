@@ -7,6 +7,8 @@ import { createAttempt, finishAttempt, gradeOne } from '../lib/attempts'
 import { type AnswerRecord, type Attempt, db, type Question, QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, letter, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
+import { useCountUp } from '../lib/motion'
+import { sfx } from '../lib/sfx'
 import { say } from '../lib/voice'
 import { type CourseData, useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
@@ -91,8 +93,10 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
       const r = await gradeOne({ ...attempt, answers }, i, q!, data.course, data.materials, opts)
       if (r.score == null) return
       const good = r.score >= 0.7
+      if (good) sfx.right()
+      else sfx.wrong()
       if (q && isWritten(q) && r.feedback) say(`${Math.round(r.score * 100)} out of 100. ${r.feedback}`, { mood: good ? 'proud' : 'gentle' })
-      else say(good ? 'That’s right, darling.' : 'Not quite, sweetheart. Read why below.', { mood: good ? 'proud' : 'gentle' })
+      else say(good ? 'That’s right, darling.' : 'Not quite, sweetheart. Read why below.', { mood: good ? 'proud' : 'sad' })
     })
 
   return (
@@ -207,12 +211,16 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
             : 'Shh, it’s alright. Every mistake here is one you won’t make on the real thing.'
         : ''
 
+  const shown = useCountUp(s)
+
   // Say the verdict once, when the score lands.
   const spoken = useRef('')
   useEffect(() => {
     if (s == null || spoken.current === attempt.id) return
     spoken.current = attempt.id
-    say(mood ? `${pct(s)}. ${mood}` : `You scored ${pct(s)}.`, { mood: s >= 0.7 ? 'proud' : 'gentle' })
+    if (s >= 0.7) sfx.success()
+    else sfx.soft()
+    say(mood ? `${pct(s)}. ${mood}` : `You scored ${pct(s)}.`, { mood: s >= 0.9 ? 'happy' : s >= 0.7 ? 'proud' : 'gentle', murmur: s >= 0.7 ? 'pleased' : 'comfort' })
   }, [s, attempt.id, mood])
 
   return (
@@ -220,7 +228,7 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
       <JobStatus job={job} />
       <section className="card score">
         <div>
-          <div className="big">{pct(s)}</div>
+          <div className="big">{pct(shown)}</div>
           {s != null && attempt.mode === 'exam' && <div className="grade">{letter(s)}</div>}
         </div>
         <div className="grow stack">
@@ -278,7 +286,9 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
           <input type="checkbox" checked={onlyMissed} onChange={(e) => setOnlyMissed(e.target.checked)} /> Show only missed
         </label>
         <span className="grow" />
-        <Link to={`/c/${data.course.id}/${attempt.mode === 'exam' ? 'exams' : 'practice'}`}>Back</Link>
+        <Link className="btn secondary small" to={`/c/${data.course.id}/${attempt.mode === 'exam' ? 'exams' : 'practice'}`}>
+          ‹ Back to {attempt.mode === 'exam' ? 'exams' : 'practice'}
+        </Link>
       </div>
 
       {attempt.answers.map((a, k) => {

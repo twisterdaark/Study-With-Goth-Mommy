@@ -62,9 +62,12 @@ export function Bank() {
 
   if (units.length === 0)
     return (
-      <p>
-        Build the <Link to={`/c/${course.id}`}>units and lessons</Link> first, so questions can be organised by unit.
-      </p>
+<div className="empty card stack">
+        <p>Build the units and lessons first, so questions can be organised by unit.</p>
+        <Link className="btn" to={`/c/${course.id}`}>
+          Build units and lessons <span aria-hidden>›</span>
+        </Link>
+      </div>
     )
 
   return (

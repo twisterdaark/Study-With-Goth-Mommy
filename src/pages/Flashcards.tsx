@@ -39,9 +39,12 @@ export function Flashcards() {
 
   if (!all.length && !unitId)
     return (
-      <p className="muted">
-        Flashcards come from the key terms in your lessons. <Link to={`/c/${course.id}`}>Write some lessons</Link> first.
-      </p>
+<div className="empty card stack">
+        <p>Flashcards come from the key terms in your lessons. Write a lesson or two first.</p>
+        <Link className="btn" to={`/c/${course.id}`}>
+          Go to your lessons <span aria-hidden>›</span>
+        </Link>
+      </div>
     )
 
   return (

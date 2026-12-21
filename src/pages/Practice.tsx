@@ -7,9 +7,12 @@ export function Practice() {
   const data = useCourse()
   if (!data.units.length)
     return (
-      <p>
-        Build the <Link to={`/c/${data.course.id}`}>units and lessons</Link> first.
-      </p>
+<div className="empty card stack">
+        <p>Practice comes from your units, so let’s make those first.</p>
+        <Link className="btn" to={`/c/${data.course.id}`}>
+          Build units and lessons <span aria-hidden>›</span>
+        </Link>
+      </div>
     )
   return (
     <div className="stack">
