@@ -1,6 +1,8 @@
 // Where things are on each Goth Mommy picture, for the animation rig (image pixel coordinates).
 import bustSrc from '../assets/art/mommy-bust-cut.webp'
+import bustMask from '../assets/art/mommy-bust-mask.webp'
 import fullSrc from '../assets/art/mommy-full-cut.webp'
+import fullMask from '../assets/art/mommy-full-mask.webp'
 
 export interface Pt {
   x: number
@@ -18,8 +20,28 @@ export interface Box {
   y1: number
 }
 
+/** Where her looks attach on a picture: hair dye, headphones, earrings, glasses and so on. */
+export interface Anchors {
+  /** Middle of her eyes; the head's own axes follow `Rig.angle` from here. */
+  c: Pt
+  /** Half the distance between her ears, how far below the eye line they sit, and how high the hair goes. */
+  ear: number
+  earDrop: number
+  top: number
+  /** Bottom of the ear you can see (earrings hang here). */
+  lobe: Pt
+  /** The pendant on her necklace, and how big it is. */
+  pendant: Pt & { r: number }
+  /** A spot on the hair for a hair clip. */
+  clip: Pt
+  /** Split-dye line: hair on the left of a→b gets one colour, on the right the other. */
+  split: [Pt, Pt]
+}
+
 export interface Rig {
   src: string
+  /** Region masks for recolouring (made by art/looks/masks.py): three tiles side by side, half size. */
+  mask: string
   w: number
   h: number
   /** Face tilt in degrees (negative = tipped toward her left shoulder, as drawn). */
@@ -44,10 +66,12 @@ export interface Rig {
   hand?: { pivot: Pt; box: Box }
   /** Top of the shoulders (breathing moves what's below it). */
   torsoTop: number
+  look: Anchors
 }
 
 export const BUST: Rig = {
   src: bustSrc,
+  mask: bustMask,
   w: 1024,
   h: 1115,
   angle: -27.4,
@@ -58,7 +82,7 @@ export const BUST: Rig = {
   cheekL: { x: 409, y: 314 },
   cheekR: { x: 569, y: 231 },
   brow: { x: 545, y: 152, r: 60 },
-  faceBox: { x0: 300, y0: 90, x1: 690, y1: 450 },
+  faceBox: { x0: 270, y0: 0, x1: 730, y1: 470 },
   skin: '#e9c6b9',
   skinShade: '#ddb0a8',
   lid: '#a8767a',
@@ -70,10 +94,21 @@ export const BUST: Rig = {
   chest: { l: { x: 452, y: 830 }, r: { x: 676, y: 828 }, radius: 150 },
   hand: { pivot: { x: 330, y: 700 }, box: { x0: 235, y0: 360, x1: 460, y1: 700 } },
   torsoTop: 430,
+  look: {
+    c: { x: 471, y: 232 },
+    ear: 153,
+    earDrop: 62,
+    top: 215,
+    lobe: { x: 633, y: 243 },
+    pendant: { x: 548, y: 586, r: 30 },
+    clip: { x: 618, y: 132 },
+    split: [{ x: 391, y: 0 }, { x: 560, y: 1115 }],
+  },
 }
 
 export const FULL: Rig = {
   src: fullSrc,
+  mask: fullMask,
   w: 1024,
   h: 1536,
   angle: -18.7,
@@ -83,7 +118,7 @@ export const FULL: Rig = {
   mouth: { x: 502, y: 175, w: 86, h: 30 },
   cheekL: { x: 466, y: 158 },
   cheekR: { x: 527, y: 140 },
-  faceBox: { x0: 420, y0: 80, x1: 580, y1: 220 },
+  faceBox: { x0: 396, y0: 10, x1: 612, y1: 240 },
   skin: '#dbaa99',
   skinShade: '#cf9c8d',
   lid: '#9a6670',
@@ -95,4 +130,14 @@ export const FULL: Rig = {
   chest: { l: { x: 422, y: 362 }, r: { x: 532, y: 358 }, radius: 88 },
   hand: { pivot: { x: 272, y: 440 }, box: { x0: 180, y0: 250, x1: 310, y1: 440 } },
   torsoTop: 215,
+  look: {
+    c: { x: 489, y: 131 },
+    ear: 64,
+    earDrop: 24,
+    top: 100,
+    lobe: { x: 562, y: 141 },
+    pendant: { x: 503, y: 290, r: 13 },
+    clip: { x: 551, y: 82 },
+    split: [{ x: 480, y: 30 }, { x: 505, y: 215 }],
+  },
 }
