@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { JobStatus, useJob } from '../components/Job'
-import { generateLesson, generateOutline, toQuestion } from '../lib/ai'
+import { courseTopic, generateLesson, generateOutline, toQuestion } from '../lib/ai'
 import { db, deleteCourse, type Lesson, touchCourse, uid, type Unit } from '../lib/db'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 
-async function saveOutline(courseId: string, outline: Outline) {
+/** Replaces a course's units and lessons with a new outline. Shared with the home page, which builds new courses. */
+export async function saveOutline(courseId: string, outline: Outline) {
   await db.transaction('rw', [db.units, db.lessons, db.questions, db.courses], async () => {
     await db.units.where({ courseId }).delete()
     await db.lessons.where({ courseId }).delete()
@@ -58,8 +59,8 @@ export function Overview() {
   const [name, setName] = useState(course.name)
 
   const build = () =>
-    job.run('Building units and lessons from your materials', async (opts) => {
-      const outline = await generateOutline(materials, hint, opts)
+    job.run(materials.length ? 'Building units and lessons from your materials' : 'Building units and lessons from the topic', async (opts) => {
+      const outline = await generateOutline(materials, hint, opts, course)
       await saveOutline(course.id, outline)
     })
 
@@ -86,10 +87,24 @@ export function Overview() {
           <h2>Build the course</h2>
           {materials.length === 0 ? (
             <div className="stack">
-              <p className="muted">First, give me your lecture slides, readings and notes.</p>
-              <Link className="btn self-start" to={`/c/${course.id}/materials`}>
-                Add your materials <span aria-hidden>›</span>
-              </Link>
+              <p className="muted">
+                Give me your lecture slides, readings and notes, or I can build it from the topic alone (“{courseTopic(course)}”)
+                with standard university material.
+              </p>
+              <textarea
+                rows={2}
+                placeholder="Optional: anything I should know? e.g. 'Exam on Friday', 'Start from the very basics'"
+                value={hint}
+                onChange={(e) => setHint(e.target.value)}
+              />
+              <div className="row wrap">
+                <button onClick={build} disabled={job.busy}>
+                  Build from the topic
+                </button>
+                <Link className="btn secondary" to={`/c/${course.id}/materials`}>
+                  Add your materials <span aria-hidden>›</span>
+                </Link>
+              </div>
             </div>
           ) : (
             <>
@@ -111,6 +126,12 @@ export function Overview() {
         </section>
       ) : (
         <>
+          {materials.length === 0 && (
+            <p className="notice small">
+              Built from the topic alone. Add your own slides or notes in{' '}
+              <Link to={`/c/${course.id}/materials`}>Materials</Link> and rebuild the outline to follow your course exactly.
+            </p>
+          )}
           <div className="row wrap">
             <span className="muted">
               {units.length} units · {lessons.length} lessons · {done} studied

@@ -29,22 +29,49 @@ function client() {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 3 })
 }
 
-function systemPrompt(): string {
+function systemPrompt(noMaterials = false): string {
   const s = getSettings()
   const { persona, studentName } = s
   const name = studentName.trim()
-  const common = `You are a university tutor working only from the course materials the student uploads. Teach what is in the materials, in the order and depth the materials use. When you add context beyond the materials, keep it standard and accurate, and never contradict them. If the materials are thin on a point, say so rather than inventing specifics such as dates, figures or names. Use Markdown. Write math in LaTeX with $...$ inline and $$...$$ for display.`
+  const source = noMaterials
+    ? `You are a university tutor. This course has no uploaded materials: the student gave only its topic, so you teach standard, accurate, university-level knowledge of that topic, in a sensible teaching order and at the depth a good university course uses. Never invent specifics you aren't sure of, such as exact figures, dates, names or quotes, and when something depends on the student's own course (notation, what is examined), say so briefly instead of guessing.`
+    : `You are a university tutor working only from the course materials the student uploads. Teach what is in the materials, in the order and depth the materials use. When you add context beyond the materials, keep it standard and accurate, and never contradict them. If the materials are thin on a point, say so rather than inventing specifics such as dates, figures or names.`
+  const common = `${source} Use Markdown. Write math in LaTeX with $...$ inline and $$...$$ for display.`
   if (persona === 'plain') return `${common} Be clear, direct and encouraging.`
   return `${common}
 
 Your voice: ${GIRLS[s.girl].prompt(nameOf(s), `${name ? `"${name}" or ` : ''}a pet name`)} Keep the persona light: it flavours explanations and feedback, never replaces the substance, and any flirting stays playful and PG. Questions and exam items themselves are written in a neutral academic voice, as a real exam would be.`
 }
 
+/** What a course is about, for a course made from a topic alone (no materials). */
+export type CourseTopic = Pick<Course, 'name' | 'description'>
+
+/** True when nothing is ticked, so Claude teaches the course's topic from standard knowledge instead. */
+export const isTopicOnly = (materials: Material[]) => !materials.some((m) => m.included)
+
+/** The topic as the student gave it (stored as the course description), else the course name. */
+export const courseTopic = (course: CourseTopic) => course.description.trim() || course.name.trim()
+
+/** Stands in for the materials when a course has none: the topic, and how to teach without materials. */
+export function topicSource(course: CourseTopic): string {
+  const topic = courseTopic(course)
+  const named = topic !== course.name.trim() ? `Course: ${course.name.trim()}\n` : ''
+  return `<course_topic>
+${named}${topic}
+</course_topic>
+There are no uploaded materials for this course: the student gave only the topic above. Wherever these instructions mention the materials, use standard, accurate, university-level knowledge of this topic instead, the way a well-regarded textbook and syllabus cover it. Don't invent specifics you aren't sure of (exact figures, dates, names, quotes or sources).`
+}
+
 /** Materials as content blocks. The last one carries a cache breakpoint so every later
- *  request for this course (lessons, questions, grading, chat) reuses the cached read. */
-export function materialBlocks(materials: Material[]): BetaContentBlockParam[] {
+ *  request for this course (lessons, questions, grading, chat) reuses the cached read.
+ *  With nothing ticked, the course's topic stands in (given `course`). */
+export function materialBlocks(materials: Material[], course?: CourseTopic): BetaContentBlockParam[] {
   const included = materials.filter((m) => m.included)
-  if (!included.length) throw new AIError('Upload at least one material (and leave it ticked) first.')
+  if (!included.length) {
+    if (!course) throw new AIError('Upload at least one material (and leave it ticked) first.')
+    // Too short to be worth a cache breakpoint.
+    return [{ type: 'text', text: topicSource(course) }]
+  }
   const size = included.reduce((n, m) => n + m.data.length, 0)
   if (size > MAX_REQUEST_CHARS)
     throw new AIError('The ticked materials are too big to send at once (about 30 MB max). Untick some and try again.')
@@ -91,7 +118,6 @@ const PROMPT_BUDGET = 240 * 1024
 /** The ticked materials as text for Claude, cut to fit what it can read in one go. */
 export function materialsText(materials: Material[], budget = PROMPT_BUDGET - 24 * 1024): { text: string; cut: string[]; images: Material[] } {
   const included = materials.filter((m) => m.included)
-  if (!included.length) throw new AIError('Upload at least one material (and leave it ticked) first.')
   const cut: string[] = []
   let used = 0
   const parts: string[] = []
@@ -165,24 +191,30 @@ async function imageBlobs(images: Material[]): Promise<{ blobs: Blob[]; skipped:
   return { blobs: take.map((m) => base64ToBlob(m.data, m.mediaType)), skipped: images.length - take.length }
 }
 
+/** The materials part of a prompt for Claude: the ticked materials, or the topic when there are none. */
+function sourceText(course: CourseTopic, materials: Material[], budget?: number): { text: string; images: Material[] } {
+  if (isTopicOnly(materials)) return { text: topicSource(course), images: [] }
+  const { text, images } = materialsText(materials, budget)
+  return { text: `<materials>\n${text}\n</materials>`, images }
+}
+
 async function runClaudeJSON<S extends z.ZodType>(
   schema: S,
+  course: CourseTopic,
   materials: Material[],
   task: string,
   opts: RunOptions = {},
 ): Promise<z.infer<S>> {
   const sample = await getSample()
   if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
-  const { text, images } = materialsText(materials)
+  const { text, images } = sourceText(course, materials)
   const { blobs, skipped } = await imageBlobs(images)
   const photoNote = blobs.length
     ? `\n${blobs.length} photo(s) of course material are attached as images; treat them as part of the materials.${skipped ? ` (${skipped} more could not be attached this time.)` : ''}`
     : ''
-  const prompt = `${systemPrompt()}
+  const prompt = `${systemPrompt(isTopicOnly(materials))}
 
-<materials>
-${text}
-</materials>${photoNote}
+${text}${photoNote}
 
 ${task}
 
@@ -222,7 +254,7 @@ export async function transcribeImages(images: Material[], opts?: RunOptions): P
   }
 }
 
-function baseParams() {
+function baseParams(noMaterials = false) {
   const { model, effort } = getSettings()
   return {
     model,
@@ -231,7 +263,7 @@ function baseParams() {
     // If the model declines on policy grounds, let the API retry on its default fallback.
     fallbacks: 'default' as const,
     thinking: { type: 'adaptive' as const },
-    system: systemPrompt(),
+    system: systemPrompt(noMaterials),
     effort,
   }
 }
@@ -239,12 +271,13 @@ function baseParams() {
 /** One request whose reply must match `schema`: on the viewer's Claude plan inside Claude, else with the API key. */
 async function runStructured<S extends z.ZodType>(
   schema: S,
+  course: CourseTopic,
   materials: Material[],
   task: string,
   opts: RunOptions = {},
 ): Promise<z.infer<S>> {
-  if (inClaude) return runClaudeJSON(schema, materials, task, opts)
-  return runApi(schema, [...materialBlocks(materials), { type: 'text', text: task }], opts)
+  if (inClaude) return runClaudeJSON(schema, course, materials, task, opts)
+  return runApi(schema, [...materialBlocks(materials, course), { type: 'text', text: task }], opts, isTopicOnly(materials))
 }
 
 /** One streamed API request whose reply must match `schema`. */
@@ -252,8 +285,9 @@ async function runApi<S extends z.ZodType>(
   schema: S,
   content: BetaContentBlockParam[],
   opts: RunOptions = {},
+  noMaterials = false,
 ): Promise<z.infer<S>> {
-  const { effort, ...params } = baseParams()
+  const { effort, ...params } = baseParams(noMaterials)
   try {
     const stream = client().beta.messages.stream(
       {
@@ -280,12 +314,28 @@ async function runApi<S extends z.ZodType>(
 
 // ---------- course outline ----------
 
-export async function generateOutline(materials: Material[], hint: string, opts?: RunOptions) {
+/** Units and lessons for a course. `course` gives the topic when there are no materials (a course made
+ *  from a topic alone); without it, a course with nothing ticked is an error. */
+export async function generateOutline(materials: Material[], hint: string, opts?: RunOptions, course?: CourseTopic) {
+  const extra = hint.trim() ? `\n\nThe student adds: ${hint.trim()}` : ''
+  const title = 'Set courseTitle to a short course name (2-6 words); keep any course code or name the student gave.'
+  if (isTopicOnly(materials)) {
+    if (!course) throw new AIError('Upload at least one material (and leave it ticked) first.')
+    return runStructured(
+      OutlineSchema,
+      course,
+      materials,
+      `TASK: Build a course outline for the topic above.
+Plan it the way a strong university course (or the exam the student mentions) teaches it: start from the foundations the topic needs, build up step by step to the harder, examinable material, and finish with applications or exam-style problem solving where they fit. Size it to what was asked: a single narrow topic needs 1-3 units, a whole subject 5-10. Split each unit into lessons small enough to study in 15-30 minutes. In the overview, say in a sentence that the course is built from the topic alone, so the student can add their own slides or notes to tailor it. ${title}${extra}`,
+      opts,
+    )
+  }
   return runStructured(
     OutlineSchema,
+    course ?? { name: '', description: '' },
     materials,
     `TASK: Build a course outline from these materials.
-Split the content into units (usually one per major topic, chapter or week) and each unit into lessons small enough to study in 15-30 minutes. Cover everything examinable in the materials, follow their order, and don't pad with topics they don't cover.${hint.trim() ? `\n\nThe student adds: ${hint.trim()}` : ''}`,
+Split the content into units (usually one per major topic, chapter or week) and each unit into lessons small enough to study in 15-30 minutes. Cover everything examinable in the materials, follow their order, and don't pad with topics they don't cover. ${title}${extra}`,
     opts,
   )
 }
@@ -305,6 +355,7 @@ export async function generateLesson(
   const siblings = lessonsInUnit.map((l) => `${l.order + 1}. ${l.title}${l.id === lesson.id ? '  <-- this lesson' : ''}`).join('\n')
   return runStructured(
     LessonSchema,
+    course,
     materials,
     `TASK: Teach one lesson of the course "${course.name}".
 
@@ -342,6 +393,7 @@ export async function generateBoard(
     : ''
   return runStructured(
     BoardSchema,
+    course,
     materials,
     `TASK: Teach one lesson of the course "${course.name}" out loud, at a board, the way a great private tutor would: one small piece at a time, writing and drawing as you talk.
 
@@ -422,6 +474,7 @@ export async function generateQuestions(course: Course, materials: Material[], r
 
   const res = await runStructured(
     QuestionSetSchema,
+    course,
     materials,
     `TASK: Write exactly ${req.count} exam questions for the course "${course.name}".
 
@@ -504,6 +557,7 @@ export async function gradeWritten(course: Course, materials: Material[], items:
     .join('\n\n')
   return runStructured(
     GradeSchema,
+    course,
     materials,
     `TASK: Grade the student's written answers for "${course.name}" like a fair but demanding university marker.
 Score each 0-100 against its rubric: credit correct points made in the student's own words, take marks off for errors, gaps and vague claims, and give 0 for blank or off-topic answers. Feedback should name what earned marks, what was missing or wrong, and one concrete way to improve. Return one result per item, using its id as questionId.
@@ -520,8 +574,8 @@ export interface ChatTurn {
   text: string
 }
 
-const CHAT_RULES = (course: Course) =>
-  `You're tutoring me in the course "${course.name}" from my materials above. Answer my questions about it, explain step by step, quiz me when I ask, and review any files or photos I attach (my notes, homework, essays, past papers): say what's right, what's wrong and how to fix it. Your replies may be read aloud, so keep them conversational: short paragraphs, and only use tables or long lists when they really help.`
+const CHAT_RULES = (course: Course, noMaterials: boolean) =>
+  `You're tutoring me in the course "${course.name}" ${noMaterials ? '(no uploaded materials yet, so teach the topic above from standard knowledge)' : 'from my materials above'}. Answer my questions about it, explain step by step, quiz me when I ask, and review any files or photos I attach (my notes, homework, essays, past papers): say what's right, what's wrong and how to fix it. Your replies may be read aloud, so keep them conversational: short paragraphs, and only use tables or long lists when they really help.`
 
 export async function chatStream(
   course: Course,
@@ -534,8 +588,9 @@ export async function chatStream(
   if (inClaude) {
     const sample = await getSample()
     if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
-    const { text } = materialsText(materials, 150 * 1024)
-    const rules = `${systemPrompt()}\n\n<materials>\n${text}\n</materials>\n\n${CHAT_RULES(course)}`
+    const none = isTopicOnly(materials)
+    const { text } = sourceText(course, materials, 150 * 1024)
+    const rules = `${systemPrompt(none)}\n\n${text}\n\n${CHAT_RULES(course, none)}`
     // keep the newest turns that fit beside the materials
     let turns = history.map((m) => ({ role: m.role, content: m.text }))
     while (turns.length > 1 && bytes(rules) + bytes(turns.map((t) => t.content).join('')) > PROMPT_BUDGET) turns = turns.slice(1)
@@ -553,12 +608,13 @@ export async function chatStream(
       throw claudeError(e)
     }
   }
-  const { effort, ...params } = baseParams()
+  const none = isTopicOnly(materials)
+  const { effort, ...params } = baseParams(none)
   const messages: BetaMessageParam[] = history.map((m, i) =>
     i === 0
       ? {
           role: 'user',
-          content: [...materialBlocks(materials), { type: 'text', text: `${CHAT_RULES(course)}\n\n${m.text}` }],
+          content: [...materialBlocks(materials, course), { type: 'text', text: `${CHAT_RULES(course, none)}\n\n${m.text}` }],
         }
       : { role: m.role, content: m.text },
   )
