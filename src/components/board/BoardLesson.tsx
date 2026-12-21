@@ -71,7 +71,7 @@ export function BoardLesson({
   const me = nameOf(s)
   const wide = useMedia('(min-width: 1080px)')
   const nav = useNavigate()
-  const ps = useMemo(() => parts(lesson.board!), [lesson.board])
+  const ps = useMemo(() => parts(lesson.board!, data.questions.filter((q) => q.lessonId === lesson.id)), [lesson.board, lesson.id, data.questions])
 
   const start = useMemo<Pos>(() => {
     const at = lesson.boardAt

@@ -1,0 +1,152 @@
+/* ---------- units & lessons: where you are, what's done, what's waiting ---------- */
+.ov-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* the banner: carry on where you left off */
+.ovr { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.9rem 1.1rem; padding: 1.05rem 1.2rem 1.05rem 1.05rem;
+  border-radius: 20px; overflow: hidden; background: linear-gradient(105deg, rgba(122, 29, 60, 0.55), rgba(44, 24, 56, 0.9) 58%, rgba(30, 17, 40, 0.9));
+  border: 1px solid rgba(240, 182, 200, 0.3); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px); animation: rise 0.55s var(--out) both; transition: border-color 0.3s, box-shadow 0.35s; }
+.ovr::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 55% 90% at 0% 0%, rgba(240, 122, 160, 0.16), transparent 70%); }
+.ovr > * { position: relative; }
+.ovr:hover { border-color: rgba(240, 182, 200, 0.5); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), 0 0 28px rgba(194, 59, 99, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.ovr.is-new, .ovr.is-done { background: linear-gradient(105deg, rgba(80, 44, 110, 0.5), rgba(38, 22, 50, 0.9) 58%); border-color: rgba(199, 166, 240, 0.28); }
+.ovr-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; flex: none; font-size: 1.25rem; color: var(--flame);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 213, 143, 0.22), rgba(20, 12, 26, 0.92) 70%); border: 1px solid rgba(255, 213, 143, 0.3);
+  box-shadow: 0 0 18px rgba(255, 180, 120, 0.18); transition: transform 0.45s var(--spring); }
+.ovr:hover .ovr-mark { transform: rotate(-8deg) scale(1.06); }
+.ovr-mark.ring { --f: 0; border: none; color: var(--rose); font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 0 20px rgba(224, 87, 127, 0.3);
+  background: radial-gradient(closest-side, #2a1631 78%, transparent 80% 100%), conic-gradient(#f07aa0 calc(var(--f) * 360deg), rgba(255, 255, 255, 0.13) 0); }
+.ovr:hover .ovr-mark.ring { transform: scale(1.06); }
+.ovr-mark.done { color: #0f2219; background: linear-gradient(180deg, #9be9bd, #4caf7d); border: none; box-shadow: 0 0 20px rgba(127, 216, 164, 0.35); }
+.ovr-mark.done svg { width: 24px; height: 24px; }
+.ovr-text { display: flex; flex-direction: column; gap: 0.12rem; min-width: 0; }
+.ovr-k { font-family: var(--display); text-transform: uppercase; letter-spacing: 0.2em; font-size: 0.68rem; color: var(--rose); }
+.ovr-title { margin: 0; font-size: 1.5rem; line-height: 1.2; color: #fbeefe; overflow-wrap: anywhere; }
+.ovr-pre { color: #d9c6e6; font-weight: 500; }
+.ovr-meta { font-size: 0.86rem; color: var(--muted); }
+.ovr-prog { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.35rem; }
+.ovr-label { flex: none; font-size: 0.8rem; font-weight: 600; color: #ffd0de; padding: 0.08rem 0.55rem; border-radius: 999px; background: rgba(194, 59, 99, 0.32); border: 1px solid rgba(240, 182, 200, 0.35); }
+.ovr-label.done { color: var(--good); background: rgba(127, 216, 164, 0.1); border-color: rgba(127, 216, 164, 0.3); }
+.ovr-bar { flex: 1; max-width: 240px; height: 5px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.1); display: flex; }
+.ovr-bar > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--wine), #f07aa0, var(--rose)); box-shadow: 0 0 10px rgba(240, 122, 160, 0.6);
+  transform-origin: left; animation: ov-grow 0.9s 0.25s var(--out) both; }
+.ovr-go { flex: none; padding: 0.7rem 1.35rem; font-size: 1.02rem; border-radius: 14px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(194, 59, 99, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.ovr-go > span[aria-hidden] { font-size: 0.78em; }
+.ovr.is-wip .ovr-go { animation: ov-call 2.6s 1s ease-in-out infinite; }
+.ovr-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@keyframes ov-call { 0%, 100% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(194, 59, 99, 0.42), 0 0 0 0 rgba(240, 122, 160, 0.45) } 50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(194, 59, 99, 0.42), 0 0 0 7px rgba(240, 122, 160, 0) } }
+@keyframes ov-grow { from { transform: scaleX(0) } to { transform: none } }
+
+/* the summary and the filters */
+.ov-track { display: flex; flex-direction: column; gap: 0.55rem; animation: rise 0.55s 0.05s var(--out) both; }
+.ov-sumrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.ov-sum { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.95rem; margin: 0; font-size: 0.95rem; color: #e3d6ec; }
+.ov-sum > span { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.ov-sum i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.s-done i { background: var(--good); box-shadow: 0 0 8px rgba(127, 216, 164, 0.5); }
+.s-wip i { background: #f07aa0; box-shadow: 0 0 8px rgba(240, 122, 160, 0.6); }
+.s-new i { border: 1.5px solid rgba(171, 155, 183, 0.6); }
+.ov-write { flex: none; }
+.ov-meter { display: flex; height: 5px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
+.ov-meter > span { display: block; height: 100%; transform-origin: left; animation: ov-grow 0.9s 0.2s var(--out) both; transition: width 0.6s var(--out); }
+.ov-meter .m-done { background: linear-gradient(90deg, #3f9a6a, var(--good)); }
+.ov-meter .m-wip { background: linear-gradient(90deg, #c23b63, #f07aa0); }
+.ov-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ov-chip { gap: 0.45rem; padding: 0.36rem 0.5rem 0.36rem 0.85rem; border-radius: 999px; font-size: 0.88rem; font-weight: 500; color: #ddd0e6;
+  background: rgba(20, 12, 27, 0.78); border: 1px solid var(--line); box-shadow: none; }
+.ov-chip:hover:not(:disabled) { filter: none; color: #fff; border-color: var(--accent-deep); background: rgba(50, 26, 62, 0.88); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 14px rgba(140, 95, 196, 0.25); }
+.ov-count { min-width: 1.5rem; padding: 0 0.42rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600; line-height: 1.45rem; text-align: center; font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.08); color: var(--muted); transition: background-color 0.3s, color 0.3s; }
+.ov-chip.on, .ov-chip.on:hover:not(:disabled) { color: #fff; border-color: rgba(240, 182, 200, 0.55); background: linear-gradient(180deg, rgba(150, 38, 78, 0.75), rgba(92, 24, 54, 0.8)); box-shadow: 0 0 16px rgba(194, 59, 99, 0.3); }
+.ov-chip.on .ov-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.ov-chip.c-done.on, .ov-chip.c-done.on:hover:not(:disabled) { border-color: rgba(127, 216, 164, 0.55); background: linear-gradient(180deg, rgba(40, 100, 70, 0.7), rgba(24, 60, 44, 0.8)); box-shadow: 0 0 16px rgba(127, 216, 164, 0.22); }
+.ov-chip.c-new.on, .ov-chip.c-new.on:hover:not(:disabled) { border-color: rgba(199, 166, 240, 0.5); background: linear-gradient(180deg, rgba(80, 52, 116, 0.8), rgba(48, 30, 70, 0.85)); box-shadow: 0 0 16px rgba(140, 95, 196, 0.28); }
+.ov-none { margin: 0.2rem 0 0; font-family: var(--serif); font-size: 1.15rem; animation: tab-in 0.35s var(--out) both; }
+
+/* a unit */
+.ov-uhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.9rem; }
+.ov-uhead h2 { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ov-ucount { flex: none; font-size: 0.86rem; color: var(--muted); white-space: nowrap; }
+.ov-ucount .u-done { color: #cfe9da; }
+.ov-unit.is-done .ov-ucount .u-done { color: var(--good); }
+.ov-unit.is-done .ov-ucount .u-done::before { content: '✓ '; }
+.ov-ucount .u-wip { color: #f7a9c2; }
+.ov-unit-meter { height: 4px; margin: 0.45rem 0 0.35rem; }
+.ov-usum { margin: 0.35rem 0 0.2rem; }
+.ov-unit details { margin-bottom: 0.2rem; }
+
+/* the lessons in it */
+ol.lessons.ov-lessons { list-style: none; padding: 0; margin: 0.6rem 0 0; gap: 0.3rem; }
+.ov-lessons > .ov-l { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; gap: 0 0.75rem;
+  padding: 0.55rem 0.7rem 0.6rem 0.55rem; border-radius: 12px; border: 1px solid transparent;
+  transition: background-color 0.25s, border-color 0.3s, box-shadow 0.3s, transform 0.35s var(--spring); }
+.ov-lessons .ov-l:hover { background: rgba(199, 166, 240, 0.07); transform: translateX(3px); }
+.ov-l .lesson-link { position: static; display: inline; line-height: 1.3; overflow-wrap: anywhere; }
+/* the whole row opens the lesson; the circle on the left stays its own button */
+.ov-l .lesson-link::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 0; }
+.ov-body { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-width: 0; padding-top: 0.05rem; }
+.ov-lsum { line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* the state circle: empty (not started), a pink ring (in progress), a filled tick (done) */
+.ov-l .ov-mark { position: relative; z-index: 1; width: 30px; height: 30px; padding: 0; margin-top: 0.05rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(171, 155, 183, 0.85); background: transparent;
+  border: 1.5px solid rgba(171, 155, 183, 0.42); box-shadow: none; overflow: visible; isolation: auto;
+  transition: transform 0.35s var(--spring), background-color 0.3s, border-color 0.3s, box-shadow 0.3s, color 0.2s; }
+.ov-l .ov-mark > * { grid-area: 1 / 1; transition: opacity 0.2s, transform 0.3s var(--spring); }
+.ov-l .ov-mark .ov-tick { opacity: 0; transform: scale(0.6); color: var(--good); display: grid; }
+.ov-l .ov-mark:hover:not(:disabled) { filter: none; transform: scale(1.12); border-color: var(--good); box-shadow: 0 0 12px rgba(127, 216, 164, 0.3); }
+.ov-l .ov-mark:hover:not(:disabled) .ov-n { opacity: 0; transform: scale(0.6); }
+.ov-l .ov-mark:hover:not(:disabled) .ov-tick { opacity: 1; transform: none; }
+.ov-l .ov-mark:active:not(:disabled) { transform: scale(0.92); }
+.ov-l.is-wip .ov-mark { --f: 0; border: none; color: var(--rose);
+  background: radial-gradient(closest-side, #22132b 74%, transparent 77% 100%), conic-gradient(#f07aa0 calc(var(--f) * 360deg), rgba(255, 255, 255, 0.14) 0);
+  box-shadow: 0 0 12px rgba(240, 122, 160, 0.35); }
+.ov-l.is-done .ov-mark { color: #0f2219; border-color: transparent; background: linear-gradient(180deg, #9be9bd, #4caf7d); box-shadow: 0 0 10px rgba(127, 216, 164, 0.3); }
+.ov-l.is-done .ov-mark:hover:not(:disabled) { border-color: transparent; background: linear-gradient(180deg, #b5f0cf, #5cbf8c); }
+
+/* in progress: a pink edge, its part badge and a thin bar under the title */
+.ov-l.is-wip { background: linear-gradient(90deg, rgba(194, 59, 99, 0.16), rgba(194, 59, 99, 0.03) 70%); border-color: rgba(240, 182, 200, 0.14); box-shadow: inset 3px 0 0 #f07aa0; }
+.ov-lessons .ov-l.is-wip:hover { background: linear-gradient(90deg, rgba(194, 59, 99, 0.24), rgba(194, 59, 99, 0.06) 70%); }
+.ov-badge { position: relative; z-index: 1; pointer-events: none; align-self: start; margin-top: 0.2rem; white-space: nowrap; font-size: 0.76rem; font-weight: 600; letter-spacing: 0.01em;
+  color: #ffe3ec; padding: 0.12rem 0.6rem; border-radius: 999px; background: linear-gradient(180deg, #c84a74, #8f2148); border: 1px solid rgba(255, 200, 220, 0.3);
+  box-shadow: 0 0 12px rgba(194, 59, 99, 0.35); }
+.ov-lbar { width: min(100%, 260px); height: 4px; margin-top: 0.35rem; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.ov-lbar > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--wine), #f07aa0); box-shadow: 0 0 8px rgba(240, 122, 160, 0.6);
+  transform-origin: left; animation: ov-grow 0.9s 0.3s var(--out) both; }
+
+/* done: dimmed, still easy to read */
+.ov-l.is-done .lesson-link { color: rgba(239, 224, 255, 0.68); }
+.ov-l.is-done .lesson-link::after { color: rgba(240, 182, 200, 0.55); }
+.ov-l.is-done .ov-lsum { opacity: 0.72; }
+.ov-l.is-done:hover .lesson-link { color: #fff; }
+
+/* the lesson you were in */
+.ov-here { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.1rem; font-family: var(--display); font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: #ffc4d6; }
+.ov-here::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #f07aa0; box-shadow: 0 0 0 0 rgba(240, 122, 160, 0.6); animation: ov-here 1.8s ease-out infinite; }
+.ov-l.is-here { border-color: rgba(240, 182, 200, 0.32); box-shadow: inset 3px 0 0 #f07aa0, 0 0 22px rgba(194, 59, 99, 0.18); }
+@keyframes ov-here { 0% { box-shadow: 0 0 0 0 rgba(240, 122, 160, 0.6) } 70%, 100% { box-shadow: 0 0 0 7px rgba(240, 122, 160, 0) } }
+
+/* ---------- narrow panes ---------- */
+@media (max-width: 760px) {
+  .ovr { grid-template-columns: auto minmax(0, 1fr); gap: 0.8rem 0.9rem; padding: 0.95rem 1rem; }
+  .ovr-go, .ovr-actions { grid-column: 1 / -1; }
+  .ovr-go { width: 100%; padding: 0.68rem 1rem; }
+  .ovr-actions .ovr-go { width: auto; flex: 1 1 0; }
+  .ovr-mark { width: 46px; height: 46px; }
+  .ovr-title { font-size: 1.36rem; }
+  .ovr-bar { max-width: none; }
+}
+@media (max-width: 560px) {
+  .ov-unit h2 { font-size: 1.45rem; }
+  .ov-lessons > .ov-l { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 0 0.6rem; padding: 0.5rem 0.5rem 0.55rem 0.45rem; }
+  .ov-l .ov-mark { width: 28px; height: 28px; }
+  .ov-l .lesson-link { font-size: 1.1rem; }
+  .ov-lsum { -webkit-line-clamp: 1; }
+  .ov-chip { font-size: 0.84rem; padding: 0.32rem 0.42rem 0.32rem 0.7rem; gap: 0.35rem; }
+  .ov-sum { font-size: 0.9rem; gap: 0.15rem 0.75rem; }
+}
+@media (max-width: 400px) {
+  .ov-lessons > .ov-l { grid-template-columns: 28px minmax(0, 1fr); }
+  .ov-badge { grid-column: 2; justify-self: start; margin-top: 0.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .ovr.is-wip .ovr-go, .ov-here::before { animation: none; } }
