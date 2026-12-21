@@ -560,9 +560,8 @@ function petsOf(bank: Bank): string[] {
   return [...bank.pet, ...(isUnlocked('pets-1') ? (bank.pet1 ?? []) : []), ...(isUnlocked('pets-2') ? (bank.pet2 ?? []) : [])]
 }
 /** The pet names an unlock adds, for the current girl (shown on the Progress page). */
-export function petPack(pack: 1 | 2): string[] {
-  const s = getSettings()
-  return (pack === 1 ? BANKS[s.girl].pet1 : BANKS[s.girl].pet2) ?? []
+export function petPack(pack: 1 | 2, girl: GirlId = getSettings().girl): string[] {
+  return (pack === 1 ? BANKS[girl].pet1 : BANKS[girl].pet2) ?? []
 }
 
 /** Fills {you} and {me} in any text (used for room lines). */

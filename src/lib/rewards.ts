@@ -2,6 +2,8 @@
 // odd teasing penance when things go badly. Everything here is plain state and maths (no sounds, no lines): the
 // moments she reacts with live in components/Rewards.tsx, which listens through onReward().
 import { useMemo, useSyncExternalStore } from 'react'
+import { GIRL_IDS, type GirlId, isGirl } from './girls'
+import { getSettings, subscribeSettings } from './settings'
 
 export type Source = 'practice' | 'exam' | 'board' | 'card'
 export type Band = '90' | '70' | '50' | '0'
@@ -88,11 +90,9 @@ export interface LogEntry {
   hearts: number
 }
 
-export interface RewardState {
-  v: 1
-  hearts: number
-  /** Every heart ever earned (never goes down). */
-  earned: number
+/** Yours, whoever you study with: your answer and day streaks, and what has already been paid for (so switching
+ *  tutors never pays for the same quiz twice). */
+export interface SharedState {
   streak: number
   bestStreak: number
   /** Wrong answers in a row (practice and board questions). */
@@ -101,33 +101,42 @@ export interface RewardState {
   bestDays: number
   /** Local date (YYYY-MM-DD) you last studied. */
   lastDay: string
-  penance: Penance | null
-  forgiven: number
   /** Attempts and lessons already rewarded, so nothing pays twice. */
   paid: string[]
+  updatedAt: number
+}
+
+/** Between you and one girl: her hearts (and so her level and unlocks), her penance, what she wears and the history. */
+export interface LoveState {
+  hearts: number
+  /** Every heart ever earned with her (never goes down). */
+  earned: number
+  penance: Penance | null
+  forgiven: number
   /** Accessories you asked her to take off. */
   off: string[]
   log: LogEntry[]
   updatedAt: number
 }
 
-export const EMPTY: RewardState = {
-  v: 1,
-  hearts: 0,
-  earned: 0,
-  streak: 0,
-  bestStreak: 0,
-  wrongRun: 0,
-  days: 0,
-  bestDays: 0,
-  lastDay: '',
-  penance: null,
-  forgiven: 0,
-  paid: [],
-  off: [],
-  log: [],
-  updatedAt: 0,
+/** Everything saved: the shared streaks, and each girl's own affection. */
+export interface RewardStore {
+  v: 2
+  shared: SharedState
+  girls: Partial<Record<GirlId, LoveState>>
+  /** The newest change to any part. */
+  updatedAt: number
 }
+
+/** One girl's side of it (her affection plus your shared streaks): what the pages and the maths work with. */
+export interface RewardState extends SharedState, LoveState {
+  girl: GirlId
+}
+
+const SHARED_EMPTY: SharedState = { streak: 0, bestStreak: 0, wrongRun: 0, days: 0, bestDays: 0, lastDay: '', paid: [], updatedAt: 0 }
+const LOVE_EMPTY: LoveState = { hearts: 0, earned: 0, penance: null, forgiven: 0, off: [], log: [], updatedAt: 0 }
+
+export const EMPTY: RewardState = { ...SHARED_EMPTY, ...LOVE_EMPTY, girl: 'goth' }
 
 // ---------- the maths ----------
 
@@ -228,6 +237,8 @@ export type VoiceMode = 'auto' | 'caller' | 'emote' | 'none'
 export interface Outcome {
   kind: EventKind
   voice: VoiceMode
+  /** Whose hearts these are: the girl you were studying with. */
+  girl: GirlId
   /** Hearts gained (negative when she holds some back). */
   gained: number
   hearts: number
@@ -291,7 +302,7 @@ function lightPenance(s: RewardState, why: string, terms: Term[] | undefined, ct
 export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data: EventData[K], ctx: Ctx, voice: VoiceMode = 'auto'): { state: RewardState; outcome: Outcome } {
   const s: RewardState = { ...prev, paid: [...prev.paid], log: [...prev.log], penance: prev.penance ? { ...prev.penance, fixed: prev.penance.fixed && [...prev.penance.fixed] } : null }
   const prevLevel = levelFor(prev.hearts)
-  const o: Outcome = { kind, voice, gained: 0, hearts: 0, level: prevLevel, prevLevel, levelUp: false, unlocked: [], streak: s.streak, label: '' }
+  const o: Outcome = { kind, girl: prev.girl, voice, gained: 0, hearts: 0, level: prevLevel, prevLevel, levelUp: false, unlocked: [], streak: s.streak, label: '' }
   // gain: newly earned hearts; refund: held hearts given back when she forgives you.
   let gain = 0
   let refund = 0
@@ -455,69 +466,160 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
 }
 
 // ---------- the store ----------
+// Each girl keeps her own hearts, level, unlocks, penance, worn accessories and history: what you earn goes to the
+// girl you are studying with (settings.girl). Your answer and day streaks are about your studying, not about her, so
+// they stay shared (as does the list of results already paid for). Saved as a RewardStore; the pages read one girl's
+// side of it as a flat RewardState (getRewards / useRewards).
 
 const KEY = 'swgm.rewards'
 
-function clean(raw: unknown): RewardState {
-  if (!raw || typeof raw !== 'object') return { ...EMPTY }
-  const r = raw as Partial<RewardState>
-  const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
-  const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
+const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+function cleanShared(raw: unknown): SharedState {
+  const r = isObj(raw) ? raw : {}
   return {
-    ...EMPTY,
-    hearts: Math.max(0, num(r.hearts)),
-    earned: Math.max(0, num(r.earned)),
     streak: num(r.streak),
     bestStreak: num(r.bestStreak),
     wrongRun: num(r.wrongRun),
     days: num(r.days),
     bestDays: num(r.bestDays),
     lastDay: typeof r.lastDay === 'string' ? r.lastDay : '',
-    penance: r.penance && typeof r.penance === 'object' && typeof r.penance.kind === 'string' ? r.penance : null,
-    forgiven: num(r.forgiven),
     paid: strs(r.paid),
+    updatedAt: num(r.updatedAt),
+  }
+}
+function cleanLove(raw: unknown): LoveState {
+  const r = isObj(raw) ? raw : {}
+  const pen = r.penance
+  return {
+    hearts: Math.max(0, num(r.hearts)),
+    earned: Math.max(0, num(r.earned)),
+    penance: isObj(pen) && typeof pen.kind === 'string' ? (pen as unknown as Penance) : null,
+    forgiven: num(r.forgiven),
     off: strs(r.off),
-    log: Array.isArray(r.log) ? r.log.slice(0, 12) : [],
+    log: Array.isArray(r.log) ? (r.log.filter(isObj).slice(0, 12) as unknown as LogEntry[]) : [],
     updatedAt: num(r.updatedAt),
   }
 }
 
-function load(): RewardState {
+/**
+ * Reads a saved copy (this device's or the cloud's) of any age. The old shape (one shared affection, before each
+ * girl had her own) moves over whole to `girl`: the girl you study with now, so nothing earned is lost.
+ */
+export function readRewardStore(raw: unknown, girl: GirlId = 'goth'): RewardStore {
+  const r = isObj(raw) ? raw : {}
+  if (isObj(r.girls) && isObj(r.shared)) {
+    const girls: RewardStore['girls'] = {}
+    for (const g of GIRL_IDS) if (isObj(r.girls[g])) girls[g] = cleanLove(r.girls[g])
+    const shared = cleanShared(r.shared)
+    const newest = Math.max(shared.updatedAt, ...Object.values(girls).map((x) => x!.updatedAt))
+    return { v: 2, shared, girls, updatedAt: Math.max(num(r.updatedAt), newest) }
+  }
+  // The old shape: everything earned so far was with her.
+  const shared = cleanShared(r)
+  const love = cleanLove(r)
+  const met = love.hearts > 0 || love.earned > 0 || love.log.length > 0 || !!love.penance || love.off.length > 0 || love.forgiven > 0
+  return { v: 2, shared, girls: met ? { [girl]: love } : {}, updatedAt: Math.max(shared.updatedAt, love.updatedAt) }
+}
+
+/** One girl's side of the store (the girls you haven't studied with yet are at level 1). */
+function viewOf(st: RewardStore, girl: GirlId): RewardState {
+  const love = st.girls[girl] ?? LOVE_EMPTY
+  return { ...st.shared, ...love, girl, updatedAt: Math.max(st.shared.updatedAt, love.updatedAt) }
+}
+/** Puts a girl's changed view back: the streak part into the shared state, the rest into hers. */
+function fold(st: RewardStore, v: RewardState): RewardStore {
+  const shared: SharedState = { streak: v.streak, bestStreak: v.bestStreak, wrongRun: v.wrongRun, days: v.days, bestDays: v.bestDays, lastDay: v.lastDay, paid: v.paid, updatedAt: v.updatedAt }
+  const love: LoveState = { hearts: v.hearts, earned: v.earned, penance: v.penance, forgiven: v.forgiven, off: v.off, log: v.log, updatedAt: v.updatedAt }
+  return { v: 2, shared, girls: { ...st.girls, [v.girl]: love }, updatedAt: Math.max(st.updatedAt, v.updatedAt) }
+}
+const emptyStore = (): RewardStore => ({ v: 2, shared: { ...SHARED_EMPTY }, girls: {}, updatedAt: 0 })
+
+/** The girl you're studying with: whatever you earn goes to her. */
+export function currentGirl(): GirlId {
+  const g = getSettings().girl
+  return isGirl(g) ? g : 'goth'
+}
+
+/**
+ * What goes into storage: the store, plus the current girl's side laid out flat the old way, so a copy of the app
+ * from before per-girl hearts (an old tab, another device not updated yet) still reads her progress, not zero.
+ */
+function saved(st: RewardStore) {
+  const { girl: _g, ...flat } = viewOf(st, currentGirl())
+  void _g
+  return { ...flat, v: 2 as const, shared: st.shared, girls: st.girls, updatedAt: st.updatedAt }
+}
+
+function load(): RewardStore {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? clean(JSON.parse(raw)) : { ...EMPTY }
+    return raw ? readRewardStore(JSON.parse(raw), currentGirl()) : emptyStore()
   } catch {
-    return { ...EMPTY }
+    return emptyStore()
   }
 }
 
-let state: RewardState = typeof window === 'undefined' ? { ...EMPTY } : load()
+let store: RewardStore = typeof window === 'undefined' ? emptyStore() : load()
+const views = new Map<GirlId, RewardState>()
 const subs = new Set<() => void>()
 const listeners = new Set<(o: Outcome) => void>()
-let changed: ((s: RewardState) => void) | null = null
+let changed: ((s: RewardStore) => void) | null = null
 
-function commit(next: RewardState, echo = true) {
-  state = next
+function commit(next: RewardStore, echo = true) {
+  store = next
+  views.clear()
   try {
-    localStorage.setItem(KEY, JSON.stringify(state))
+    localStorage.setItem(KEY, JSON.stringify(saved(store)))
   } catch {
     /* storage can be off inside some frames; the cloud copy still saves */
   }
   subs.forEach((f) => f())
-  if (echo) changed?.(state)
+  if (echo) changed?.(store)
 }
 
-export function getRewards(): RewardState {
-  return state
+/** One girl's side (the girl you study with unless you name another). The same object until something changes. */
+export function getRewards(girl: GirlId = currentGirl()): RewardState {
+  let v = views.get(girl)
+  if (!v) views.set(girl, (v = viewOf(store, girl)))
+  return v
 }
-export function useRewards(): RewardState {
-  return useSyncExternalStore(
-    (cb) => {
-      subs.add(cb)
-      return () => subs.delete(cb)
-    },
-    () => state,
-  )
+/** Everything saved, for the sync layer. */
+export function getRewardStore(): RewardStore {
+  return store
+}
+/** What the cloud copy holds (the same as this device's storage). */
+export function rewardsForCloud() {
+  return saved(store)
+}
+
+function subscribe(cb: () => void) {
+  subs.add(cb)
+  // picking another girl shows her own hearts
+  const off = subscribeSettings(cb)
+  return () => {
+    subs.delete(cb)
+    off()
+  }
+}
+/** One girl's side, as a hook: the girl you study with, or the one named (the relationship page can look at others). */
+export function useRewards(girl?: GirlId): RewardState {
+  return useSyncExternalStore(subscribe, () => getRewards(girl ?? currentGirl()))
+}
+
+/** The girls you have studied with (anyone with hearts, a history or a penance), in the tutor order, plus `also`. */
+export function studiedWith(st: RewardStore = store, also?: GirlId): GirlId[] {
+  return GIRL_IDS.filter((g) => {
+    const l = st.girls[g]
+    return g === also || (!!l && (l.earned > 0 || l.hearts > 0 || l.log.length > 0 || !!l.penance))
+  })
+}
+export function useStudiedWith(also?: GirlId): GirlId[] {
+  const st = useSyncExternalStore(subscribe, () => store)
+  const key = studiedWith(st, also).join(',')
+  return useMemo(() => key.split(',').filter(isGirl), [key])
 }
 
 /** Hear about every reward moment (her reactions, toasts and heart bursts). Returns an unsubscribe. */
@@ -529,55 +631,96 @@ export function onReward(cb: (o: Outcome) => void): () => void {
 /**
  * Something happened that she should reward (or punish). Saves the new state, tells the listeners (who play her
  * reaction), and returns what happened. `voice` says who speaks: 'caller' when the page says its own line (use
- * momentLine() from components/Rewards to fold hers in), 'emote' for a silent bubble during a lesson.
+ * momentLine() from components/Rewards to fold hers in), 'emote' for a silent bubble during a lesson. The hearts go
+ * to the girl you are studying with.
  */
 export function rewardEvent<K extends EventKind>(kind: K, data: EventData[K] & { voice?: VoiceMode }, now = Date.now()): Outcome {
   const { voice = 'auto', ...rest } = data
-  const { state: next, outcome } = applyEvent(state, kind, rest as unknown as EventData[K], { now, rng: Math.random }, voice)
-  if (next !== state) commit(next)
+  const prev = getRewards()
+  const { state: next, outcome } = applyEvent(prev, kind, rest as unknown as EventData[K], { now, rng: Math.random }, voice)
+  if (next !== prev) commit(fold(store, next))
   listeners.forEach((f) => f(outcome))
   return outcome
 }
 
-export function isUnlocked(id: string, s: RewardState = state): boolean {
+export function isUnlocked(id: string, s: RewardState = getRewards()): boolean {
   const u = UNLOCKS.find((x) => x.id === id)
   return !!u && levelFor(s.hearts).n >= u.level
 }
 /** True when an accessory is unlocked and you haven't asked her to take it off (for drawing her). */
-export function isWorn(id: AccessoryId, s: RewardState = state): boolean {
+export function isWorn(id: AccessoryId, s: RewardState = getRewards()): boolean {
   return isUnlocked(id, s) && !s.off.includes(id)
 }
-export function setWorn(id: AccessoryId, on: boolean) {
-  const off = state.off.filter((x) => x !== id)
-  commit({ ...state, off: on ? off : [...off, id], updatedAt: Date.now() })
+/** Put an accessory on (or take it off) one girl: the girl you study with unless you name another. */
+export function setWorn(id: AccessoryId, on: boolean, girl: GirlId = currentGirl()) {
+  const love = store.girls[girl] ?? LOVE_EMPTY
+  const off = love.off.filter((x) => x !== id)
+  const now = Date.now()
+  commit({ ...store, girls: { ...store.girls, [girl]: { ...love, off: on ? off : [...off, id], updatedAt: now } }, updatedAt: now })
 }
 /** The accessories she has on right now. */
-export function wornAccessories(s: RewardState = state): AccessoryId[] {
+export function wornAccessories(s: RewardState = getRewards()): AccessoryId[] {
   return ACCESSORIES.filter((a) => isWorn(a, s))
 }
-/** The same, as a hook that re-renders when it changes. */
-export function useWorn(): AccessoryId[] {
-  const s = useRewards()
+/** The same, as a hook that re-renders when it changes: the girl you study with, or the one named. */
+export function useWorn(girl?: GirlId): AccessoryId[] {
+  const s = useRewards(girl)
   const key = wornAccessories(s).join(',')
   return useMemo(() => (key ? (key.split(',') as AccessoryId[]) : []), [key])
 }
-/** Board looks you have unlocked (for the board picker). */
-export function unlockedBoards(s: RewardState = state) {
+/** Board looks you have unlocked with her (for the board picker). */
+export function unlockedBoards(s: RewardState = getRewards()) {
   return BOARD_UNLOCKS.filter((b) => isUnlocked(b.unlock, s))
+}
+/** The board look to draw: an unlocked look belongs to the girl who unlocked it, so with anyone else it's chalk. */
+export function usableBoard<T extends string>(style: T, s: RewardState = getRewards()): T | 'chalk' {
+  const b = BOARD_UNLOCKS.find((x) => x.id === style)
+  return b && !isUnlocked(b.unlock, s) ? 'chalk' : style
 }
 
 /** Set by the sync layer so your hearts follow you between devices. */
-export function onRewardsChange(cb: (s: RewardState) => void) {
+export function onRewardsChange(cb: (s: RewardStore) => void) {
   changed = cb
 }
-/** Takes the cloud copy if it is newer than this one. Returns true when it was applied. */
-export function applyRemoteRewards(remote: unknown): boolean {
-  const r = clean(remote)
-  if (r.updatedAt <= state.updatedAt) return false
-  commit(r, false)
-  return true
+
+/**
+ * Takes in the cloud copy (either shape). Each part (the shared streaks, and each girl) keeps whichever copy is
+ * newer, so progress made with different girls on two devices both survive. `took`: something from the cloud was
+ * applied. `behind`: this device has something newer than the cloud copy (or the cloud holds the old shape), so it
+ * should be sent up.
+ */
+export function applyRemoteRewards(remote: unknown): { took: boolean; behind: boolean } {
+  const old = !(isObj(remote) && isObj(remote.girls))
+  const r = readRewardStore(remote, currentGirl())
+  let took = false
+  let behind = old && r.updatedAt > 0
+  const pick = <T extends { updatedAt: number }>(mine: T | undefined, theirs: T | undefined): T | undefined => {
+    if (!theirs) {
+      if (mine) behind = true
+      return mine
+    }
+    if (!mine || theirs.updatedAt > mine.updatedAt) {
+      took = true
+      return theirs
+    }
+    if (mine.updatedAt > theirs.updatedAt) behind = true
+    return mine
+  }
+  const girls: RewardStore['girls'] = {}
+  for (const g of GIRL_IDS) {
+    const x = pick(store.girls[g], r.girls[g])
+    if (x) girls[g] = x
+  }
+  const shared = pick(store.shared, r.shared)!
+  if (took) commit({ v: 2, shared, girls, updatedAt: Math.max(store.updatedAt, r.updatedAt) }, false)
+  return { took, behind }
 }
-/** Start over (tests, and a reset button if one is ever wanted). */
-export function resetRewards(next: Partial<RewardState> = {}) {
-  commit({ ...EMPTY, ...next, updatedAt: Date.now() })
+
+/** Start over (tests, and a reset button if one is ever wanted): `next` is the side of `girl` (the current one). */
+export function resetRewards(next: Partial<RewardState> = {}, girl: GirlId = currentGirl()) {
+  commit(fold(emptyStore(), { ...EMPTY, ...next, girl, updatedAt: Date.now() }))
+}
+/** Replace everything with a saved copy of any shape (tests). */
+export function loadRewards(raw: unknown) {
+  commit(readRewardStore(raw, currentGirl()))
 }

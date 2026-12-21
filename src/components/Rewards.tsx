@@ -28,6 +28,7 @@ import {
   UNLOCKS,
   useRewards,
 } from '../lib/rewards'
+import type { GirlId } from '../lib/girls'
 import { getSettings, nameOf, saveSettings, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { companionNow, type Mood, murmur, say, setMood } from '../lib/voice'
@@ -552,7 +553,7 @@ export function RewardMoments() {
           o={v.level.o}
           text={v.level.text}
           plain={plain}
-          me={nameOf(s)}
+          me={nameOf(s, v.level.o.girl)}
           onClose={() => setShow({ level: null })}
           onSee={() => {
             setShow({ level: null })
@@ -641,17 +642,20 @@ const penanceHow = (p: Penance, me: string) =>
       ? 'Lines, like at school. Type it out neatly, and read what it means while you do.'
       : `Any practice or board question counts. A miss starts the count again, and ${me} is counting.`
 
-/** The penance she gave you, how far along you are, and how to finish it. */
-export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[]; onDone?: () => void; className?: string }) {
-  const r = useRewards()
+/** The penance she gave you, how far along you are, and how to finish it. `girl`: another girl's penance, shown
+ *  without its buttons (it waits until you study with her again). */
+export function PenanceCard({ terms, onDone, className = '', girl }: { terms?: Term[]; onDone?: () => void; className?: string; girl?: GirlId }) {
   const s = useSettings()
+  const g = girl ?? s.girl
+  const r = useRewards(g)
   const nav = useNavigate()
   const [text, setText] = useState('')
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const p = r.penance
   if (!p) return null
-  const me = nameOf(s)
+  const me = nameOf(s, g)
+  const away = g !== s.girl
   // Shown clamped, so a stray count can never read 5/3 or draw more lines than asked for.
   const done = Math.max(0, Math.min(p.goal, p.progress))
   const left = p.goal - done
@@ -693,7 +697,7 @@ export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[];
           {left > 0 ? ` · ${left} to go` : ''}
         </span>
       </div>
-      {p.kind === 'write' && (
+      {p.kind === 'write' && !away && (
         <form className="rw-write" onSubmit={submit}>
           {p.definition && (
             <p className="rw-def">
@@ -719,6 +723,9 @@ export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[];
           <RwIcon name="heart" size={13} /> {me} is holding back {p.held} ♥ until you’re forgiven. You get them back, plus {HEARTS.forgiven}.
         </p>
       )}
+      {away ? (
+        <p className="small muted rw-pen-away">It waits for you: study with {me} again to work on it.</p>
+      ) : (
       <div className="row wrap rw-pen-foot">
         {p.kind === 'redo' && (
           <button
@@ -735,6 +742,7 @@ export function PenanceCard({ terms, onDone, className = '' }: { terms?: Term[];
           {p.kind === 'streak' ? 'Something else?' : 'Too hard? Ask for another'}
         </button>
       </div>
+      )}
     </section>
   )
 }
@@ -780,16 +788,19 @@ function Stat({ icon, value, label, best }: { icon: Icon; value: ReactNode; labe
 
 function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: boolean }) {
   const s = useSettings()
+  const away = r.girl !== s.girl
   const board = BOARD_UNLOCKS.find((b) => b.unlock === u.id)
-  const pets = u.kind === 'pets' ? petPack(u.id === 'pets-1' ? 1 : 2) : []
+  const pets = u.kind === 'pets' ? petPack(u.id === 'pets-1' ? 1 : 2, r.girl) : []
   let extra: ReactNode = null
   if (unlocked && u.kind === 'accessory') {
     const on = isWorn(u.id as AccessoryId, r)
     extra = (
-      <button className={`swatch ${on ? 'on' : ''}`} onClick={() => setWorn(u.id as AccessoryId, !on)} aria-pressed={on}>
+      <button className={`swatch ${on ? 'on' : ''}`} onClick={() => setWorn(u.id as AccessoryId, !on, r.girl)} aria-pressed={on}>
         {on ? 'She’s wearing it' : 'Ask her to wear it'}
       </button>
     )
+  } else if (unlocked && board && away) {
+    extra = <span className="small muted">On your board while you study with {nameOf(s, r.girl)}</span>
   } else if (unlocked && board) {
     const on = s.boardStyle === board.id
     extra = (
@@ -825,11 +836,11 @@ const ago = (t: number) => {
 export const unlocksAt = (n: number) => UNLOCKS.filter((u) => u.level === n)
 
 /** Her big heart, your level and how far to the next one. */
-export function AffectionHead({ title, as: H = 'h2' }: { title?: string; as?: 'h1' | 'h2' }) {
-  const r = useRewards()
+export function AffectionHead({ title, as: H = 'h2', girl }: { title?: string; as?: 'h1' | 'h2'; girl?: GirlId }) {
+  const r = useRewards(girl)
   const s = useSettings()
   const plain = s.persona === 'plain'
-  const me = nameOf(s)
+  const me = nameOf(s, r.girl)
   const pr = progressIn(r.hearts)
   const shown = useCountUp(r.hearts)
   const coming = pr.next ? unlocksAt(pr.next.n) : []
@@ -863,8 +874,8 @@ export function AffectionHead({ title, as: H = 'h2' }: { title?: string; as?: 'h
 }
 
 /** Answer streak, study-day streak and times forgiven. */
-export function StreakStats() {
-  const r = useRewards()
+export function StreakStats({ girl }: { girl?: GirlId } = {}) {
+  const r = useRewards(girl)
   return (
     <div className="rw-stats">
       <Stat icon="flame" value={r.streak} label="right in a row" best={`best ${r.bestStreak}`} />
@@ -875,10 +886,10 @@ export function StreakStats() {
 }
 
 /** How hearts are earned (and lost for a while). */
-export function HowToWin({ open = false }: { open?: boolean }) {
+export function HowToWin({ open = false, girl }: { open?: boolean; girl?: GirlId }) {
   const s = useSettings()
   const plain = s.persona === 'plain'
-  const me = nameOf(s)
+  const me = nameOf(s, girl)
   return (
     <details className="rw-how" open={open}>
       <summary>How to win {plain ? 'levels' : 'her heart'}</summary>
@@ -898,8 +909,8 @@ export function HowToWin({ open = false }: { open?: boolean }) {
 }
 
 /** The hearts you earned lately, and what for. */
-export function HeartLog({ limit = 6, empty }: { limit?: number; empty?: ReactNode }) {
-  const r = useRewards()
+export function HeartLog({ limit = 6, empty, girl }: { limit?: number; empty?: ReactNode; girl?: GirlId }) {
+  const r = useRewards(girl)
   if (!r.log.length) return empty ? <>{empty}</> : null
   return (
     <div className="rw-log">
@@ -917,8 +928,8 @@ export function HeartLog({ limit = 6, empty }: { limit?: number; empty?: ReactNo
 }
 
 /** Every level and what it unlocks, marked got / next / locked, with the unlocked things usable right there. */
-export function UnlockLevels() {
-  const r = useRewards()
+export function UnlockLevels({ girl }: { girl?: GirlId } = {}) {
+  const r = useRewards(girl)
   const s = useSettings()
   const plain = s.persona === 'plain'
   const pr = progressIn(r.hearts)

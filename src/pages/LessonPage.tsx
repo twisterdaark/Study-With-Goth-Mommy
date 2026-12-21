@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BackPill, BoardLesson } from '../components/board/BoardLesson'
 import { boardFor } from '../lib/board'
 import { nameOf, useSettings } from '../lib/settings'
+import { usableBoard } from '../lib/rewards'
 import { useMedia } from '../lib/motion'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
@@ -223,7 +224,7 @@ export function Preparing({
         ? 'Picking out the key ideas of every lesson in this unit…'
         : 'Picking out the key ideas, about two minutes’ worth…'
   return (
-    <div className={`lesson-stage prep ${wide ? 'wide' : 'narrow'} board-${s.boardStyle} ${modeSwitch || what === 'unit' ? 'has-mode' : ''}`}>
+    <div className={`lesson-stage prep ${wide ? 'wide' : 'narrow'} board-${usableBoard(s.boardStyle)} ${modeSwitch || what === 'unit' ? 'has-mode' : ''}`}>
       <header className="lp-top">
         <BackPill name={back.name} to={back.to} />
         {modeSwitch ? <div className="lp-mode">{modeSwitch}</div> : what === 'unit' && (
