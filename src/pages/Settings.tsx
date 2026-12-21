@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScenePicker } from '../components/ScenePicker'
 import { LessonLook } from '../components/board/BoardLesson'
+import { MommyRig } from '../components/MommyRig'
 import { Slider } from '../components/Slider'
 import { Toggle } from '../components/Toggle'
 import { download, exportAll, importAll } from '../lib/backup'
 import { inClaude } from '../lib/claude'
-import { GIRLS, VOICES } from '../lib/girls'
+import { GIRL_IDS, GIRLS, type GirlId, VOICES } from '../lib/girls'
 import { line } from '../lib/lines'
-import { type Effort, MODELS, nameOf, saveSettings, useSettings, voiceOf } from '../lib/settings'
+import { lookFor } from '../lib/looks'
+import { BUST } from '../lib/rigs'
+import type { Mood } from '../lib/voice'
+import { type Effort, MODELS, nameOf, saveSettings, type Settings, useSettings, voiceOf } from '../lib/settings'
 import { NOISES } from '../lib/noise'
 import { sfx, syncAmbience } from '../lib/sfx'
 import { chooseDeviceVoice, deviceVoiceChoices, deviceVoiceReport, say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
@@ -32,6 +36,49 @@ function Picks<T extends string>({ value, options, onPick }: { value: T; options
           <small>{o.note}</small>
         </button>
       ))}
+    </div>
+  )
+}
+
+const PORTRAIT = { x: 262, y: 30, w: 476, h: 476 }
+const PORTRAIT_MOOD: Record<GirlId, Mood> = { goth: 'smug', egirl: 'wink', gyaru: 'happy' }
+
+/** Pick your tutor: a live portrait of each girl (in the plain look when the plain persona is on). */
+function TutorPicker({ s }: { s: Settings }) {
+  return (
+    <div className="picks" role="radiogroup" aria-label="Your tutor" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))' }}>
+      {GIRL_IDS.map((id) => {
+        const g = GIRLS[id]
+        const on = s.girl === id
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className={`pick-card ${on ? 'on' : ''}`}
+            style={{ padding: '0.5rem 0.55rem 0.7rem', gap: '0.25rem' }}
+            onClick={() => saveSettings({ girl: id })}
+          >
+            <span
+              style={{
+                display: 'block',
+                width: '100%',
+                borderRadius: 10,
+                overflow: 'hidden',
+                marginBottom: '0.3rem',
+                background: 'radial-gradient(circle at 50% 38%, #4a2440, #1a0f22 72%)',
+                boxShadow: on ? '0 0 0 2px rgba(240, 182, 200, 0.55)' : 'inset 0 0 0 1px rgba(255,255,255,0.06)',
+              }}
+            >
+              <MommyRig rig={BUST} view={PORTRAIT} look={lookFor(id, s.persona)} mood={PORTRAIT_MOOD[id]} label={`${nameOf(s, id)}, ${g.kind}`} />
+            </span>
+            <strong>{nameOf(s, id)}</strong>
+            <small style={{ color: 'var(--rose)', fontSize: '0.78rem', letterSpacing: '0.04em' }}>{g.kind}</small>
+            <small>{g.blurb}</small>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -241,6 +288,7 @@ export function SettingsPage() {
 
       <section className="card stack">
         <h2>Your tutor</h2>
+        <TutorPicker s={s} />
         <label className="field">
           <span>Her name</span>
           <div className="row">
