@@ -1,0 +1,129 @@
+/* The formula sheet: topics as cards, each formula a tile with the formula big, "use it when" lit up in rose. */
+
+.fs-page { gap: 1.1rem; }
+
+/* ---------- before there is a sheet ---------- */
+.fs-intro { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: start; padding: 1.5rem 1.7rem; }
+.fs-sigil { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; margin-top: 0.3rem;
+  font-family: var(--serif); font-size: 3.6rem; line-height: 1; color: #ffe3ec; text-shadow: 0 0 18px rgba(240, 182, 200, 0.7);
+  background: radial-gradient(circle at 50% 38%, rgba(194, 59, 99, 0.5), rgba(122, 29, 60, 0.25) 55%, rgba(20, 11, 27, 0.4) 72%);
+  border: 1px solid rgba(240, 182, 200, 0.35); box-shadow: 0 0 0 5px rgba(8, 5, 11, 0.5), 0 0 0 6px var(--line-soft), 0 0 34px rgba(194, 59, 99, 0.3);
+  animation: fs-glow 4s ease-in-out infinite alternate; }
+@keyframes fs-glow { from { box-shadow: 0 0 0 5px rgba(8, 5, 11, 0.5), 0 0 0 6px var(--line-soft), 0 0 22px rgba(194, 59, 99, 0.2) } to { box-shadow: 0 0 0 5px rgba(8, 5, 11, 0.5), 0 0 0 6px var(--line-soft), 0 0 40px rgba(194, 59, 99, 0.42) } }
+.fs-intro-title { margin: 0; font-size: 1.9rem; }
+.fs-intro-lead { margin: 0; font-family: var(--serif); font-size: 1.2rem; line-height: 1.4; color: #ddd0e6; max-width: 56ch; }
+.fs-features { list-style: none; margin: 0.3rem 0 0.2rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.45rem 1.2rem; max-width: 760px; }
+.fs-features li { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.95rem; color: #e3d4ee; }
+.fs-features b { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 8px; display: inline-grid; place-items: center; font-family: var(--serif); font-size: 1.05rem;
+  color: var(--rose); background: rgba(194, 59, 99, 0.16); border: 1px solid rgba(240, 182, 200, 0.25); transform: translateY(0.25rem); }
+.fs-intro-go { margin-top: 0.5rem; }
+
+/* ---------- toolbar ---------- */
+.fs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; padding: 0.8rem 1rem; position: sticky; top: 64px; z-index: 5; }
+.fs-tools::before, .fs-tools::after { display: none; }
+.fs-search { position: relative; flex: 1 1 260px; min-width: 0; }
+.fs-search > span { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 1.15rem; pointer-events: none; }
+.fs-search input { padding-left: 2.1rem; }
+.fs-tools > select { width: auto; flex: 0 1 220px; }
+.fs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-left: auto; }
+.fs-count { margin-right: 0.3rem; white-space: nowrap; }
+.fs-note { flex-basis: 100%; margin: 0; color: var(--good); animation: tab-in 0.3s var(--out) both; }
+.fs-scope { margin: -0.3rem 0 0; }
+
+.fs-jump { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.1rem 0.1rem 0.3rem; scrollbar-width: thin; }
+.fs-jump-btn { flex: none; padding: 0.28rem 0.8rem; font-size: 0.84rem; font-weight: 500; border-radius: 999px; color: #e3d4ee;
+  background: rgba(36, 22, 46, 0.85); border: 1px solid var(--line); box-shadow: none; }
+.fs-jump-btn:hover:not(:disabled) { color: #fff; border-color: rgba(240, 182, 200, 0.45); box-shadow: 0 0 14px rgba(194, 59, 99, 0.25); }
+
+/* ---------- a topic ---------- */
+.fs-group { padding: 1.25rem 1.4rem 1.4rem; scroll-margin-top: 150px; }
+/* indented past the card's corner ornament */
+.fs-ghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; margin-bottom: 0.7rem; padding-left: 1rem; }
+.fs-topic { margin: 0; font-size: 1.6rem; line-height: 1.2; }
+.fs-unit-name { flex-basis: 100%; margin-top: -0.15rem; }
+.fs-which { margin: 0 0 1rem; padding: 0.7rem 0.95rem; border-radius: 12px; line-height: 1.5;
+  background: linear-gradient(135deg, rgba(140, 95, 196, 0.2), rgba(140, 95, 196, 0.06)); border: 1px solid rgba(199, 166, 240, 0.28); }
+.fs-which-k { display: block; font-family: var(--display); font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.15rem; }
+.fs-which-k::before { content: '✦ '; }
+
+.fs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0.9rem; align-items: start; }
+
+/* ---------- a formula ---------- */
+.fs-f { display: flex; flex-direction: column; gap: 0.65rem; min-width: 0; padding: 0.95rem 1.05rem 1.05rem; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(12, 7, 17, 0.72), rgba(12, 7, 17, 0.5)); border: 1px solid var(--line);
+  transition: border-color 0.3s, box-shadow 0.3s, transform 0.35s var(--spring); animation: rise 0.5s var(--out) both; }
+.fs-f:hover { border-color: rgba(199, 166, 240, 0.4); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 18px rgba(140, 95, 196, 0.15); }
+.fs-name { margin: 0; font-size: 1.22rem; line-height: 1.25; color: var(--rose); }
+.fs-math { overflow-x: auto; overflow-y: hidden; padding: 0.35rem 0.6rem; border-radius: 10px; text-align: center; color: #fff6fb;
+  background: radial-gradient(ellipse at 50% 0%, rgba(199, 166, 240, 0.09), transparent 70%), rgba(255, 255, 255, 0.02); border: 1px dashed rgba(199, 166, 240, 0.2); }
+.fs-math .katex-display { margin: 0.35em 0; overflow: visible; }
+.fs-math .katex { font-size: 1.42em; }
+
+.fs-k { font-family: var(--display); font-size: 0.66rem; letter-spacing: 0.17em; text-transform: uppercase; margin-right: 0.45rem; white-space: nowrap; }
+.fs-when { padding: 0.55rem 0.8rem 0.6rem; border-radius: 4px 12px 12px 4px; line-height: 1.5; color: #fbeef4;
+  border-left: 3px solid var(--wine); background: linear-gradient(90deg, rgba(194, 59, 99, 0.26), rgba(194, 59, 99, 0.07)); }
+.fs-when > .fs-k { color: var(--rose); }
+.fs-cues { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.45rem; }
+.fs-cues-k { font-size: 0.74rem; color: #e4b9c8; margin-right: 0.1rem; }
+.fs-cue { font-size: 0.78rem; line-height: 1.4; padding: 0.05rem 0.55rem; border-radius: 999px; color: #ffdde8;
+  background: rgba(240, 182, 200, 0.12); border: 1px solid rgba(240, 182, 200, 0.32); }
+.fs-cue::before { content: '“'; opacity: 0.6; }
+.fs-cue::after { content: '”'; opacity: 0.6; }
+
+.fs-syms { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.75rem; margin: 0; font-size: 0.9rem; line-height: 1.45; }
+.fs-syms > div { display: contents; }
+.fs-syms dt { text-align: right; color: #fff; font-size: 1.02rem; }
+.fs-syms dd { margin: 0; color: #d9cce3; }
+.fs-units { margin-left: 0.4rem; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.fs-units::before { content: '· '; }
+
+.fs-gotcha, .fs-ex { font-size: 0.86rem; line-height: 1.5; color: #d2c4dc; }
+.fs-gotcha > .fs-k { color: var(--mid); }
+.fs-gotcha > .fs-k::before { content: '⚠ '; letter-spacing: 0; }
+.fs-ex > .fs-k { color: var(--accent); }
+.fs-ex { padding-top: 0.5rem; border-top: 1px solid var(--line-soft); }
+.fs-ex .katex { font-size: 1.02em; }
+
+.fs-made { margin: 0.2rem 0 0; }
+
+/* ---------- the link from a lesson's notes ---------- */
+.fs-link { display: inline-flex; align-items: center; gap: 0.7rem; align-self: flex-start; max-width: 100%; padding: 0.5rem 0.95rem 0.5rem 0.55rem; border-radius: 14px;
+  text-decoration: none; color: var(--text); background: linear-gradient(135deg, rgba(122, 29, 60, 0.45), rgba(36, 22, 46, 0.85)); border: 1px solid rgba(240, 182, 200, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); transition: transform 0.3s var(--spring), box-shadow 0.3s, border-color 0.3s; }
+.fs-link:hover { color: #fff; transform: translateY(-2px); border-color: rgba(240, 182, 200, 0.55); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 20px rgba(194, 59, 99, 0.3); }
+.fs-link-icon { flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-size: 1.3rem; color: #ffe3ec;
+  background: rgba(194, 59, 99, 0.4); border: 1px solid rgba(240, 182, 200, 0.4); }
+.fs-link-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; font-weight: 600; font-size: 0.95rem; }
+.fs-link-text small { font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.fs-link > span[aria-hidden]:last-child { color: var(--rose); font-size: 1.3rem; transition: transform 0.3s var(--spring); }
+.fs-link:hover > span[aria-hidden]:last-child { transform: translateX(3px); }
+
+@media (max-width: 560px) {
+  .fs-intro { grid-template-columns: 1fr; gap: 0.9rem; padding: 1.2rem 1.1rem; }
+  .fs-sigil { width: 70px; height: 70px; font-size: 2.7rem; }
+  .fs-intro-title { font-size: 1.6rem; }
+  .fs-tools { position: relative; top: auto; padding: 0.7rem 0.75rem; }
+  .fs-tools > select { flex: 1 1 100%; }
+  .fs-actions { margin-left: 0; width: 100%; }
+  .fs-count { flex-basis: 100%; }
+  .fs-group { padding: 1rem 0.9rem 1.1rem; }
+  .fs-topic { font-size: 1.4rem; }
+  .fs-f { padding: 0.85rem 0.85rem 0.95rem; }
+  .fs-math .katex { font-size: 1.28em; }
+}
+
+/* ---------- printing (outside Claude) ---------- */
+@media print {
+  .app > :not(.layout), .layout > :not(main), .page > .tabs, .page > .eyebrow, .fs-tools, .fs-jump, .fs-scope, .job, .notice { display: none !important; }
+  body, .app, .layout { background: #fff !important; color: #111 !important; }
+  .layout { display: block; padding: 0; }
+  .backdrop { display: none !important; }
+  h1, .course-title { background: none !important; -webkit-text-fill-color: #111; color: #111 !important; font-size: 1.6rem; }
+  .card, .fs-f { background: #fff !important; box-shadow: none !important; backdrop-filter: none !important; border-color: #bbb !important; animation: none !important; }
+  .card::before, .card::after { display: none; }
+  .fs-group { break-inside: auto; }
+  .fs-f { break-inside: avoid; color: #111; }
+  .fs-topic, .fs-name, .fs-math, .fs-syms dt, .fs-syms dd, .fs-when, .fs-gotcha, .fs-ex, .fs-cue, .fs-which { color: #111 !important; }
+  .fs-when, .fs-which, .fs-cue, .fs-math { background: #f6f0f3 !important; }
+  .fs-list { grid-template-columns: 1fr 1fr; }
+}

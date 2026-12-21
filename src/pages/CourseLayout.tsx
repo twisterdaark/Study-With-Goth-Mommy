@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { formulaCount } from '../lib/formulas'
 import { nameOf, useSettings } from '../lib/settings'
 import { type Attempt, type Course, db, type Lesson, type Material, type Question, type Unit } from '../lib/db'
 
@@ -78,6 +79,7 @@ export function CourseLayout() {
     ['practice', 'Practice'],
     ['exams', 'Exams'],
     ['cards', 'Flashcards'],
+    ['formulas', formulaCount(data.course.formulaSheet) ? `Formulas (${formulaCount(data.course.formulaSheet)})` : 'Formulas'],
     ['tutor', `Ask ${nameOf(settings)}`],
     ['progress', 'Progress'],
   ]

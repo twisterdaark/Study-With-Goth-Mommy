@@ -19,6 +19,8 @@ import type { Lesson, Unit } from '../lib/db'
 import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
 import { ConfirmButton } from '../components/Confirm'
+import { formulaCount, looksMathy, useMakingSheet } from '../lib/formulas'
+import './formulas.css'
 
 export function LessonPage() {
   const data = useCourse()
@@ -222,6 +224,7 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
       ) : (
         <>
           <ReadAloud text={`${lesson.title}.\n\n${lesson.content}`} />
+          <FormulaSheetLink data={data} unit={unit} lesson={lesson} />
           <article className="card prose">
             <Markdown>{lesson.content}</Markdown>
           </article>
@@ -306,6 +309,46 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
         </>
       )}
     </div>
+  )
+}
+
+/** The course's formula sheet, from a lesson's notes: a link when there is one (to this unit's formulas if it has
+ *  some), else, when the lesson has math in it, a way to make one. */
+function FormulaSheetLink({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: Lesson }) {
+  const { course } = data
+  const making = useMakingSheet(course.id)
+  const sheet = course.formulaSheet
+  const total = formulaCount(sheet)
+  const to = `/c/${course.id}/formulas`
+  if (sheet && total) {
+    const here = sheet.groups.filter((g) => g.unitId === unit.id).reduce((n, g) => n + g.formulas.length, 0)
+    return (
+      <Link className="fs-link" to={here ? `${to}?unit=${unit.id}` : to} data-sfx="page">
+        <span className="fs-link-icon" aria-hidden>
+          Σ
+        </span>
+        <span className="fs-link-text">
+          Formula sheet for this course
+          <small>
+            {here ? `${here} formula${here === 1 ? '' : 's'} from this unit, and when to use each` : `${total} formula${total === 1 ? '' : 's'}, and when to use each`}
+          </small>
+        </span>
+        <span aria-hidden>›</span>
+      </Link>
+    )
+  }
+  if (sheet || !looksMathy(lesson.content)) return null
+  return (
+    <Link className="fs-link" to={making ? to : `${to}?make=1`} data-sfx="page">
+      <span className="fs-link-icon" aria-hidden>
+        Σ
+      </span>
+      <span className="fs-link-text">
+        {making ? 'Your formula sheet is on its way' : 'Make a formula sheet for this course'}
+        <small>Every formula, what each symbol means, and when to use it</small>
+      </span>
+      <span aria-hidden>›</span>
+    </Link>
   )
 }
 
