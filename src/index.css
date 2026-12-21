@@ -195,6 +195,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 button:focus-visible, .btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 textarea { resize: vertical; }
 .row > input, .row > select { width: auto; flex: 1; }
+.row > input[type='checkbox'], .row > input[type='radio'] { flex: none; }
+input[type='checkbox'], input[type='radio'] { padding: 0; width: 18px; height: 18px; cursor: pointer; }
 .filters > input { min-width: 180px; }
 .filters > select { flex: 0 1 auto; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; }
@@ -211,7 +213,7 @@ details[open] > :not(summary) { animation: tab-in 0.35s var(--out) both; }
 
 /* toggle switch */
 .toggle { display: flex; align-items: flex-start; gap: 0.8rem; cursor: pointer; position: relative; padding: 0.2rem 0; }
-.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle input[type='checkbox'] { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .toggle-track { flex: none; position: relative; width: 48px; height: 27px; border-radius: 999px; margin-top: 1px; background: #1b1224; border: 1px solid var(--line);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6); transition: background-color 0.35s, border-color 0.35s, box-shadow 0.35s; }
 .toggle-knob { position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%;
