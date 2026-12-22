@@ -30,6 +30,8 @@ import { Progress } from './pages/Progress'
 import { LessonPage } from './pages/LessonPage'
 import { AttemptPage } from './pages/AttemptPage'
 import { Relationship } from './pages/Relationship'
+import { CoursePlan, PlanPage } from './pages/Plan'
+import { PlanMistakes, PlanQuiz } from './pages/PlanGo'
 
 /** "You & her" in the top bar: her heart (your level on it), one tap to the relationship page. */
 function HerNavLink() {
@@ -123,6 +125,7 @@ function Shell() {
             <Route path="/" element={<Home />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path={HER_PATH} element={<Relationship />} />
+            <Route path="/plan" element={<PlanPage />} />
             <Route path="/c/:courseId" element={<CourseLayout />}>
               <Route index element={<Overview />} />
               <Route path="materials" element={<Materials />} />
@@ -133,6 +136,9 @@ function Shell() {
               <Route path="formulas" element={<Formulas />} />
               <Route path="tutor" element={<Tutor />} />
               <Route path="progress" element={<Progress />} />
+              <Route path="plan" element={<CoursePlan />} />
+              <Route path="plan/quiz/:unitId" element={<PlanQuiz />} />
+              <Route path="plan/mistakes" element={<PlanMistakes />} />
               <Route path="lesson/:lessonId" element={<LessonPage />} />
               <Route path="unit/:unitId" element={<UnitSummaryPage />} />
               <Route path="attempt/:attemptId" element={<AttemptPage />} />
