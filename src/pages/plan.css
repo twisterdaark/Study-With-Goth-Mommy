@@ -121,3 +121,13 @@
   .pt-min { display: none; }
   .plan-level { grid-template-columns: 1fr; }
 }
+
+/* one day's own hours (the day card's hours button and its stepper) */
+.plan-day-hrs { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--muted); border-radius: 999px; border: 1px dashed rgba(199, 166, 240, 0.25); }
+.plan-day-hrs:hover:not(:disabled) { color: var(--text); border-color: var(--rose); }
+.plan-day-hrs.own { color: var(--flame); border-style: solid; border-color: rgba(255, 213, 143, 0.4); }
+.plan-day-hrs svg { flex: none; opacity: 0.8; }
+.plan-dayhrs { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.9rem; padding: 0.55rem 0.7rem; border-radius: 12px; background: rgba(10, 6, 14, 0.45); border: 1px solid var(--line-soft); animation: rise 0.3s var(--out) both; }
+.plan-dayhrs > .small { flex: 1 1 10rem; }
+.plan-hours-hint { margin: -0.2rem 0 0; }
+.plan-go-title { margin: 0; font-family: var(--serif); font-size: 1.2rem; }

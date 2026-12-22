@@ -4,11 +4,27 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ConfirmButton } from '../components/Confirm'
+import { ExamFocusCard } from '../components/ExamFocus'
 import { Bar, dayProgress, examName, PLAN_PATH, TaskRow, usePlanVoice } from '../components/PlanTasks'
 import type { Course } from '../lib/db'
 import { countdown, hoursText, LEVELS, type Plan, type PlanDay } from '../lib/examPlan'
 import { planLine } from '../lib/planLines'
-import { dateInput, defaultExamTime, fromInputs, HOURS_MAX, HOURS_MIN, removeExam, savePlanPrefs, setExam, timeInput, usePlan, usePlanData, usePlanPrefs } from '../lib/planStore'
+import {
+  dateInput,
+  dayMinutes,
+  defaultExamTime,
+  fromInputs,
+  HOURS_MAX,
+  HOURS_MIN,
+  removeExam,
+  savePlanPrefs,
+  setDayMinutes,
+  setExam,
+  timeInput,
+  usePlan,
+  usePlanData,
+  usePlanPrefs,
+} from '../lib/planStore'
 import { say } from '../lib/voice'
 import { useCourse } from './CourseLayout'
 import './plan.css'
@@ -37,13 +53,15 @@ function PlanView({ only }: { only?: string }) {
   const plan = usePlan(data)
   usePlanVoice(plan)
   const [allDays, setAllDays] = useState(false)
+  const prefs = usePlanPrefs()
   if (!data || !plan) return <p className="muted">Loading…</p>
   const courses = only ? data.courses.filter((c) => c.id === only) : data.courses
   const names = new Map(data.courses.map((c) => [c.id, c.name]))
   const exams = plan.exams.filter((e) => !only || e.courseId === only)
   const days = plan.days
     .map((d) => (only ? { ...d, tasks: d.tasks.filter((t) => t.courseId === only), exams: d.exams.filter((x) => x === only), eveOf: d.eveOf.filter((x) => x === only) } : d))
-    .filter((d, i) => i === 0 || d.tasks.length || d.exams.length)
+    // a day you gave its own hours stays in view (a day off too), so you can change it back
+    .filter((d, i) => i === 0 || d.tasks.length || d.exams.length || prefs.perDay[d.key] != null)
   const shownDays = allDays ? days : days.slice(0, DAYS_SHOWN)
 
   if (!data.courses.length)
@@ -62,6 +80,15 @@ function PlanView({ only }: { only?: string }) {
         <p className="notice plan-note" role="status">
           {plan.note}
         </p>
+      )}
+      {exams.length > 0 && (
+        <ExamFocusCard
+          courses={exams.map((e) => ({
+            course: data.courses.find((c) => c.id === e.courseId)!,
+            units: data.units.filter((u) => u.courseId === e.courseId),
+            lessons: data.lessons.filter((l) => l.courseId === e.courseId),
+          })).filter((c) => c.course && c.units.length)}
+        />
       )}
       <ExamSetup courses={courses} plan={plan} open={!exams.length} />
       {exams.length > 0 && (
@@ -150,6 +177,7 @@ function ExamSetup({ courses, plan, open: startOpen }: { courses: Course[]; plan
               </button>
             </div>
           </div>
+          <p className="small muted plan-hours-hint">Busy day, or less on the exam day? Tap the hours on that day’s card to change just that day.</p>
           <ul className="plan-exams">
             {courses.map((c) => (
               <ExamRow key={c.id} c={c} past={plan.past.some((p) => p.courseId === c.id)} />
@@ -236,21 +264,56 @@ const TASKS_SHOWN = 8
 
 function DayCard({ d, first, names, several, plan }: { d: PlanDay; first: boolean; names: Map<string, string>; several: boolean; plan: Plan }) {
   const [all, setAll] = useState(false)
+  const [editHours, setEditHours] = useState(false)
+  const prefs = usePlanPrefs()
   const p = dayProgress(d)
   const tomorrow = plan.days[1]?.key === d.key
   const label = first ? 'Today' : tomorrow ? 'Tomorrow' : new Date(d.start).toLocaleDateString([], { weekday: 'long' })
   const tasks = all ? d.tasks : d.tasks.slice(0, TASKS_SHOWN)
   const examsHere = plan.exams.filter((e) => d.exams.includes(e.courseId))
+  const hrs = dayMinutes(prefs, d.key, d.exams.length > 0)
+  const normal = dayMinutes({ ...prefs, perDay: {} }, d.key, d.exams.length > 0).minutes
+  const shown = d.tasks.length ? `${hoursText(d.minutes)} of ${hoursText(d.budget)}` : hrs.own && !hrs.minutes ? 'Day off' : `${hoursText(d.budget)} free`
+  const stepDay = (by: number) => setDayMinutes(d.key, Math.max(0, Math.min(HOURS_MAX * 60, hrs.minutes + by)))
   return (
     <section className={`card plan-day ${first ? 'today' : ''}`}>
       <header className="plan-day-head">
         <h2 className="plan-day-title">
           {label} <span className="muted">{new Date(d.start).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>
         </h2>
-        <span className="small muted">
-          {d.tasks.length ? `${hoursText(d.minutes)} of ${hoursText(d.budget)}` : d.budget && !examsHere.length ? `${hoursText(d.budget)} free` : ''}
-        </span>
+        <button
+          type="button"
+          className={`ghost small plan-day-hrs ${hrs.own ? 'own' : ''}`}
+          aria-expanded={editHours}
+          onClick={() => setEditHours(!editHours)}
+          title={`Change the hours for ${first ? 'today' : label}`}
+          data-sfx="soft"
+        >
+          {shown}
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden>
+            <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+          </svg>
+        </button>
       </header>
+      {editHours && (
+        <div className="plan-dayhrs">
+          <span className="small">{first ? 'Hours to study today' : `Hours to study on ${new Date(d.start).toLocaleDateString([], { weekday: 'long' })}`}</span>
+          <div className="plan-step">
+            <button type="button" className="secondary small" onClick={() => stepDay(-30)} disabled={hrs.minutes <= 0} aria-label="Less time this day">
+              −
+            </button>
+            <strong>{hrs.minutes ? hoursText(hrs.minutes) : 'Day off'}</strong>
+            <button type="button" className="secondary small" onClick={() => stepDay(30)} disabled={hrs.minutes >= HOURS_MAX * 60} aria-label="More time this day">
+              +
+            </button>
+          </div>
+          {hrs.own && (
+            <button type="button" className="ghost small" onClick={() => setDayMinutes(d.key, null)} data-sfx="soft">
+              Back to normal ({hoursText(normal)})
+            </button>
+          )}
+        </div>
+      )}
       {examsHere.map((e) => (
         <p key={e.courseId} className="plan-flag exam">
           <span aria-hidden>⌛</span> {examName(e.name)} at {fmtTime(e.at)}. You’ve got this.
