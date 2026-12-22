@@ -3,6 +3,7 @@ import type { AnswerRecord, Question } from '../lib/db'
 import { QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, markTone, pct } from '../lib/grading'
 import { choiceLetter, choiceText, dirOf, isArabic } from '../lib/lang'
+import { AskQuestion } from './AskHer'
 import { Markdown } from './Markdown'
 
 interface Props {
@@ -15,9 +16,11 @@ interface Props {
   onStar?: () => void
   /** Shown under the card once it is revealed (e.g. "Learn this"). */
   extra?: ReactNode
+  /** Asking her about it: 'quick' shows one-tap questions (the question you are on), 'exam' only clears up wording. */
+  ask?: 'quick' | 'exam'
 }
 
-export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra }: Props) {
+export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra, ask }: Props) {
   const locked = revealed || !onChange
   const arabic = isArabic(`${q.prompt} ${q.type === 'truefalse' ? '' : q.choices.join(' ')}`)
   const toggle = (i: number) => {
@@ -122,6 +125,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
         </div>
       )}
       {revealed && extra && <div className="ql-foot">{extra}</div>}
+      <AskQuestion key={q.id} question={q} answer={answer} quick={!!ask} stage={revealed ? 'checked' : ask === 'exam' ? 'exam' : 'answering'} />
     </article>
   )
 }

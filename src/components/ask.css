@@ -1,0 +1,23 @@
+/* Asking her: under a quiz question (.ask-q) and beside her (.ask-side). */
+.ask-q { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.75rem; border-top: 1px solid var(--line-soft); }
+.ask-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.ask-open { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--rose); }
+.ask-chip2 { padding: 0.34rem 0.8rem; border-radius: 999px; font-size: 0.84rem; font-weight: 500; line-height: 1.4; color: var(--text); text-decoration: none; background: rgba(30, 19, 37, 0.9); border: 1px solid var(--line); box-shadow: none; transition: border-color 0.2s, color 0.2s, box-shadow 0.2s; }
+.ask-chip2:hover:not(:disabled) { color: #fff; border-color: rgba(240, 182, 200, 0.5); box-shadow: 0 0 14px rgba(194, 59, 99, 0.25); filter: none; }
+.ask-line { display: flex; align-items: center; gap: 0.2rem; min-width: 0; padding: 0.25rem 0.3rem 0.25rem 0.5rem; border-radius: 14px; background: rgba(14, 8, 19, 0.92); border: 1px solid var(--line); transition: border-color 0.2s, box-shadow 0.2s; }
+.ask-line:focus-within { border-color: rgba(240, 182, 200, 0.5); box-shadow: 0 0 0 3px rgba(194, 59, 99, 0.16); }
+.ask-line input, .ask-line input:focus, .ask-line input:hover { flex: 1; min-width: 0; width: auto; padding: 0.45rem 0.3rem; border: 0; background: transparent; box-shadow: none; border-radius: 0; font-size: 1rem; text-overflow: ellipsis; outline: none; }
+button.ask-ib { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 10px; color: var(--muted); background: transparent; border: 0; box-shadow: none; }
+button.ask-ib:hover:not(:disabled) { color: var(--text); background: rgba(240, 225, 245, 0.08); transform: none; box-shadow: none; filter: none; }
+button.ask-ib.on { color: var(--rose); background: rgba(122, 29, 60, 0.5); }
+button.ask-ib.go:not(:disabled) { color: #2a0b19; background: linear-gradient(180deg, #f8b8c9, #e36d8e); }
+.ask-thread { display: flex; flex-direction: column; gap: 0.5rem; }
+.ask-m { max-width: 92%; padding: 0.55rem 0.85rem; border-radius: 14px; border: 1px solid var(--line); animation: tab-in 0.35s var(--out) both; overflow-wrap: anywhere; }
+.ask-m p { margin: 0.2rem 0; }
+.ask-m.user { align-self: flex-end; background: rgba(100, 24, 50, 0.7); border-color: rgba(240, 182, 200, 0.25); border-end-end-radius: 4px; }
+.ask-m.assistant { align-self: flex-start; background: var(--glass2); border-end-start-radius: 4px; }
+.ask-note { margin: 0; }
+.ask-side { display: flex; flex-direction: column; gap: 0.45rem; }
+.ask-side .notice { margin: 0; }
+.dock-sheet .ask-side { grid-column: 1 / -1; }
+.dock-toggle.ask { gap: 0.3rem; color: var(--rose); }

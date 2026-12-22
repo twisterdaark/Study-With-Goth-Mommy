@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { say, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
+import { AskBeside, AskIcon } from './AskHer'
 import { Markdown } from './Markdown'
 import { MommyRig } from './MommyRig'
 import { HeartMeter } from './Rewards'
@@ -124,6 +125,7 @@ export function Companion() {
     <aside className={`companion ${c.speaking ? 'speaking' : ''}`}>
       <Arch />
       <SpeechBubble className="tail-up" />
+      <AskBeside />
       <VoiceButtons />
       <HeartMeter />
     </aside>
@@ -145,6 +147,7 @@ export function Dock() {
         <div className="dock-sheet">
           <Arch className="small" />
           <SpeechBubble max={2000} className="tail-up" />
+          <AskBeside />
         </div>
       )}
       <div className="dock-bar">
@@ -161,10 +164,14 @@ export function Dock() {
         </button>
         <HeartMeter variant="dock" />
         <VoiceButtons compact />
-        <button className="icon-btn dock-toggle" onClick={toggle} aria-label={open ? `Hide ${me}` : `Show ${me}`} data-sfx="soft">
-          <span className={`chev ${open ? 'down' : ''}`} aria-hidden>
-            ▴
-          </span>
+        <button className="icon-btn dock-toggle ask" onClick={toggle} aria-label={open ? `Hide ${me}` : `Ask ${me}`} title={open ? undefined : `Ask ${me}`} data-sfx="soft">
+          {open ? (
+            <span className="chev down" aria-hidden>
+              ▴
+            </span>
+          ) : (
+            <AskIcon size={20} />
+          )}
         </button>
       </div>
     </div>

@@ -4,7 +4,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useAskFront } from '../components/AskHer'
 import { Markdown } from '../components/Markdown'
+import { cardSubject } from '../lib/ask'
 import { QuestionCard } from '../components/QuestionCard'
 import { momentLine } from '../components/Rewards'
 import { type AnswerRecord, db, type Question } from '../lib/db'
@@ -243,6 +245,7 @@ function CardItem({ item, state, examAt, courseName, commit, next }: ItemProps) 
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [flipped])
+  useAskFront(item.kind === 'card' ? cardSubject(item.courseId, item, flipped) : null)
   if (item.kind !== 'card') return null
   return (
     <div className="stack center rv-card">
@@ -297,7 +300,7 @@ function ChoiceItem({ item, question: q, commit, next }: ItemProps & { question:
   }
   return (
     <div className="stack">
-      <QuestionCard question={q} answer={a} onChange={setA} revealed={checked} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
+      <QuestionCard ask="quick" question={q} answer={a} onChange={setA} revealed={checked} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
       <div className="row wrap rv-actions">
         {after && <span className="muted small grow">{after}</span>}
         {!after && <span className="grow" />}
@@ -320,7 +323,7 @@ function WrittenItem({ item, question: q, state, examAt, commit, next }: ItemPro
   const [shown, setShown] = useState(false)
   return (
     <div className="stack">
-      <QuestionCard question={q} answer={a} onChange={setA} revealed={shown} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
+      <QuestionCard ask="quick" question={q} answer={a} onChange={setA} revealed={shown} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
       {shown ? (
         <RateRow
           state={state}

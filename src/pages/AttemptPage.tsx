@@ -201,6 +201,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
           number={i + 1}
           answer={a}
           onChange={(x) => update(i, x)}
+          ask={isExam ? 'exam' : 'quick'}
           revealed={!isExam && a.score != null}
           onStar={() => db.questions.update(q.id, { starred: !q.starred })}
           extra={!isExam && <LearnThis data={data} question={q} attempt={attempt} strong={a.score != null && a.score < 0.7} />}

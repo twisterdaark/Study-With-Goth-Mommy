@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAskFront } from '../components/AskHer'
 import { Markdown } from '../components/Markdown'
+import { cardSubject } from '../lib/ask'
 import { QuickAnki } from '../components/ExportQuick'
 import { shuffle } from '../lib/grading'
 import { useNow } from '../lib/resume'
@@ -45,6 +47,7 @@ export function Flashcards() {
 
   const q = queue ?? deck.map((_, i) => i)
   const card = deck[q[0]]
+  useAskFront(card ? cardSubject(course.id, card, flipped) : null)
   const cardLesson = card ? lessons.find((l) => l.id === card.lessonId) : undefined
   // When each rating would bring this card back (spaced review, lib/srs.ts).
   const gaps = cardLesson ? preview(cardSrsOf(cardLesson, card.term), now, examAtOf(course)) : null
