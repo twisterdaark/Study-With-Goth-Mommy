@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { RelationshipCard } from '../components/Rewards'
+import { CourseWeakSpots } from '../components/WeakSpots'
 import { letter, pct, questionStats } from '../lib/grading'
 import { useCourse } from './CourseLayout'
 
 export function Progress() {
-  const { course, units, lessons, questions, attempts } = useCourse()
+  const data = useCourse()
+  const { course, units, lessons, questions, attempts } = data
   const finished = attempts.filter((a) => a.finishedAt && a.score != null)
   const stats = useMemo(() => questionStats(finished), [finished])
   const answered = [...stats.values()].reduce((n, s) => n + s.seen, 0)
@@ -17,7 +19,6 @@ export function Progress() {
     const mastery = seen.length ? seen.reduce((n, s) => n + (s.last ?? 0), 0) / seen.length : null
     return { u, i, studied: ls.filter((l) => l.completedAt).length, total: ls.length, qs: qs.length, seen: seen.length, mastery }
   })
-  const weakest = rows.filter((r) => r.mastery != null).sort((a, b) => a.mastery! - b.mastery!)[0]
   const exams = finished.filter((a) => a.mode === 'exam')
 
   return (
@@ -41,15 +42,8 @@ export function Progress() {
 
       <RelationshipCard />
 
-      {weakest && weakest.mastery! < 0.8 && (
-        <p className="notice">
-          Weakest area: <strong>Unit {weakest.i + 1}, {weakest.u.title}</strong> ({pct(weakest.mastery)}). Practise just
-          that unit to lift it.{' '}
-          <Link className="btn small" to={`/c/${course.id}/practice`}>
-            Practise it <span aria-hidden>›</span>
-          </Link>
-        </p>
-      )}
+      {/* Weakest units across every finished attempt, with trends and one tap to learn or drill each. */}
+      <CourseWeakSpots data={data} />
 
       <section className="card">
         <h2>By unit</h2>

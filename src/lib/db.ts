@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { Board } from './schemas'
 import type { CourseExam } from './examPlan'
 import type { SrsState } from './srs'
+import type { ExamFormat } from './examFormat'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -37,6 +38,8 @@ export interface Course {
   formulaSheet?: FormulaSheet | null
   /** Your exam in it (date, time, where you start from), for the exam plan (lib/examPlan.ts). */
   exam?: CourseExam | null
+  /** The shape of the student's real exam (lib/examFormat.ts), for one-click mocks on the Exams page. */
+  examFormat?: ExamFormat | null
 }
 
 /** One symbol in a formula: `symbol` is LaTeX (no $). */
