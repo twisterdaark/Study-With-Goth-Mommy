@@ -21,6 +21,7 @@ import { setMuted, useCompanion } from '../lib/voice'
 import { CardComposer, NewCourseModal, PlusIcon, Sheet } from './HomeCreate'
 import { useCreate } from './useCreateCourse'
 import { HerStage } from './HomeStage'
+import { TodayPlan } from '../components/PlanTasks'
 import './home.css'
 
 /** A narrow pane, a phone or a tall tablet: she sits at the top and the cards stack under her (same as home.css). */
@@ -109,6 +110,7 @@ export function Home() {
       <HerStage narrow={narrow} course={callAbout} />
 
       <div className="hcol">
+        {settled && <TodayPlan data={settled} />}
         <Panel id="new" label="New course" open={open.new} flash={flash === 'new'} onToggle={() => setOpen('new', !open.new)}>
           <h1 className="hn-ask">What do you want to learn next?</h1>
           <CardComposer c={create} />

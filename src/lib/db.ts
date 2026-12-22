@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Board } from './schemas'
+import type { CourseExam } from './examPlan'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -33,6 +34,8 @@ export interface Course {
   /** Every formula in the course, grouped by topic (made on request from the Formulas tab). Kept on the course row,
    *  so it syncs and backs up with the course without a table of its own. */
   formulaSheet?: FormulaSheet | null
+  /** Your exam in it (date, time, where you start from), for the exam plan (lib/examPlan.ts). */
+  exam?: CourseExam | null
 }
 
 /** One symbol in a formula: `symbol` is LaTeX (no $). */
