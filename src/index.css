@@ -550,6 +550,7 @@ button.danger-solid { background: linear-gradient(180deg, #d24a72, #8f2148); }
 @media (max-height: 740px) {
   .companion > .rw-meter { display: none; }
 }
+.voice-note { margin: 0; text-align: center; grid-column: 1 / -1; }
 .voice-buttons { gap: 0.4rem; }
 
 .emote { position: absolute; top: 5%; left: 0; right: 0; margin: 0 auto; width: max-content; z-index: 3; padding: 0.25rem 0.75rem; border-radius: 999px 999px 999px 4px; font-family: var(--serif); font-style: italic; font-size: 1.05rem;

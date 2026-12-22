@@ -3,6 +3,7 @@ import type { AnswerRecord, Question } from '../lib/db'
 import { QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, markTone, pct } from '../lib/grading'
 import { choiceLetter, choiceText, dirOf, isArabic } from '../lib/lang'
+import { say, stopSpeaking, useCompanion } from '../lib/voice'
 import { AskQuestion } from './AskHer'
 import { Markdown } from './Markdown'
 
@@ -18,6 +19,18 @@ interface Props {
   extra?: ReactNode
   /** Asking her about it: 'quick' shows one-tap questions (the question you are on), 'exam' only clears up wording. */
   ask?: 'quick' | 'exam'
+}
+
+/** Has her read this out, or stop. */
+function ReadAloud({ text }: { text: string }) {
+  const c = useCompanion()
+  if (!c.voiceAvailable) return null
+  const reading = c.speaking && c.line === text
+  return (
+    <button type="button" className="ghost tiny" onClick={() => (reading ? stopSpeaking() : void say(text, { force: true, mood: 'speaking' }))}>
+      {reading ? '■ Stop' : '▶ Read it to me'}
+    </button>
+  )
 }
 
 export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra, ask }: Props) {
@@ -104,6 +117,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
             <details open={!answer.feedback}>
               <summary>Model answer</summary>
               <Markdown>{q.modelAnswer}</Markdown>
+              <ReadAloud text={q.modelAnswer} />
               {q.rubric.length > 0 && (
                 <>
                   <h4>Marking points</h4>
@@ -120,6 +134,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
             <details open={!isWritten(q)}>
               <summary>Explanation</summary>
               <Markdown>{q.explanation}</Markdown>
+              <ReadAloud text={q.explanation} />
             </details>
           )}
         </div>

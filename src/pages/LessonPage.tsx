@@ -13,9 +13,10 @@ import { lessonHref, lessonMinutes, lessonTrack, quickFor } from '../lib/summary
 import { ModeSwitch } from '../components/ModeSwitch'
 import type { LessonMode } from '../lib/settings'
 import { type AnswerRecord, db } from '../lib/db'
+import { explainAloud } from '../lib/explain'
 import { emptyAnswer, scoreChoice, isWritten } from '../lib/grading'
 import { sfx } from '../lib/sfx'
-import { say, setMood, stopSpeaking, useCompanion } from '../lib/voice'
+import { say, stopSpeaking, useCompanion } from '../lib/voice'
 import type { Job } from '../components/Job'
 import type { CourseData } from './CourseLayout'
 import type { Lesson, Unit } from '../lib/db'
@@ -351,7 +352,7 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
                           const ok = scoreChoice(q, a.selected) >= 0.999
                           if (ok) sfx.right()
                           else sfx.wrong()
-                          setMood(ok ? 'happy' : 'sad')
+                          explainAloud(q, ok)
                         }}
                       >
                         {isWritten(q) ? 'Show model answer' : 'Check'}

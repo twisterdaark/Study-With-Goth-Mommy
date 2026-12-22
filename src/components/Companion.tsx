@@ -121,6 +121,12 @@ export function Arch({ className = '' }: { className?: string }) {
 /** A real answer rather than a one-liner: she steps back a little so there is room to read it. */
 const isLong = (line: string) => line.length > 180
 
+/** Why she went quiet, when her voice failed. */
+function VoiceNote() {
+  const c = useCompanion()
+  return c.voice === 'claude' && c.voiceNote ? <p className="muted small voice-note">🔇 {c.voiceNote}</p> : null
+}
+
 /** Wide screens: Mommy in a column at the side of every page. */
 export function Companion() {
   const c = useCompanion()
@@ -129,6 +135,7 @@ export function Companion() {
       <Arch />
       <SpeechBubble max={Infinity} className="tail-up" />
       <AskBeside />
+      <VoiceNote />
       <VoiceButtons />
       <HeartMeter />
     </aside>
@@ -151,6 +158,7 @@ export function Dock() {
           <Arch className="small" />
           <SpeechBubble max={Infinity} className="tail-up" />
           <AskBeside />
+          <VoiceNote />
         </div>
       )}
       <div className="dock-bar">

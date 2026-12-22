@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { numberWords, sayNumbers } from '../arabicNumbers'
+import { explained } from '../explain'
 import { setStage } from '../lang'
 import { herLines } from '../voice'
 
@@ -31,5 +32,15 @@ describe('numbers in Arabic', () => {
     expect(sayNumbers('الباي 3.14')).toBe('الباي ثلاثة فاصلة واحد أربعة')
     expect(sayNumbers('الماء H2O و 2x')).toBe('الماء H2O و 2x')
     expect(sayNumbers('ثمنه 26,000 جنيه.')).toBe('ثمنه ستة وعشرون ألف جنيه.')
+  })
+})
+
+describe('after an answer', () => {
+  it('reads the explanation, whatever she opens with', () => {
+    const why = 'The matrix holds the enzymes.'
+    expect(explained({ explanation: why }, false)).toContain(why)
+    expect(explained({ explanation: why }, true)).toContain(why)
+    expect(explained({ explanation: why }, false, 'Three in a row, please.')).toBe(`Three in a row, please.\n\n${why}`)
+    expect(explained({ explanation: ' ' }, true).trim()).not.toBe('')
   })
 })

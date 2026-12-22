@@ -146,6 +146,8 @@ function attachTts(t: Tts) {
   })
   t.onLine?.(({ line }) => {
     claudeLine?.(line)
+    // she is heard again
+    if (state.voiceNote) set({ voiceNote: '' })
     lip.ms = 0
     lip.stamp = performance.now()
   })
@@ -510,7 +512,14 @@ export function herLines(lines: ReadingLine[], voice: string, rate: number) {
   return lines.map((l) => ({ text: isArabic(l.text) ? sayNumbers(l.text, egyptian) : l.text, voice, rate, language: 'en', id: l.id }))
 }
 
-async function playClaude(r: Live, from: number, my: number) {
+/** Why she went quiet, in words. */
+function quiet(code?: string): string {
+  if (code === 'rate_limited') return 'Claude’s reading aloud has hit its limit for now, so she can’t speak for a while. It comes back by itself.'
+  if (code === 'busy') return 'Claude is using the microphone, so she can’t speak just now.'
+  return `Claude’s voice stopped working just now (${code ?? 'error'}). She’ll try again on the next thing she says.`
+}
+
+async function playClaude(r: Live, from: number, my: number, again = false) {
   r.mode = 'claude'
   locked = 'claude'
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
@@ -539,8 +548,14 @@ async function playClaude(r: Live, from: number, my: number) {
       set({ voiceNote: '' })
       return playSilent(r, r.index, my)
     }
-    // Rate limits, a network hiccup, a busy microphone: carry on silently from where she was, so nothing is lost.
-    set({ voiceNote: `Claude's voice stopped working just now (${err?.code ?? 'error'}${err?.reason ? `: ${err.reason}` : ''}). Lessons carry on with captions.` })
+    // A hiccup in the speech service: the same line once more, in the same voice.
+    if (!again && err?.code === 'upstream_error') {
+      await new Promise((res) => setTimeout(res, 500))
+      if (my !== gen || r.paused) return my === gen ? playSilent(r, r.index, my) : undefined
+      return playClaude(r, r.index, my, true)
+    }
+    // Rate limits, a second failure, a busy microphone: carry on silently from where she was, so nothing is lost.
+    set({ voiceNote: quiet(err?.code) })
     set({ emote: { text: err?.code === 'rate_limited' ? '(I need a breather. Reading on silently.)' : '(My voice cut out. Reading on silently.)', at: Date.now() } })
     playSilent(r, Math.min(r.index + 1, r.lines.length), my)
   }
