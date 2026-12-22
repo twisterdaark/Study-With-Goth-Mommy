@@ -2,14 +2,14 @@
 // today's plan is done, when you're behind and on the night before an exam.
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { countdown, hoursText, nextTask, type Plan, type PlanDay, type PlanTask, type TaskKind } from '../lib/examPlan'
+import { countdown, dayName, hoursText, nextTask, type Plan, type PlanDay, type PlanTask, type TaskKind } from '../lib/examPlan'
 import type { HomeData } from '../lib/home'
 import { oncePerDay, planLine } from '../lib/planLines'
 import { tickTask, usePlan } from '../lib/planStore'
 import { say } from '../lib/voice'
 import '../pages/plan.css'
 
-export const KIND_GLYPH: Record<TaskKind, string> = { unit: '❦', quick: '✦', full: '❧', quiz: '✎', formulas: '∑', mistakes: '↺', mock: '⌛', eve: '☾' }
+export const KIND_GLYPH: Record<TaskKind, string> = { reviews: '↻', unit: '❦', quick: '✦', full: '❧', quiz: '✎', formulas: '∑', mistakes: '↺', mock: '⌛', eve: '☾' }
 
 export const PLAN_PATH = '/plan'
 
@@ -76,16 +76,18 @@ export function usePlanVoice(plan: Plan | null) {
   const today = plan?.days[0]
   const p = today ? dayProgress(today) : null
   const allDone = !!p && p.total > 0 && p.done === p.total
-  const behind = plan?.behind ?? 0
+  // only what landed on today's list (things moved to later days aren't today's worry)
+  const behind = plan?.carried.today ?? 0
+  const from = plan?.carried.from ?? ''
   const eve = today?.eveOf.length ? today.eveOf[0] : ''
   useEffect(() => {
     if (!today) return
     if (allDone) {
       if (oncePerDay('done', today.key)) say(planLine('dayDone'), { mood: 'proud' })
     } else if (behind > 0) {
-      if (oncePerDay('behind', today.key)) say(planLine('behind', { n: behind }), { mood: 'stern', speak: false })
+      if (oncePerDay('behind', today.key)) say(planLine('behind', { n: behind, when: dayName(from, Date.now()) }), { mood: 'gentle', speak: false })
     } else if (eve && oncePerDay('eve', today.key)) say(planLine('eve'), { mood: 'gentle', speak: false })
-  }, [today, allDone, behind, eve])
+  }, [today, allDone, behind, from, eve])
 }
 
 // ---------- today's plan, on the home page ----------

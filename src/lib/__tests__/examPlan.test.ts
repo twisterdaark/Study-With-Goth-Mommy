@@ -144,22 +144,34 @@ describe('squeezing', () => {
     expect(p.note).toMatch(/^Not everything fits before the exam, so I left out \d+ quick summaries/)
   })
 
-  it('says how far behind you are and squeezes', () => {
-    // plan made two days ago, nothing done since; exam tomorrow
-    const c = course('bio', { at: at(1, 9), setAt: at(-2, 9) }, 4, 8)
-    const p = buildPlan({ now: NOW, courses: [c], minutesPerDay: 120 })
-    expect(p.behind).toBeGreaterThan(0)
-    expect(p.note).toMatch(/^You’re \d+ tasks behind: plan squeezed\. Left out /)
-    expect(noDayOver(p)).toBe(true)
+  it('rolls missed tasks forward on its own and says kindly what moved from yesterday', () => {
+    const c = course('bio', { setAt: at(-1, 9) })
+    // yesterday's plan had the first three tasks; one of them got done (a tick, yesterday)
+    c.course.exam!.done = { 'bio:quiz:biou1': at(-1, 20) }
+    const scheduled = { day: dayKey(at(-1)), ids: ['bio:unit:biou1', 'bio:quiz:biou1', 'bio:unit:biou2'] }
+    const p = buildPlan({ now: NOW, courses: [c], minutesPerDay: 360, scheduled })
+    expect(p.days[0].tasks[0].id).toBe('bio:unit:biou1')
+    expect(p.carried).toEqual({ today: 2, later: 0, from: '2026-12-20' })
+    expect(p.behind).toBe(2)
+    expect(p.note).toBe('2 things from yesterday moved to today.')
   })
 
-  it('rolls missed tasks forward on its own (yesterday’s tasks are today’s)', () => {
-    const c = course('bio', { setAt: at(-1, 9) })
-    const p = buildPlan({ now: NOW, courses: [c], minutesPerDay: 360 })
-    expect(p.days[0].key).toBe(dayKey(NOW))
-    expect(p.days[0].tasks[0].id).toBe('bio:unit:biou1')
+  it('counts nothing as behind without an earlier day’s plan, or with only today’s', () => {
+    const c = course('bio', { setAt: at(-2, 9) }, 4, 8)
+    expect(buildPlan({ now: NOW, courses: [c], minutesPerDay: 120 }).behind).toBe(0)
+    const today = buildPlan({ now: NOW, courses: [c], minutesPerDay: 120, scheduled: { day: dayKey(NOW), ids: ['bio:unit:biou1'] } })
+    expect(today.behind).toBe(0)
+  })
+
+  it('says where things went when some moved past today, and squeezes kindly', () => {
+    // exam tomorrow, 2 hours a day: the plan made on Saturday had lots down for that day
+    const c = course('bio', { at: at(1, 9), setAt: at(-2, 9) }, 4, 8)
+    const ids = c.units.flatMap((u) => [`bio:unit:${u.id}`, `bio:quiz:${u.id}`])
+    const p = buildPlan({ now: NOW, courses: [c], minutesPerDay: 120, scheduled: { day: dayKey(at(-2)), ids } })
+    expect(p.carried.today + p.carried.later).toBe(p.behind)
     expect(p.behind).toBeGreaterThan(0)
-    expect(p.note).toMatch(/I moved them to the next days/)
+    expect(p.note).toMatch(/^\d+ things from Saturday moved (to today|on: \d+ to today, \d+ to later days)\. To make it all fit, I left out /)
+    expect(noDayOver(p)).toBe(true)
   })
 
   it('plans only what is left of today late at night', () => {
@@ -225,5 +237,129 @@ describe('edges', () => {
   it('names what was left out', () => {
     const t = (kind: PlanTask['kind']) => ({ kind }) as PlanTask
     expect(droppedText([t('full'), t('full'), t('quick')])).toBe('2 full lessons and 1 quick summary')
+  })
+})
+
+// ---------- working with reviews, weak spots, the real exam's format, exam focus and per-day hours ----------
+
+const srs = (due: number, last = 0, ivl = 1) => ({ due, ivl, ease: 2.5, reps: 1, lapses: 0, last })
+
+describe('reviews due today', () => {
+  it('puts “Reviews due (N)” first today, sized by what is due, linked to the course’s review', () => {
+    const c = course('bio', {})
+    c.questions = [
+      { ...question('bio', 'q1', 'biou1'), srs: srs(NOW - 3600_000) },
+      { ...question('bio', 'q2', 'biou1'), type: 'essay', srs: srs(at(0, 23)) },
+      { ...question('bio', 'q3', 'biou2'), srs: srs(at(2)) }, // not due today
+    ]
+    c.lessons[0].keyTerms = [{ term: 'Cell', definition: 'The unit of life' }, { term: 'Wall', definition: 'Around a plant cell' }] as Lesson['keyTerms']
+    c.lessons[0].cardSrs = { Cell: srs(NOW - 1000), Wall: srs(at(1)) }
+    const p = buildPlan({ now: NOW, courses: [c], minutesPerDay: 360 })
+    const t = p.days[0].tasks[0]
+    expect(t).toMatchObject({ id: 'bio:reviews:2026-12-21', kind: 'reviews', title: 'Reviews due (3)', link: '/c/bio/review', done: false })
+    expect(t.sub).toBe('1 card · 2 questions · before you forget')
+    // 0.5 + 1 + 4 minutes, rounded up to 5-minute steps
+    expect(t.minutes).toBe(10)
+    // the same id all day long, whatever is due
+    const later = buildPlan({ now: NOW + 3 * 3600_000, courses: [c], minutesPerDay: 360 })
+    expect(later.days[0].tasks[0].id).toBe(t.id)
+    // reviews are a day's task, not part of the course plan's progress
+    expect(p.exams[0].total).toBe(buildPlan({ now: NOW, courses: [course('bio', {})], minutesPerDay: 360 }).exams[0].total - 1)
+  })
+
+  it('counts as done once nothing is due any more today, and isn’t there when nothing was due', () => {
+    const c = course('bio', {})
+    c.questions = [{ ...question('bio', 'q1', 'biou1'), srs: srs(at(1), NOW - 600_000) }]
+    const p = buildPlan({ now: NOW, courses: [c], minutesPerDay: 360 })
+    const t = p.days[0].tasks.find((x) => x.kind === 'reviews')!
+    expect(t).toMatchObject({ done: true, title: 'Reviews done (1)', doneAt: NOW - 600_000 })
+    expect(buildPlan({ now: NOW, courses: [course('bio', {})], minutesPerDay: 360 }).days[0].tasks.some((x) => x.kind === 'reviews')).toBe(false)
+  })
+
+  it('replaces the one-off “Redo your mistakes” once the review queue has questions in it', () => {
+    const fresh = courseTasks(course('bio', {}), true, NOW)
+    expect(fresh.tasks.some((t) => t.kind === 'mistakes')).toBe(true)
+    const c = course('bio', {})
+    c.questions = [{ ...question('bio', 'q1', 'biou1'), srs: srs(at(2)) }]
+    const t = courseTasks(c, true, NOW)
+    expect(t.tasks.some((x) => x.kind === 'mistakes')).toBe(false)
+    expect(t.tasks.some((x) => x.kind === 'reviews')).toBe(false)
+  })
+})
+
+describe('the mock exam', () => {
+  const fmt = (minutes: number) => ({
+    minutes, counts: { mcq: 20, truefalse: 0, short: 2, essay: 1 }, totalMarks: 50, unitIds: null, styleNotes: [], from: 'typed' as const, updatedAt: 1,
+  })
+  it('is a mock of the real exam when its format is set, timed like it', () => {
+    const c = course('bio', {})
+    c.course.examFormat = fmt(90)
+    const mock = courseTasks(c, true, NOW).pins[0]
+    expect(mock).toMatchObject({ id: 'bio:mock', title: 'Mock of your real exam', link: '/c/bio/plan/mock', minutes: 100 })
+    expect(mock.sub).toBe('90 min · 20 MCQ · 2 short answers · 1 essay · then read what you missed')
+  })
+  it('is half length for a long paper, and the usual timed exam without a format', () => {
+    const c = course('bio', {})
+    c.course.examFormat = fmt(180)
+    expect(courseTasks(c, true, NOW).pins[0]).toMatchObject({ link: '/c/bio/plan/mock?half=1', minutes: 100, title: 'Mock of your real exam, half length' })
+    expect(courseTasks(course('bio', {}), true, NOW).pins[0]).toMatchObject({ link: '/c/bio/exams', minutes: 60 })
+  })
+})
+
+describe('ordering by weak spots and exam weight', () => {
+  /** A finished quiz with `right` of `n` questions right on each unit. */
+  const scored = (c: PlanCourseData, per: Record<string, [number, number]>) => {
+    const qs: Question[] = []
+    const answers: Attempt['answers'] = []
+    for (const [u, [right, n]] of Object.entries(per))
+      for (let i = 0; i < n; i++) {
+        const q = question(c.course.id, `${u}q${i}`, u)
+        qs.push(q)
+        answers.push({ questionId: q.id, selected: [0], text: '', score: i < right ? 1 : 0, feedback: '' })
+      }
+    c.questions = qs
+    c.attempts = [attempt(c.course.id, 'a', { answers, finishedAt: NOW - 1000 })]
+  }
+
+  it('goes deeper on the weakest unit first, as the weak-spots report ranks them', () => {
+    const c = course('bio', { level: 'some' }, 4, 2)
+    // unit 2 at 60%, unit 4 at 20%, unit 1 strong, unit 3 not tested
+    scored(c, { biou1: [5, 5], biou2: [3, 5], biou4: [1, 5] })
+    const ts = allTasks(buildPlan({ now: NOW, courses: [c], minutesPerDay: 600 }))
+    expect([...new Set(ts.filter((t) => t.kind === 'full').map((t) => t.unitId))]).toEqual(['biou4', 'biou2'])
+    expect([...new Set(ts.filter((t) => t.kind === 'quick').map((t) => t.unitId))]).toEqual(['biou4', 'biou2', 'biou3'])
+  })
+
+  it('a unit under 80% is weak (the report’s line), but only after 3 answers', () => {
+    const c = course('bio', {}, 3, 1)
+    scored(c, { biou1: [3, 4], biou2: [0, 2] })
+    const full = allTasks(buildPlan({ now: NOW, courses: [c], minutesPerDay: 600 })).filter((t) => t.kind === 'full')
+    expect(full.map((t) => t.unitId)).toEqual(['biou1'])
+  })
+
+  it('covers barely-examined units last and goes deeper on high-weight units first', () => {
+    const c = course('bio', {}, 3, 1)
+    c.course.examFocus = { units: { biou1: { level: 'low', why: '' }, biou3: { level: 'high', why: '' } }, tip: '', at: 1 }
+    const ts = allTasks(buildPlan({ now: NOW, courses: [c], minutesPerDay: 600 }))
+    expect(ts.filter((t) => t.kind === 'unit').map((t) => t.unitId)).toEqual(['biou2', 'biou3', 'biou1'])
+    expect(ts.filter((t) => t.kind === 'quick').map((t) => t.unitId)).toEqual(['biou3', 'biou2', 'biou1'])
+    // the unit numbers stay the course's own
+    expect(ts.find((t) => t.unitId === 'biou1' && t.kind === 'unit')!.title).toBe('Unit 1 summary')
+  })
+})
+
+describe('hours for one day', () => {
+  it('a day’s own hours replace the normal amount, and an exam day you set isn’t halved', () => {
+    const a = course('a', { at: at(2, 9) })
+    const b = course('b', { at: at(4, 14) })
+    const p = buildPlan({ now: NOW, courses: [a, b], minutesPerDay: 360, perDay: { [dayKey(at(1))]: 60, [dayKey(at(2))]: 240 } })
+    expect(p.days[1].budget).toBe(60)
+    expect(p.days[2].budget).toBe(240)
+    expect(p.days[3].budget).toBe(360)
+    expect(noDayOver(p)).toBe(true)
+  })
+  it('a day off plans nothing on it', () => {
+    const p = buildPlan({ now: NOW, courses: [course('bio', {})], minutesPerDay: 360, perDay: { [dayKey(at(1))]: 0 } })
+    expect(p.days[1].tasks).toHaveLength(0)
   })
 })

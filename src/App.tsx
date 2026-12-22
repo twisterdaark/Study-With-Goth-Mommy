@@ -31,7 +31,7 @@ import { LessonPage } from './pages/LessonPage'
 import { AttemptPage } from './pages/AttemptPage'
 import { Relationship } from './pages/Relationship'
 import { CoursePlan, PlanPage } from './pages/Plan'
-import { PlanMistakes, PlanQuiz } from './pages/PlanGo'
+import { PlanMistakes, PlanMock, PlanQuiz } from './pages/PlanGo'
 import { ReviewPage } from './pages/Review'
 
 /** "You & her" in the top bar: her heart (your level on it), one tap to the relationship page. */
@@ -141,6 +141,7 @@ function Shell() {
               <Route path="plan" element={<CoursePlan />} />
               <Route path="plan/quiz/:unitId" element={<PlanQuiz />} />
               <Route path="plan/mistakes" element={<PlanMistakes />} />
+              <Route path="plan/mock" element={<PlanMock />} />
               <Route path="lesson/:lessonId" element={<LessonPage />} />
               <Route path="unit/:unitId" element={<UnitSummaryPage />} />
               <Route path="attempt/:attemptId" element={<AttemptPage />} />
