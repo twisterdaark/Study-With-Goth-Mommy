@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Board } from './schemas'
 import type { CourseExam } from './examPlan'
+import type { SrsState } from './srs'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -138,6 +139,8 @@ export interface Lesson {
   quickAt?: { part: number; step: number } | null
   quickDoneAt?: number | null
   quickNotes?: MyNote[]
+  /** Spaced-review state of each key-term flashcard you've studied, by term (lib/srs.ts). */
+  cardSrs?: Record<string, SrsState>
 }
 
 /** A sticky note you left on her board. */
@@ -170,6 +173,8 @@ export interface Question {
   source: 'bank' | 'lesson' | 'exam'
   starred: boolean
   createdAt: number
+  /** Spaced-review state, once you got it wrong (or starred it) and it joined the review queue (lib/srs.ts). */
+  srs?: SrsState
 }
 
 export interface AnswerRecord {

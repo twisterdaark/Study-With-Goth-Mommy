@@ -1,6 +1,7 @@
 import { gradeWritten, type RunOptions } from './ai'
 import { type AnswerRecord, type Attempt, type Course, db, type Material, type Question, uid } from './db'
 import { attemptScore, emptyAnswer, isWritten, scoreChoice } from './grading'
+import { recordAnswers } from './review'
 
 export async function createAttempt(
   courseId: string,
@@ -65,6 +66,9 @@ export async function finishAttempt(
   })
   // Save choice grades first so a failed grading call doesn't lose them.
   await db.attempts.update(attempt.id, { answers, finishedAt: attempt.finishedAt ?? Date.now() })
+  // Wrong answers join the review queue (only ones marked just now: a practice "Check" already added its own).
+  const markedNow = (k: number) => attempt.answers[k]?.score == null && answers[k].score != null
+  await recordAnswers(course, answers.filter((_, k) => markedNow(k)))
 
   const written = answers
     .filter((a) => a.score == null)
@@ -92,6 +96,7 @@ export async function finishAttempt(
     }
   }
   await db.attempts.update(attempt.id, { answers, score: attemptScore(answers), summary })
+  if (written.length) await recordAnswers(course, answers.filter((a) => written.some((w) => w.question.id === a.questionId)))
 }
 
 /** Grades a single answer during practice (instant feedback). */
@@ -118,5 +123,6 @@ export async function gradeOne(
   const fresh = (await db.attempts.get(attempt.id))!
   const answers = fresh.answers.map((x, i) => (i === index ? a : x))
   await db.attempts.update(attempt.id, { answers })
+  await recordAnswers(course, [a])
   return a
 }

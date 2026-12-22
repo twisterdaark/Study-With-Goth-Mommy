@@ -18,6 +18,7 @@ import { ConfirmButton } from '../components/Confirm'
 import { momentLine, PenanceCard, ResultStamp } from '../components/Rewards'
 import { BackToLesson, LearnThis, LessonLink } from '../components/QuizLinks'
 import { lessonsToRevisit } from '../lib/crosslink'
+import { mistakesOf } from '../lib/review'
 
 /** Key terms near a question (its lesson's, else its unit's, else the course's), for a "write it out" penance. */
 function termsFor(data: CourseData, q?: Question): Term[] {
@@ -372,6 +373,11 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
           >
             Grade remaining answers
           </button>
+        )}
+        {mistakesOf(attempt, qmap).length > 0 && (
+          <Link className="btn" to={`/c/${data.course.id}/review?attempt=${attempt.id}`} data-sfx="page">
+            Review your mistakes
+          </Link>
         )}
         {missed.length > 0 && pen?.fromAttempt !== attempt.id && (
           <button

@@ -5,6 +5,7 @@ import moon from '../assets/art/moon.svg'
 import { ConfirmButton } from '../components/Confirm'
 import { JobStatus } from '../components/Job'
 import { HER_PATH, HeartGauge } from '../components/Rewards'
+import { DueToday } from '../components/DueReviews'
 import { ScenePicker } from '../components/ScenePicker'
 import { inClaude } from '../lib/claude'
 import { type Attempt, type Course, db, deleteCourse, type Lesson } from '../lib/db'
@@ -130,6 +131,7 @@ export function Home() {
             <span aria-hidden>✦</span> Ideas and more ways to start
           </button>
           {quiz ? <UpNextQuiz attempt={quiz.attempt} course={quiz.course} /> : next && <UpNext next={next} lessons={settled!.lessons} />}
+          {settled && <DueToday data={settled} />}
         </Panel>
 
         <Panel id="courses" label="Your courses" open={open.courses} flash={flash === 'courses'} onToggle={() => setOpen('courses', !open.courses)}>
