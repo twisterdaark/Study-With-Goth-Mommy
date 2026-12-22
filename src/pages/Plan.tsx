@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { ConfirmButton } from '../components/Confirm'
 import { ExamFocusCard } from '../components/ExamFocus'
 import { Bar, dayProgress, examName, PLAN_PATH, TaskRow, usePlanVoice } from '../components/PlanTasks'
+import { PrepCard } from '../components/PrepCard'
 import type { Course } from '../lib/db'
 import { countdown, hoursText, LEVELS, type Plan, type PlanDay } from '../lib/examPlan'
 import { planLine } from '../lib/planLines'
@@ -81,6 +82,7 @@ function PlanView({ only }: { only?: string }) {
           {plan.note}
         </p>
       )}
+      {exams.length > 0 && <PrepCard plan={plan} data={data} only={only} />}
       {exams.length > 0 && (
         <ExamFocusCard
           courses={exams.map((e) => ({

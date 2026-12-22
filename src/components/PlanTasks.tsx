@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { countdown, dayName, hoursText, nextTask, type Plan, type PlanDay, type PlanTask, type TaskKind } from '../lib/examPlan'
 import type { HomeData } from '../lib/home'
 import { oncePerDay, planLine } from '../lib/planLines'
+import { PrepLine } from './PrepCard'
 import { tickTask, usePlan } from '../lib/planStore'
 import { say } from '../lib/voice'
 import '../pages/plan.css'
@@ -153,6 +154,7 @@ export function TodayPlan({ data }: { data: HomeData }) {
       ) : (
         !allDone && <p className="tp-done">Everything planned is done. Take the mock exam again, or rest.</p>
       )}
+      <PrepLine plan={plan} data={data} />
       {!later && shown.length > 0 && (
         <ul className="pt-list tp-list">
           {shown.map((t, i) => (

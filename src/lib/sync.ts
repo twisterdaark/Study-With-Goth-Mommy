@@ -49,9 +49,15 @@ function queue(t: TableName, id: string) {
   pending.set(key(t, id), { t, id })
   schedule()
 }
+// Changes are sent together shortly after the last one, but never later than MAX_WAIT after the first, so a long run of
+// changes (everything being made ahead of time) is saved as it goes.
+const MAX_WAIT = 5000
+let waitingSince = 0
 function schedule() {
+  const now = Date.now()
+  waitingSince ||= now
   window.clearTimeout(timer)
-  timer = window.setTimeout(flush, 1200)
+  timer = window.setTimeout(flush, Math.max(0, Math.min(1200, waitingSince + MAX_WAIT - now)))
 }
 
 async function writeRow(t: TableName, id: string, row: Row | undefined) {
@@ -76,6 +82,7 @@ async function writeRow(t: TableName, id: string, row: Row | undefined) {
 }
 
 async function flush() {
+  waitingSince = 0
   if (!col) return
   const jobs = [...pending.values()]
   pending.clear()

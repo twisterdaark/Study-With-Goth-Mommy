@@ -23,11 +23,19 @@ import {
 /** Total size of what we'd send (base64 for files), so we can warn before the API refuses. */
 export const MAX_REQUEST_CHARS = 30 * 1024 * 1024
 
-export class AIError extends Error {}
+/** `kind` tells background work what to do about it: 'stop' (asking again won't help until you do something, or your
+ *  plan's limit resets), 'wait' (too many at once: try again shortly), 'cancelled' (you stopped it). */
+export class AIError extends Error {
+  kind?: 'stop' | 'wait' | 'cancelled'
+  constructor(message: string, kind?: 'stop' | 'wait' | 'cancelled') {
+    super(message)
+    this.kind = kind
+  }
+}
 
 function client() {
   const { apiKey } = getSettings()
-  if (!apiKey) throw new AIError('Add your Anthropic API key in Settings first.')
+  if (!apiKey) throw new AIError('Add your Anthropic API key in Settings first.', 'stop')
   // The key lives only in this browser and goes straight to api.anthropic.com.
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 3 })
 }
@@ -106,10 +114,10 @@ export interface TaskOptions extends RunOptions {
 
 function friendly(err: unknown): Error {
   if (err instanceof AIError) return err
-  if (err instanceof Anthropic.APIUserAbortError) return new AIError('Stopped.')
-  if (err instanceof Anthropic.AuthenticationError) return new AIError('Your API key was rejected. Check it in Settings.')
-  if (err instanceof Anthropic.PermissionDeniedError) return new AIError("Your API key doesn't have access to this model. Pick another in Settings.")
-  if (err instanceof Anthropic.RateLimitError) return new AIError('Rate limited by the API. Wait a minute and try again.')
+  if (err instanceof Anthropic.APIUserAbortError) return new AIError('Stopped.', 'cancelled')
+  if (err instanceof Anthropic.AuthenticationError) return new AIError('Your API key was rejected. Check it in Settings.', 'stop')
+  if (err instanceof Anthropic.PermissionDeniedError) return new AIError("Your API key doesn't have access to this model. Pick another in Settings.", 'stop')
+  if (err instanceof Anthropic.RateLimitError) return new AIError('Rate limited by the API. Wait a minute and try again.', 'wait')
   if (err instanceof Anthropic.BadRequestError) return new AIError(`The API refused the request: ${err.message}`)
   if (err instanceof Anthropic.APIConnectionError) return new AIError("Couldn't reach the Anthropic API. Check your connection.")
   if (err instanceof Anthropic.APIError) return new AIError(`API error (${err.status ?? 'unknown'}): ${err.message}`)
@@ -165,16 +173,17 @@ function claudeError(e: unknown): Error {
   const err = e as SampleError
   switch (err?.code) {
     case 'cancelled':
-      return new AIError('Stopped.')
+      return new AIError('Stopped.', 'cancelled')
     case 'not_granted':
-      return new AIError('Claude access was declined for this app. Reopen it and choose Allow to let her think.')
+      return new AIError('Claude access was declined for this app. Reopen it and choose Allow to let her think.', 'stop')
     case 'sampling_disabled':
-      return new AIError("Claude isn't available on this account.")
+      return new AIError("Claude isn't available on this account.", 'stop')
     case 'rate_limited':
       return new AIError(
         err.reason === 'usage_limit'
           ? "You've reached your Claude usage limit for now. Try again when it resets."
           : 'Too many requests at once. Wait a moment and try again.',
+        err.reason === 'usage_limit' ? 'stop' : 'wait',
       )
     case 'prompt_too_large':
       return new AIError('Too much material to read at once. Untick some materials and try again.')
@@ -183,7 +192,7 @@ function claudeError(e: unknown): Error {
     case 'invalid_json':
       return new AIError("The reply didn't come back in the expected shape. Try again.")
     case 'session_expired':
-      return new AIError('Your Claude session expired. Sign in again and reload.')
+      return new AIError('Your Claude session expired. Sign in again and reload.', 'stop')
     case 'image_rejected':
       return new AIError('One of the images was rejected (too big or an unsupported type).')
     default:
