@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { formulaCount } from '../lib/formulas'
+import { courseLang, setStage } from '../lib/lang'
 import { nameOf, useSettings } from '../lib/settings'
 import { type Attempt, type Course, db, type Lesson, type Material, type Question, type Unit } from '../lib/db'
 
@@ -72,6 +73,12 @@ export function CourseLayout() {
     return { course, materials, units, lessons, questions, attempts } satisfies CourseData
   }, [courseId])
 
+  // Her short lines and the microphone follow the course's language while it is open. Set while rendering, so the
+  // pages below already read it the first time they draw.
+  const lang = data ? courseLang(data.course, data.units.map((u) => u.title)) : 'en'
+  setStage(lang)
+  useEffect(() => () => setStage('en'), [])
+
   if (data === undefined) return <p className="muted">Loading…</p>
   if (data === null) return <p>That course doesn't exist (maybe it was deleted).</p>
 
@@ -92,7 +99,7 @@ export function CourseLayout() {
   // A board lesson owns the whole screen (its own back pill returns here); its notes view shows the course again.
   const player = isPlayer(loc.pathname, loc.search)
   return (
-    <div className={`page ${player ? 'player-page' : ''}`}>
+    <div className={`page ${lang === 'en' ? '' : 'ar-course'} ${player ? 'player-page' : ''}`}>
       {!player && <p className="eyebrow">Course</p>}
       {!player && <h1 className="course-title">{data.course.name}</h1>}
       {!player && <Tabs tabs={tabs} courseId={courseId} />}

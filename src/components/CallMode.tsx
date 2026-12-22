@@ -7,11 +7,12 @@ import { chatStream, type ChatTurn } from '../lib/ai'
 import { createEar, type Ear } from '../lib/callEar'
 import { type Dictation, getDictation, inClaude } from '../lib/claude'
 import type { Course, Material } from '../lib/db'
-import { fill } from '../lib/lines'
+import { dirOf, stageArabic } from '../lib/lang'
+import { fill, fillArabic } from '../lib/lines'
 import { useMedia } from '../lib/motion'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
-import { mouthNow, read, type Reading, type ReadingLine, readingProgress, setMood, speakable, stopSpeaking, toLines, useCompanion } from '../lib/voice'
+import { micLanguage, mouthNow, noArabicMic, read, type Reading, type ReadingLine, readingProgress, setMood, speakable, stopSpeaking, toLines, useCompanion } from '../lib/voice'
 import { MuteButton } from './Companion'
 import { MommyRig } from './MommyRig'
 import './CallMode.css'
@@ -26,9 +27,14 @@ void getDictation().then((d) => (dict = d))
 export type MicStart = Promise<string | null>
 const startMic = (): MicStart => {
   if (!dict) return Promise.resolve(dict === null ? 'unavailable' : 'unready')
-  return dict.start().then(
+  const language = micLanguage()
+  return dict.start(language ? { language } : undefined).then(
     () => null,
-    (e: { code?: string }) => e?.code ?? 'upstream_error',
+    (e: { code?: string }) => {
+      if (e?.code !== 'unavailable' || !language) return e?.code ?? 'upstream_error'
+      noArabicMic()
+      return 'no_arabic'
+    },
   )
 }
 
@@ -59,6 +65,8 @@ export function callTurn(said: string): string {
 
 const GREET = ['Hey, {you}. I’m listening.', 'Mm, there you are, {you}. Talk to me.', 'Hi, {you}. What’s on your mind?']
 const GREET_LESSON = ['Hey, {you}. I’ve paused the lesson. What’s on your mind?', 'Lesson’s on hold, {you}. Ask me anything.']
+const GREET_AR = ['أهلًا يا {you}. أنا هنا وأسمعك.', 'أهلًا يا {you}. ما السؤال؟']
+const GREET_LESSON_AR = ['أوقفت الدرس يا {you}. ما السؤال؟']
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -70,6 +78,8 @@ function micNote(code: string): string {
       return inClaude
         ? 'Talking isn’t available in this window. It works in Chrome or Edge at claude.ai and in the main window of the Claude desktop app. You can type, and she’ll still answer out loud.'
         : 'Talking to her needs the app opened inside Claude. You can type, and she’ll still answer out loud.'
+    case 'no_arabic':
+      return 'The microphone can’t listen in Arabic here. Tap to talk in your browser’s language, or type in Arabic, and she’ll still answer out loud.'
     case 'not_granted':
       return 'The microphone is off for this app. Turn dictation back on in the app’s Permissions menu, or type, and she’ll still answer out loud.'
     case 'dismissed':
@@ -392,6 +402,8 @@ export function CallMode({ course, materials, started, history = [], topic, less
         }
         // It stopped on its own: the viewer's own Stop is a mute; anything else needs a tap to come back.
         micWanted.current = false
+        // Arabic isn't offered to this mic: startMic's own answer says so, and the next tap uses another language.
+        if (reason === 'unavailable' && micLanguage()) return
         if (reason === 'viewer_stopped') {
           micOffRef.current = true
           setMicOff(true)
@@ -423,7 +435,7 @@ export function CallMode({ course, materials, started, history = [], topic, less
       setPhase('greeting')
       // She can hear you from the first word after her hello (and not her own hello).
       e.close()
-      speak(fill(pick(lesson ? GREET_LESSON : GREET)), ++turn.current, 'happy')
+      speak(stageArabic() ? fillArabic(pick(lesson ? GREET_LESSON_AR : GREET_AR)) : fill(pick(lesson ? GREET_LESSON : GREET)), ++turn.current, 'happy')
     })()
     return () => {
       dead = true
@@ -507,7 +519,7 @@ export function CallMode({ course, materials, started, history = [], topic, less
   const captions =
     ph === 'thinking' ? (
       reply ? (
-        <p className="call-cap drafting">{reply.replace(/[#*_`>$]/g, '')}</p>
+        <p className="call-cap drafting" dir={dirOf(reply)}>{reply.replace(/[#*_`>$]/g, '')}</p>
       ) : (
         <p className="call-cap waiting" aria-label={`${me} is thinking`}>
           <i />
@@ -516,7 +528,7 @@ export function CallMode({ course, materials, started, history = [], topic, less
         </p>
       )
     ) : lines.length ? (
-      <p className="call-cap" aria-live="polite">
+      <p className="call-cap" aria-live="polite" dir={dirOf(lines.map((l) => l.text).join(' '))}>
         {lines.map((l, i) => (
           <span key={l.id} className={i < cap.index ? 'said' : i > cap.index ? 'later' : ''}>
             {i === cap.index ? (

@@ -67,7 +67,16 @@ export interface Settings {
   lessonMode: LessonMode
   /** How long her answers are (ask box, Tutor chat, calls, written feedback and model answers). */
   answerLength: AnswerLength
+  /** The language she teaches in, for courses that don't pick their own (lib/lang.ts). */
+  teachLang: TeachLang
+  /** Which forms she uses for you in Arabic. */
+  arabicYou: 'm' | 'f'
+  /** Who reads Arabic aloud when Claude's voice is on: Claude, or the device's own female Arabic voice. */
+  arabicVoice: 'claude' | 'device'
 }
+
+/** auto: the language the materials (or topic) are in. arz: spoken Egyptian Arabic, written in standard Arabic. */
+export type TeachLang = 'auto' | 'en' | 'ar' | 'arz'
 
 export type LessonMode = 'full' | 'summary'
 export type AnswerLength = 'short' | 'normal' | 'detailed'
@@ -128,6 +137,9 @@ const DEFAULTS: Settings = {
   prepareNext: true,
   lessonMode: 'full',
   answerLength: 'short',
+  teachLang: 'auto',
+  arabicYou: 'm',
+  arabicVoice: 'claude',
 }
 
 /** Brings settings saved by older versions up to date (the old single `voice` could be a male voice). */
@@ -152,6 +164,8 @@ function migrate(raw: Record<string, unknown>): Partial<Settings> {
   if (isGirl(out.girl) && !READY[out.girl as ArtId]) delete out.girl
   if (out.lessonMode !== undefined && out.lessonMode !== 'full' && out.lessonMode !== 'summary') delete out.lessonMode
   if (out.answerLength !== undefined && !ANSWER_LENGTHS.some((a) => a.id === out.answerLength)) delete out.answerLength
+  if (out.teachLang !== undefined && !['auto', 'en', 'ar', 'arz'].includes(out.teachLang as string)) delete out.teachLang
+  if (out.arabicYou !== undefined && out.arabicYou !== 'm' && out.arabicYou !== 'f') delete out.arabicYou
   return out as Partial<Settings>
 }
 

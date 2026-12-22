@@ -3,12 +3,13 @@ import type { ComponentProps } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import { dirOf } from '../lib/lang'
 import 'katex/dist/katex.min.css'
 
 // Math is typeset with the app's own KaTeX (the one its stylesheet belongs to). rehype-katex brings an older KaTeX whose
 // class names (sizing, strut, root, accent, ...) the current stylesheet no longer has, so its sub- and superscripts,
 // roots and accents came out the wrong size and in the wrong place.
-const tex = (src: string, display: boolean) => katex.renderToString(src, { displayMode: display, throwOnError: false, output: 'htmlAndMathml' })
+const tex = (src: string, display: boolean) => katex.renderToString(src, { displayMode: display, throwOnError: false, strict: 'ignore', output: 'htmlAndMathml' })
 
 const isMath = (cls: unknown) => typeof cls === 'string' && /\blanguage-math\b/.test(cls)
 
@@ -35,7 +36,7 @@ const components: Components = {
 
 export function Markdown({ children, inline }: { children: string; inline?: boolean }) {
   return (
-    <div className={inline ? 'md md-inline' : 'md'}>
+    <div className={inline ? 'md md-inline' : 'md'} dir={dirOf(children)}>
       <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} components={components}>
         {children}
       </ReactMarkdown>

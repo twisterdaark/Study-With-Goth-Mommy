@@ -40,7 +40,7 @@ export interface Tts {
   resume?(): Promise<void>
 }
 export interface Dictation {
-  start(): Promise<void>
+  start(opts?: { language?: string }): Promise<void>
   stop(): Promise<void>
   onPartial(cb: (e: { text: string }) => void): void
   onFinal(cb: (e: { text: string }) => void): void

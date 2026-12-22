@@ -5,6 +5,7 @@ import { z } from 'zod/v4'
 import { AIError, runStructured, type RunOptions } from './ai'
 import { parts } from './board'
 import { type Course, db, type Lesson, type Material, type MyNote, type Unit } from './db'
+import { isArabic } from './lang'
 import { fill } from './lines'
 import { BoardSchema, type Board, type BoardItem } from './schemas'
 import { getSettings } from './settings'
@@ -127,17 +128,18 @@ export function unbox(tex: string): string {
 
 /** The boxed final answer is written as a highlighted "Answer:" line (KaTeX's box doesn't draw well on the board);
  *  any other \boxed is just unwrapped. */
-function answerItem(x: BoardItem): BoardItem {
+function answerItem(x: BoardItem, arabic: boolean): BoardItem {
   if (!x.text.includes(BOXED)) return x
-  if (x.kind === 'formula') return { ...x, kind: 'heading', text: `Answer: $${unbox(x.text).replace(/^\$+|\$+$/g, '').trim()}$` }
+  if (x.kind === 'formula') return { ...x, kind: 'heading', text: `${arabic ? 'الإجابة' : 'Answer'}: $${unbox(x.text).replace(/^\$+|\$+$/g, '').trim()}$` }
   return { ...x, text: unbox(x.text) }
 }
 
 /** Checks what came back: unreadable becomes an UnreadableError; an empty or broken board an AIError. */
 export function checkSolution(s: Solution): Solution {
   if (!s.readable) throw new UnreadableError(s.unclear.trim() || unreadableLine())
+  const arabic = isArabic(`${s.title} ${s.problem} ${s.parts[0]?.title ?? ''}`)
   const board = {
-    parts: s.parts.slice(0, 8).map((p) => ({ ...p, steps: p.steps.map((st) => ({ ...st, board: st.board.map(answerItem) })) })),
+    parts: s.parts.slice(0, 8).map((p) => ({ ...p, steps: p.steps.map((st) => ({ ...st, board: st.board.map((x) => answerItem(x, arabic)) })) })),
   }
   if (!parts(board).length) throw new AIError('The solution came back empty. Try again.')
   return { ...s, title: s.title.trim() || 'A problem', problem: s.problem.trim(), parts: board.parts }

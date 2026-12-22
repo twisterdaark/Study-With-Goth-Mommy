@@ -2,9 +2,8 @@ import type { ReactNode } from 'react'
 import type { AnswerRecord, Question } from '../lib/db'
 import { QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, pct } from '../lib/grading'
+import { choiceLetter, choiceText, dirOf, isArabic } from '../lib/lang'
 import { Markdown } from './Markdown'
-
-const LETTERS = 'ABCDEFGH'
 
 interface Props {
   question: Question
@@ -20,6 +19,7 @@ interface Props {
 
 export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra }: Props) {
   const locked = revealed || !onChange
+  const arabic = isArabic(`${q.prompt} ${q.type === 'truefalse' ? '' : q.choices.join(' ')}`)
   const toggle = (i: number) => {
     if (locked) return
     const selected =
@@ -46,7 +46,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       <Markdown>{q.prompt}</Markdown>
 
       {!isWritten(q) && (
-        <ul className="choices" role={q.type === 'multi' ? 'group' : 'radiogroup'}>
+        <ul className="choices" dir={arabic ? 'rtl' : undefined} role={q.type === 'multi' ? 'group' : 'radiogroup'}>
           {q.choices.map((c, i) => {
             const picked = answer.selected.includes(i)
             const right = q.correct.includes(i)
@@ -62,8 +62,8 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
                   role={q.type === 'multi' ? 'checkbox' : 'radio'}
                   aria-checked={picked}
                 >
-                  <span className="letter">{LETTERS[i]}</span>
-                  <Markdown inline>{c}</Markdown>
+                  <span className="letter">{choiceLetter(i, arabic)}</span>
+                  <Markdown inline>{choiceText(c, arabic)}</Markdown>
                 </button>
               </li>
             )
@@ -75,6 +75,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       {isWritten(q) && (
         <textarea
           className="answer"
+          dir={answer.text ? 'auto' : arabic ? 'rtl' : undefined}
           rows={q.type === 'essay' ? 12 : 4}
           placeholder={q.type === 'essay' ? 'Write your essay…' : 'Your answer…'}
           value={answer.text}
@@ -105,7 +106,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
                   <h4>Marking points</h4>
                   <ul>
                     {q.rubric.map((r, i) => (
-                      <li key={i}>{r}</li>
+                      <li key={i} dir={dirOf(r)}>{r}</li>
                     ))}
                   </ul>
                 </>

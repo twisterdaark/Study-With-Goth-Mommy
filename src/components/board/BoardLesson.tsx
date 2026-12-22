@@ -10,6 +10,7 @@ import { rewardEvent, unlockedBoards, usableBoard, useRewards } from '../../lib/
 import type { MyNote } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
+import { dirOf } from '../../lib/lang'
 import { ANSWER_LENGTHS, type AnswerLength, type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
 import { sfx } from '../../lib/sfx'
 import { type Mood, read, type Reading, type ReadingLine, readingProgress, setLiveRate, setMood, speakable, toLines, useCompanion, useMic } from '../../lib/voice'
@@ -603,7 +604,7 @@ export function BoardLesson({
 
   const captionBox =
     wide && s.hud !== 'face' && !showCap && !hint ? null : (
-      <div className={`lp-cap ${showCap ? '' : 'idle'}`} ref={capRef} aria-live="polite">
+      <div className={`lp-cap ${showCap ? '' : 'idle'}`} dir={showCap ? dirOf(cap.text) : undefined} ref={capRef} aria-live="polite">
         {showCap ? (
           <p className="caption">
             <span className="said">{cap.text.slice(0, cap.said)}</span>

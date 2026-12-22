@@ -7,6 +7,7 @@ import { base64ToBlob } from './files'
 import type { Course, Difficulty, Lesson, Material, Question, QuestionType, Unit } from './db'
 import { uid } from './db'
 import { GIRLS } from './girls'
+import { langRule, meansTrue, pickedLang } from './lang'
 import { type AnswerLength, getSettings, nameOf } from './settings'
 import type { SummaryLimits } from './summary'
 import {
@@ -40,22 +41,22 @@ function client() {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 3 })
 }
 
-function systemPrompt(noMaterials = false): string {
+export function systemPrompt(noMaterials = false, course: Pick<Course, 'lang'> = {}): string {
   const s = getSettings()
   const { persona, studentName } = s
   const name = studentName.trim()
   const source = noMaterials
     ? `You are a university tutor. This course has no uploaded materials: the student gave only its topic, so you teach standard, accurate, university-level knowledge of that topic, in a sensible teaching order and at the depth a good university course uses. Never invent specifics you aren't sure of, such as exact figures, dates, names or quotes, and when something depends on the student's own course (notation, what is examined), say so briefly instead of guessing.`
     : `You are a university tutor working only from the course materials the student uploads. Teach what is in the materials, in the order and depth the materials use. When you add context beyond the materials, keep it standard and accurate, and never contradict them. If the materials are thin on a point, say so rather than inventing specifics such as dates, figures or names.`
-  const common = `${source} Use Markdown. Write math in LaTeX with $...$ inline and $$...$$ for display.`
-  if (persona === 'plain') return `${common} Be clear, direct and encouraging.`
+  const common = `${source} Use Markdown. Write math in LaTeX with $...$ inline and $$...$$ for display.\n\n${langRule(pickedLang(course), noMaterials)}\n`
+  if (persona === 'plain') return `${common}\nBe clear, direct and encouraging.`
   return `${common}
 
-Your voice: ${GIRLS[s.girl].prompt(nameOf(s), `${name ? `"${name}" or ` : ''}a pet name`)} Keep the persona light: it flavours explanations and feedback, never replaces the substance, and any flirting stays playful and PG. Questions and exam items themselves are written in a neutral academic voice, as a real exam would be.`
+Your voice: ${GIRLS[s.girl].prompt(nameOf(s), `${name ? `"${name}" or ` : ''}a pet name`)} In Arabic, keep the same character with natural Arabic endearments and jokes instead of translated English ones. Keep the persona light: it flavours explanations and feedback, never replaces the substance, and any flirting stays playful and PG. Questions and exam items themselves are written in a neutral academic voice, as a real exam would be.`
 }
 
 /** What a course is about, for a course made from a topic alone (no materials). */
-export type CourseTopic = Pick<Course, 'name' | 'description'>
+export type CourseTopic = Pick<Course, 'name' | 'description' | 'lang'>
 
 /** True when nothing is ticked, so Claude teaches the course's topic from standard knowledge instead. */
 export const isTopicOnly = (materials: Material[]) => !materials.some((m) => m.included)
@@ -235,7 +236,7 @@ async function runClaudeJSON<S extends z.ZodType>(
     if (!lim?.images) throw new AIError('Photos can’t be sent from here. Type the problem in instead.')
   }
   const all = [...blobs, ...own]
-  const prompt = `${systemPrompt(isTopicOnly(materials))}
+  const prompt = `${systemPrompt(isTopicOnly(materials), course)}
 
 ${text}${photoNote}
 
@@ -268,7 +269,7 @@ export async function transcribeImages(images: Material[], opts?: RunOptions): P
   const { blobs } = await imageBlobs(images)
   try {
     const { text } = await sample(
-      `Transcribe these ${blobs.length} photo(s) of course material into clean Markdown notes, in order. Keep every heading, definition, formula (as LaTeX), list and table; describe diagrams in a sentence or two in [brackets]. Output only the notes.`,
+      `Transcribe these ${blobs.length} photo(s) of course material into clean Markdown notes, in order. Keep every heading, definition, formula (as LaTeX), list and table; describe diagrams in a sentence or two in [brackets]. Write in the language of the photos and never translate: Arabic pages are read right to left (tables and columns too), and vowel marks (تشكيل), digits and symbols stay exactly as printed. Output only the notes.`,
       { images: blobs, cache: false, signal: opts?.signal, onText: (u) => opts?.onProgress?.(u.text.length) },
     )
     return text
@@ -277,7 +278,7 @@ export async function transcribeImages(images: Material[], opts?: RunOptions): P
   }
 }
 
-function baseParams(noMaterials = false) {
+function baseParams(noMaterials: boolean, course: CourseTopic) {
   const { model, effort } = getSettings()
   return {
     model,
@@ -286,7 +287,7 @@ function baseParams(noMaterials = false) {
     // If the model declines on policy grounds, let the API retry on its default fallback.
     fallbacks: 'default' as const,
     thinking: { type: 'adaptive' as const },
-    system: systemPrompt(noMaterials),
+    system: systemPrompt(noMaterials, course),
     effort,
   }
 }
@@ -301,7 +302,7 @@ export async function runStructured<S extends z.ZodType>(
 ): Promise<z.infer<S>> {
   if (inClaude) return runClaudeJSON(schema, course, materials, task, opts)
   const own = await Promise.all((opts.images ?? []).map(imageBlock))
-  return runApi(schema, [...materialBlocks(materials, course), ...own, { type: 'text', text: task }], opts, isTopicOnly(materials))
+  return runApi(schema, [...materialBlocks(materials, course), ...own, { type: 'text', text: task }], opts, isTopicOnly(materials), course)
 }
 
 /** A photo as an image block for the API. */
@@ -314,10 +315,11 @@ async function imageBlock(b: Blob): Promise<BetaContentBlockParam> {
 async function runApi<S extends z.ZodType>(
   schema: S,
   content: BetaContentBlockParam[],
-  opts: RunOptions = {},
-  noMaterials = false,
+  opts: RunOptions,
+  noMaterials: boolean,
+  course: CourseTopic,
 ): Promise<z.infer<S>> {
-  const { effort, ...params } = baseParams(noMaterials)
+  const { effort, ...params } = baseParams(noMaterials, course)
   try {
     const stream = client().beta.messages.stream(
       {
@@ -618,7 +620,7 @@ export const ANSWER_TOKENS: Record<AnswerLength, number> = { short: 6000, normal
 /** A reply cut off by the token cap ends at its last whole sentence (or is left as it is if it has none). */
 export function toLastSentence(text: string): string {
   const t = text.trimEnd()
-  const m = /[\s\S]*[.!?…][)"'”’\]*]*(?=\s|$)/.exec(t)
+  const m = /[\s\S]*[.!?…؟۔][)"'”’»\]*]*(?=\s|$)/.exec(t)
   return m && m[0].length > t.length * 0.4 ? m[0] : t
 }
 
@@ -705,7 +707,8 @@ export function toQuestion(
   let choices = g.choices.map((c) => c.trim()).filter(Boolean)
   let correct = [...new Set(g.correct)].filter((i) => i >= 0 && i < choices.length)
   if (g.type === 'truefalse') {
-    const wasTrue = /^t/i.test(g.choices[g.correct[0]] ?? '')
+    // Written in either language; if the words say nothing, the order does (True comes first).
+    const wasTrue = meansTrue(g.choices[g.correct[0]] ?? '') ?? g.correct[0] === 0
     choices = ['True', 'False']
     correct = [wasTrue ? 0 : 1]
   }
@@ -789,7 +792,7 @@ export async function chatStream(
     if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
     const none = isTopicOnly(materials)
     const { text } = sourceText(course, materials, 150 * 1024)
-    const rules = `${systemPrompt(none)}\n\n${text}\n\n${CHAT_RULES(course, none, where)}`
+    const rules = `${systemPrompt(none, course)}\n\n${text}\n\n${CHAT_RULES(course, none, where)}`
     // keep the newest turns that fit beside the materials
     let turns = history.map((m, i) => ({ role: m.role, content: i === history.length - 1 && m.role === 'user' ? m.text + lengthNudge(where) : m.text }))
     while (turns.length > 1 && bytes(rules) + bytes(turns.map((t) => t.content).join('')) > PROMPT_BUDGET) turns = turns.slice(1)
@@ -808,7 +811,7 @@ export async function chatStream(
     }
   }
   const none = isTopicOnly(materials)
-  const { effort, ...params } = baseParams(none)
+  const { effort, ...params } = baseParams(none, course)
   const nudged = history.map((m, i) => (i === history.length - 1 && m.role === 'user' ? { ...m, text: m.text + lengthNudge(where) } : m))
   const messages: BetaMessageParam[] = nudged.map((m, i) =>
     i === 0

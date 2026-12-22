@@ -118,7 +118,7 @@ export async function saveTry(scope: TeachScope, t: TeachTry, courseId: string) 
 // ---------- what a full explanation covers ----------
 
 const GENERIC = ['What it is, in plain words', 'Why it matters, or when you use it', 'An example you can picture', 'A mistake people make with it']
-const RECAPPY = /^(recap|summary|wrap[- ]?up|review|remember|quick[- ]?fire|to remember)\b/i
+const RECAPPY = /^(recap|summary|wrap[- ]?up|review|remember|quick[- ]?fire|to remember)\b|^(ال)?(ملخص|خلاصة|مراجعة|تذكر|تلخيص)/i
 const clip = (s: string) => s.replace(/[*_`#>$]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90)
 
 /** 2-4 things a full explanation covers (shown as hints): the lesson's parts, its key terms or its headings; a unit's

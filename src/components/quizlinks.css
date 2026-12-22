@@ -8,7 +8,7 @@
 @keyframes ql-spin { to { transform: rotate(360deg); } }
 .ql-err { color: var(--bad); max-width: 320px; }
 
-.ql-lesson { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; text-align: left; }
+.ql-lesson { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; text-align: start; }
 .ql-label { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .ql-k { font-weight: 600; }
 .ql-t { font-size: 0.82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

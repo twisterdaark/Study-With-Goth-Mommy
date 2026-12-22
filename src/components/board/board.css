@@ -21,7 +21,7 @@
 @keyframes player-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---- board looks ---- */
-.lesson-stage { --bs: 1; --b-font: 'Caveat', 'Segoe Print', 'Comic Sans MS', cursive; }
+.lesson-stage { --bs: 1; --b-font: 'Caveat', 'Ar Hand', 'Segoe Print', 'Comic Sans MS', cursive; }
 .lesson-stage.size-s { --bs: 0.86; }
 .lesson-stage.size-l { --bs: 1.18; }
 .board-chalk { --b-bg: #1c2924; --b-ink: #f3f0e6; --b-dim: rgba(243, 240, 230, 0.6); --b-a1: #f7b0c6; --b-a2: #f4e29c; --b-a3: #a3d6f3; --b-frame: #3a2417; --b-trim: rgba(236, 192, 106, 0.45); --pencil: #ff86b8; --b-note: #f6e7a8; --b-note-ink: #33240f; --b-glow: none; }
@@ -95,7 +95,7 @@ button.bt.done { color: var(--rose); }
 .my-note::before { content: 'My note'; display: block; margin-bottom: 0.2rem; font-family: var(--display); font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(74, 22, 49, 0.62); }
 .my-note.editing { transform: none; }
 .my-note-pin { position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #b98cff, #5b2a91 70%); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
-button.my-note-text { display: block; width: 100%; padding: 0 1.2rem 0 0; background: none; border: 0; box-shadow: none; color: inherit; font: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+button.my-note-text { display: block; width: 100%; padding: 0 1.2rem 0 0; background: none; border: 0; box-shadow: none; color: inherit; font: inherit; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 button.my-note-text:hover { transform: none; filter: none; box-shadow: none; background: none; }
 button.my-note-x { position: absolute; top: 4px; right: 5px; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: transparent; border: 0; box-shadow: none; color: rgba(74, 22, 49, 0.6); font-size: 1.05rem; line-height: 1; }
 button.my-note-x:hover { background: rgba(74, 22, 49, 0.12); color: #4a1631; transform: none; filter: none; box-shadow: none; }
@@ -123,27 +123,27 @@ button.my-note-x:hover { background: rgba(74, 22, 49, 0.12); color: #4a1631; tra
 .bi-heading { font-family: var(--b-font); font-size: 1.22em; color: var(--b-a2); margin: 0.35em 0 0; font-weight: 700; display: inline-block; align-self: flex-start; line-height: 1.1; }
 .bi-heading .squiggle { display: block; width: 100%; height: 9px; margin-top: 2px; overflow: visible; }
 .bi-heading .squiggle path { fill: none; stroke: var(--b-a1); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.7s calc(var(--dur, 1s) * 0.8) var(--out) forwards; }
-.bi-point { padding-left: 1.05em; }
-.bi-point::before { content: '–'; position: absolute; left: 0.1em; color: var(--b-a1); }
+.bi-point { padding-inline-start: 1.05em; }
+.bi-point::before { content: '–'; position: absolute; inset-inline-start: 0.1em; color: var(--b-a1); }
 .bi-formula { align-self: center; max-width: 100%; overflow-x: auto; padding: 0.1em 0.9em; border: 2px dashed color-mix(in srgb, var(--b-a3) 70%, transparent); border-radius: 14px; color: var(--b-a3); }
 .bi-formula .katex-display { margin: 0.35em 0; }
 .bi-diagram { margin: 0.25em 0 0.1em; }
 .bi-diagram figcaption, .bi-table figcaption { text-align: center; color: var(--b-dim); font-size: 0.8em; margin-top: 0.1em; }
 .bi-table { margin: 0.2em 0; overflow-x: auto; }
 .bi-table table { border-collapse: collapse; width: 100%; font-size: 0.86em; }
-.bi-table th, .bi-table td { border: 1.5px solid color-mix(in srgb, var(--b-ink) 40%, transparent); padding: 0.12em 0.5em; text-align: left; vertical-align: top; }
+.bi-table th, .bi-table td { border: 1.5px solid color-mix(in srgb, var(--b-ink) 40%, transparent); padding: 0.12em 0.5em; text-align: start; vertical-align: top; }
 .bi-table th { color: var(--b-a2); font-weight: 700; }
 .bi-example { align-self: flex-start; max-width: min(100%, 30em); margin: 0.45em 0 0.3em 0.4em; padding: 0.55em 0.85em 0.6em; border-radius: 3px 3px 16px 3px; transform: rotate(-1.1deg);
   background: var(--b-note); color: var(--b-note-ink); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35), inset 0 -10px 18px rgba(0, 0, 0, 0.05); font-size: 0.92em; text-shadow: none; opacity: 1 !important; }
 .board-neon .bi-example { border: 1px solid var(--b-a1); box-shadow: 0 0 18px rgba(255, 95, 162, 0.35); }
 .bi-example .pin { position: absolute; top: -8px; left: 50%; width: 15px; height: 15px; border-radius: 50%; transform: translateX(-50%); background: radial-gradient(circle at 35% 30%, #ff9cc0, #c23b63 60%, #6d1230); box-shadow: 0 3px 5px rgba(0, 0, 0, 0.4); }
 .bi .bt { display: block; font-family: var(--display); font-size: 0.48em; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 600; opacity: 0.85; margin-bottom: 0.15em; text-shadow: none; }
-.bi-tip { padding: 0.1em 0 0.1em 0.65em; border-left: 4px solid var(--b-a1); }
+.bi-tip { padding-block: 0.1em; padding-inline-start: 0.65em; border-inline-start: 4px solid var(--b-a1); }
 .bi-tip .bt { color: var(--b-a1); }
 .bi-question { margin: 0.3em 0; padding: 0.55em 0.75em 0.65em; border: 2px solid var(--b-a2); border-radius: 16px; opacity: 1 !important; }
 .bi-question .bt { color: var(--b-a2); }
 .bq-choices { display: grid; gap: 0.35em; margin-top: 0.45em; }
-.bq-choice { display: flex; align-items: baseline; justify-content: flex-start; width: 100%; gap: 0.55em; padding: 0.22em 0.7em; border-radius: 12px; text-align: left; font-family: var(--b-font); font-size: 0.92em; line-height: 1.2; font-weight: 500;
+.bq-choice { display: flex; align-items: baseline; justify-content: flex-start; width: 100%; gap: 0.55em; padding: 0.22em 0.7em; border-radius: 12px; text-align: start; font-family: var(--b-font); font-size: 0.92em; line-height: 1.2; font-weight: 500;
   background: transparent; color: var(--b-ink); border: 1.5px solid color-mix(in srgb, var(--b-ink) 38%, transparent); box-shadow: none; }
 .bq-choice:hover:not(:disabled) { transform: translateX(4px); filter: none; border-color: var(--b-a2); background: color-mix(in srgb, var(--b-a2) 14%, transparent); box-shadow: none; }
 .bq-choice:disabled { opacity: 1; cursor: default; }
@@ -456,3 +456,21 @@ button.lp-speed-opt.on { color: #fff; background: rgba(194, 59, 99, 0.35); }
 .answer-pick.compact { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .answer-pick.compact .menu-h { margin: 0; }
 @media (max-width: 480px) { .lesson-head { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; } .lesson-head .view-switch { justify-self: start; } }
+
+/* ---- an Arabic board: written from the right, in a hand that suits it ---- */
+.board-content[dir='rtl'], .board-content [dir='rtl'] { line-height: 1.5; }
+.board-content[dir='rtl'] { --b-font: 'Ar Hand Marks', 'Ar Hand', 'Caveat', cursive; font-family: var(--b-font); font-size: calc(1.3rem * var(--bs)); }
+.narrow .board-content[dir='rtl'] { font-size: calc(1.14rem * var(--bs)); }
+.board-content[dir='rtl'] .board-part { font-family: var(--b-font); font-size: 0.72em; }
+.board-content[dir='rtl'] .bi .bt { font-family: var(--b-font); font-size: 0.72em; }
+.board-content[dir='rtl'] :is(.board-title, .bi-heading) { line-height: 1.4; }
+.board-content[dir='rtl'] .bq-choice { line-height: 1.5; }
+.board-content[dir='rtl'] .bq-choice:hover:not(:disabled) { transform: translateX(-4px); }
+[dir='rtl'] .bi.write, [dir='rtl'].bi.write { animation-name: write-rtl; }
+[dir='rtl'] :is(.bi-question, .bi-table, .bi-formula).write { animation-name: note-in; }
+[dir='rtl'] .bi-example.write { animation-name: note-in-tilt; }
+@keyframes write-rtl { from { clip-path: inset(-6px -6px -6px 100%); } to { clip-path: inset(-6px -6px -6px -6px); } }
+.lp-cap[dir='rtl'] { padding: 0.05rem 1.05rem 0.05rem 0; border-left: 0; border-right: 2px solid rgba(240, 225, 245, 0.26); }
+:is(.lp-cap, .board-sub, .call-cap)[dir='rtl'] :is(.caption, .said) { line-height: 1.7; }
+/* The word she is on lights up by colour only: a change of weight would break the join between letters. */
+[dir='rtl'] .said { font-weight: inherit !important; }

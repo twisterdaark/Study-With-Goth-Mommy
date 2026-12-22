@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getDictation, inClaude, type Tts, useAgain } from './claude'
 import { GIRLS, type GirlId } from './girls'
+import { isArabic, stageArabic, stageLang } from './lang'
 import { line, type LineKey } from './lines'
 import { clampRate, getSettings, saveSettings, voiceOf } from './settings'
 
@@ -76,6 +77,15 @@ export const companionNow = () => state
 const lip = { lines: [] as string[], line: 0, ms: 0, stamp: 0, start: 0, rate: 1, devText: '', devChar: -1, pos: false }
 /** Letters per second at pace 1 (Claude's voices are close to this). */
 const CPS = 14.5
+/** Arabic writes few of its vowels, so a letter takes longer to say; vowel marks add nothing. */
+const AR_CPS = 11
+const MARKS = /[\u064b-\u0652\u0670\u0640]/g
+/** Letters per second for this text, counting every character in it. */
+function cps(text: string): number {
+  if (!isArabic(text)) return CPS
+  const said = text.replace(MARKS, '').length
+  return said ? (AR_CPS * text.length) / said : AR_CPS
+}
 
 export type MouthShape = 'rest' | 'a' | 'e' | 'o' | 'm'
 /** How open her mouth should be at time `t` (performance.now()), and its shape. */
@@ -83,13 +93,13 @@ export function mouthNow(t = performance.now()): { open: number; shape: MouthSha
   if (!state.speaking) return { open: 0, shape: 'rest' }
   let text = ''
   let idx = 0
-  if (state.voice === 'device' && lip.devChar >= 0) {
+  if (live?.mode === 'device' && lip.devChar >= 0) {
     text = lip.devText
-    idx = lip.devChar + Math.floor(((t - lip.stamp) / 1000) * CPS * lip.rate)
+    idx = lip.devChar + Math.floor(((t - lip.stamp) / 1000) * cps(text) * lip.rate)
   } else {
     text = lip.lines[lip.line] ?? lip.lines[0] ?? ''
     const ms = lip.stamp ? lip.ms + Math.min(400, t - lip.stamp) : t - lip.start
-    idx = Math.floor((ms / 1000) * CPS * lip.rate)
+    idx = Math.floor((ms / 1000) * cps(text) * lip.rate)
   }
   const ch = (text[idx] ?? ' ').toLowerCase()
   // a little natural wobble so long vowels don't freeze
@@ -99,7 +109,12 @@ export function mouthNow(t = performance.now()): { open: number; shape: MouthSha
   if ('ouwq'.includes(ch)) return { open: 0.75 * w, shape: 'o' }
   if ('mbp'.includes(ch)) return { open: 0, shape: 'm' }
   if ('fv'.includes(ch)) return { open: 0.25, shape: 'e' }
-  if (/[a-z0-9]/.test(ch)) return { open: 0.4 * w, shape: 'e' }
+  if ('اأآىةهعحخغ'.includes(ch)) return { open: 0.85 * w, shape: 'a' }
+  if ('يئإ'.includes(ch)) return { open: 0.6 * w, shape: 'e' }
+  if ('وؤ'.includes(ch)) return { open: 0.75 * w, shape: 'o' }
+  if ('مب'.includes(ch)) return { open: 0, shape: 'm' }
+  if (ch === 'ف') return { open: 0.25, shape: 'e' }
+  if (/[a-z0-9\u0620-\u064a]/.test(ch)) return { open: 0.4 * w, shape: 'e' }
   if (ch === ' ') return { open: 0.12, shape: 'rest' }
   return { open: 0, shape: 'rest' }
 }
@@ -121,7 +136,7 @@ function attachTts(t: Tts) {
   tts = t
   t.onState(({ state: st, reason }) => {
     // Speech from the device voice reports through its own events.
-    if (state.voice !== 'claude') return
+    if (state.voice !== 'claude' || live?.mode === 'device') return
     const speaking = st === 'speaking' || st === 'starting'
     set({ speaking, mood: speaking ? (state.mood === 'idle' ? 'speaking' : state.mood) : state.mood === 'speaking' ? 'idle' : state.mood })
     if (!speaking && reason === 'not_granted') deny()
@@ -180,12 +195,21 @@ const FEMALE =
   /female|woman|zira|aria|jenny|sonia|libby|hazel|susan|heera|linda|catherine|natasha|clara|emma|ava\b|michelle|\bana\b|jane|nancy|sara\b|samantha|victoria|karen|moira|tessa|fiona|allison|serena|kate\b|veena|joanna|salli|kimberly|ivy|kendra|\bamy\b|olivia|elsa|maisie|abbi|bella|hollie|mia\b|google us english/i
 const MALE =
   /\bmale\b|david|mark\b|george|\bguy\b|ryan|christopher|eric\b|roger|steffan|brian|andrew|daniel|\balex\b|fred\b|\btom\b|james|william|liam|thomas|oliver|arthur|aaron|gordon|rishi|reed|ralph|albert|junior|bruce|\blee\b|ravi|sean|connor|mitchell|prabhat|matthew|justin|joey|kevin|russell|\bmale voice/i
-let devVoice: SpeechSynthesisVoice | null = null
-let devFor: GirlId | null = null
+/** Arabic voices that are female, by the names Microsoft, Apple and Google give them. */
+const FEMALE_AR = /female|salma|hoda|zariyah|fatima|laila|layla|amina|\brana\b|sana\b|noura|iman\b|mouna|aysha|\bamal\b|amany|reem|maryam|mariam|\bmiral\b|سلمى|هدى|زارية|فاطمة|ليلى|أمينة|رنا|سناء|نورا|إيمان|منى|عائشة|أمل|أماني|ريم|مريم/i
+const MALE_AR = /\bmale\b|naayf|shakir|hamed|maged|majed|tarik|hamdan|\bali\b|ismael|bassel|taim|fahed|rami|omar|abdullah|moaz|laith|hedi|saleh|شاكر|حامد|ماجد|نايف/i
+type Tongue = 'en' | 'ar'
+const tongueOf = (text: string): Tongue => (isArabic(text) ? 'ar' : 'en')
+const inTongue = (v: SpeechSynthesisVoice, t: Tongue) => v.lang.toLowerCase().startsWith(t)
+let devVoice: Record<Tongue, SpeechSynthesisVoice | null> = { en: null, ar: null }
+let devFor: Record<Tongue, GirlId | null> = { en: null, ar: null }
 const allVoices = () => (typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices())
-function femaleVoices(): SpeechSynthesisVoice[] {
-  return allVoices().filter((v) => v.lang.toLowerCase().startsWith('en') && FEMALE.test(v.name) && !MALE.test(v.name))
+function femaleVoices(t: Tongue = 'en'): SpeechSynthesisVoice[] {
+  if (t === 'ar') return allVoices().filter((v) => inTongue(v, 'ar') && FEMALE_AR.test(v.name) && !MALE_AR.test(v.name))
+  return allVoices().filter((v) => inTongue(v, 'en') && FEMALE.test(v.name) && !MALE.test(v.name))
 }
+/** The device has a female Arabic voice of its own. */
+export const hasArabicDeviceVoice = () => femaleVoices('ar').length > 0
 /** The device's English voices that aren't known to be male, for picking by hand. */
 export function deviceVoiceChoices(): { name: string; lang: string; female: boolean }[] {
   return allVoices()
@@ -196,9 +220,14 @@ export function deviceVoiceChoices(): { name: string; lang: string; female: bool
 /** What the device offers, for the sound check in Settings. */
 export function deviceVoiceReport() {
   const all = allVoices()
-  return { total: all.length, english: all.filter((v) => v.lang.toLowerCase().startsWith('en')).length, female: femaleVoices().length, chosen: devVoice?.name ?? '' }
+  return { total: all.length, english: all.filter((v) => v.lang.toLowerCase().startsWith('en')).length, female: femaleVoices().length, arabic: femaleVoices('ar').length, chosen: devVoice.en?.name ?? '' }
 }
-function pickDeviceVoice(girl: GirlId): SpeechSynthesisVoice | null {
+function pickDeviceVoice(girl: GirlId, tongue: Tongue): SpeechSynthesisVoice | null {
+  if (tongue === 'ar') {
+    // Egyptian first, and the natural (online) voices before the old ones.
+    const score = (v: SpeechSynthesisVoice) => Number(/^ar[-_]eg/i.test(v.lang)) * 2 + Number(/natural|online|neural/i.test(v.name)) * 3
+    return femaleVoices('ar').sort((a, b) => score(b) - score(a))[0] ?? null
+  }
   const own = getSettings().deviceVoiceName
   if (own) {
     const v = allVoices().find((x) => x.name === own)
@@ -216,9 +245,9 @@ function pickDeviceVoice(girl: GirlId): SpeechSynthesisVoice | null {
   return natural[0] ?? vs[0]
 }
 /** The device voice for the current girl, chosen once and then kept, so it never changes mid-session. */
-async function deviceVoiceFor(girl: GirlId): Promise<SpeechSynthesisVoice | null> {
-  if (devVoice && devFor === girl) return devVoice
-  let v = pickDeviceVoice(girl)
+async function deviceVoiceFor(girl: GirlId, tongue: Tongue): Promise<SpeechSynthesisVoice | null> {
+  if (devVoice[tongue] && devFor[tongue] === girl) return devVoice[tongue]
+  let v = pickDeviceVoice(girl, tongue)
   if (!v && typeof speechSynthesis !== 'undefined') {
     // The list of voices often arrives a moment after the page loads.
     await new Promise<void>((res) => {
@@ -229,18 +258,18 @@ async function deviceVoiceFor(girl: GirlId): Promise<SpeechSynthesisVoice | null
       speechSynthesis.addEventListener?.('voiceschanged', done)
       setTimeout(done, 1500)
     })
-    v = pickDeviceVoice(girl)
+    v = pickDeviceVoice(girl, tongue)
   }
-  devVoice = v
-  devFor = girl
-  if (!v) set({ voiceNote: "This device has no female English voice to fall back on, so she'll stay quiet here." })
+  devVoice[tongue] = v
+  devFor[tongue] = girl
+  if (!v) set({ voiceNote: `This device has no female ${tongue === 'ar' ? 'Arabic' : 'English'} voice to fall back on, so she'll stay quiet here.` })
   return v
 }
 /** Use a device voice you picked yourself ('' to let her pick). */
 export function chooseDeviceVoice(name: string) {
   saveSettings({ deviceVoiceName: name })
-  devVoice = null
-  devFor = null
+  devVoice = { en: null, ar: null }
+  devFor = { en: null, ar: null }
 }
 /** Turn the device-voice fallback on or off (only used when Claude's voice isn't offered). */
 export function setDeviceVoice(on: boolean) {
@@ -258,9 +287,10 @@ function stopAll() {
 
 /** Markdown and LaTeX read badly aloud: keep the words. */
 export function speakable(md: string): string {
+  const ar = isArabic(md)
   return md
-    .replace(/```[\s\S]*?```/g, ' (see the code on screen) ')
-    .replace(/\$\$[\s\S]*?\$\$/g, ' (see the formula on screen) ')
+    .replace(/```[\s\S]*?```/g, ar ? ' (الكود مكتوب على الشاشة) ' : ' (see the code on screen) ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ar ? ' (المعادلة مكتوبة على الشاشة) ' : ' (see the formula on screen) ')
     .replace(/\$([^$\n]+)\$/g, (_, m: string) => m.replace(/\\[a-z]+/gi, ' ').replace(/[{}^_]/g, ' '))
     .replace(/^\s*\|.*\|\s*$/gm, '')
     .replace(/!\[[^\]]*]\([^)]*\)/g, '')
@@ -281,13 +311,14 @@ export function toLines(text: string, max = 450): string[] {
   for (const para of text.split(/\n\s*\n/)) {
     const p = para.replace(/\s+/g, ' ').trim()
     if (!p) continue
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["”’)\]]*|$)\s*/g) ?? [p]
+    const sentences = p.match(/[^.!?؟۔]+(?:[.!?؟۔]+["”’»)\]]*|$)\s*/g) ?? [p]
     let cur = ''
     for (let sen of sentences) {
       sen = sen.trim()
       while (sen.length > max) {
-        const cut = sen.lastIndexOf(', ', max)
-        const at = cut > 120 ? cut + 1 : max
+        const cut = Math.max(...[', ', '، ', '؛ ', '; '].map((c) => sen.lastIndexOf(c, max)))
+        const gap = sen.lastIndexOf(' ', max)
+        const at = cut > 120 ? cut + 1 : gap > 120 ? gap : max
         if (cur) out.push(cur), (cur = '')
         out.push(sen.slice(0, at).trim())
         sen = sen.slice(at).trim()
@@ -389,7 +420,7 @@ function rateNow() {
 }
 /** How long a line takes at speaking pace, for silent playback. */
 export function lineMs(text: string, rate = rateNow()) {
-  return Math.max(1400, (text.length / (CPS * rate)) * 1000 + 350)
+  return Math.max(1400, (text.length / (cps(text) * rate)) * 1000 + 350)
 }
 
 /**
@@ -402,7 +433,8 @@ export function readingProgress(t = performance.now()): { id: string; index: num
   const l = live.lines[live.index]
   if (!l) return null
   const mode = live.mode
-  const at = (ms: number) => Math.floor((ms / 1000) * CPS * rateNow())
+  const speed = cps(l.text)
+  const at = (ms: number) => Math.floor((ms / 1000) * speed * rateNow())
   if (mode === 'claude') {
     // Only count what has actually played: with position reports, wait for the first one; without them, run from
     // the moment the line's audio started.
@@ -413,7 +445,7 @@ export function readingProgress(t = performance.now()): { id: string; index: num
   }
   if (mode === 'device') {
     if (lip.devChar < 0) return { id: l.id, index: live.index, chars: 0, heard: false, mode }
-    return { id: l.id, index: live.index, chars: lip.devChar + Math.floor(((t - lip.stamp) / 1000) * CPS * lip.rate), heard: true, mode }
+    return { id: l.id, index: live.index, chars: lip.devChar + Math.floor(((t - lip.stamp) / 1000) * speed * lip.rate), heard: true, mode }
   }
   let ms = live.heard
   if (!live.paused) ms += t - live.lineStart
@@ -477,7 +509,7 @@ async function playClaude(r: Live, from: number, my: number) {
   }
   enterLine(r, from)
   try {
-    await tts!.speak(rest.map((l) => ({ text: l.text, voice, rate: clampRate(s.rate), language: 'en', id: l.id })))
+    await tts!.speak(rest.map((l) => ({ text: l.text, voice, rate: clampRate(s.rate), language: tongueOf(l.text) === 'ar' ? (stageLang() === 'arz' ? 'ar-EG' : 'ar') : 'en', id: l.id })))
     if (my === gen) endReading(r, 'done')
   } catch (e) {
     if (my !== gen) return
@@ -505,18 +537,22 @@ let claudeLine: ((n: number) => void) | null = null
 
 async function playDevice(r: Live, from: number, my: number) {
   r.mode = 'device'
-  locked = 'device'
+  if (state.voice !== 'claude') locked = 'device'
   tts?.stop().catch(() => {})
   const s = getSettings()
-  const voice = await deviceVoiceFor(s.girl)
+  const tongues = [...new Set(r.lines.map((l) => tongueOf(l.text)))]
+  const voices: Partial<Record<Tongue, SpeechSynthesisVoice | null>> = {}
+  for (const t of tongues) voices[t] = await deviceVoiceFor(s.girl, t)
   if (my !== gen) return
-  if (!voice) return playSilent(r, from, my)
+  // A language this device has no female voice for: the captions carry the whole reading.
+  if (tongues.some((t) => !voices[t])) return playSilent(r, from, my)
   speechSynthesis.cancel()
   const next = (i: number) => {
     if (my !== gen) return
     if (i >= r.lines.length) return endReading(r, 'done')
     const text = r.lines[i].text
     const u = new SpeechSynthesisUtterance(text)
+    const voice = voices[tongueOf(text)]!
     u.voice = voice
     u.lang = voice.lang
     u.pitch = GIRLS[s.girl].pitch
@@ -576,7 +612,10 @@ export function read(
     if (audible && !locked && (state.voice === 'loading' || retrying)) await Promise.race([settled, new Promise((res) => setTimeout(res, 1200))])
     if (my !== gen) return
     if (!lines.length) return endReading(r, 'done')
-    if (audible && state.voice === 'claude' && tts) void playClaude(r, 0, my)
+    // Arabic can be read by the device's own Arabic voice, if you prefer how it sounds.
+    const ownArabic = getSettings().arabicVoice === 'device' && lines.some((l) => isArabic(l.text)) && hasArabicDeviceVoice()
+    if (audible && state.voice === 'claude' && tts && ownArabic) void playDevice(r, 0, my)
+    else if (audible && state.voice === 'claude' && tts) void playClaude(r, 0, my)
     else if (audible && state.voice === 'device') void playDevice(r, 0, my)
     else playSilent(r, 0, my)
   })()
@@ -670,6 +709,14 @@ export interface Mic {
   toggle: () => void
 }
 
+let arabicMic = true
+/** What the microphone should listen for: Arabic in an Arabic course, else your browser's own language. */
+export const micLanguage = (): string | undefined => (stageArabic() && arabicMic ? 'ar' : undefined)
+/** Dictation turned Arabic down here: later starts use the browser's language. */
+export const noArabicMic = () => {
+  arabicMic = false
+}
+
 /** Dictation: `onFinal` gets each settled phrase to append to the text box. */
 export function useMic(onFinal: (text: string) => void): Mic {
   const [d, setD] = useState<Awaited<ReturnType<typeof getDictation>>>(null)
@@ -704,8 +751,13 @@ export function useMic(onFinal: (text: string) => void): Mic {
     }
     stopSpeaking()
     // start() must run straight from the click
-    d.start().catch((e: { code?: string }) => {
+    const language = micLanguage()
+    d.start(language ? { language } : undefined).catch((e: { code?: string }) => {
       if (e?.code === 'not_granted') setDenied(true)
+      if (e?.code === 'unavailable' && language) {
+        noArabicMic()
+        set({ emote: { text: 'I can’t take dictation in Arabic here. Tap the mic again to use your browser’s language, or type.', at: Date.now() } })
+      }
     })
   }
   return { available: !!d && !denied, listening, partial, toggle }

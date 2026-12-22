@@ -1,0 +1,14 @@
+.lang-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.8rem; }
+.lang-k { font-size: 0.92rem; color: #e3d6ec; }
+.lang-opts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+button.lang-opt { padding: 0.34rem 0.85rem; border-radius: 999px; font-size: 0.92rem; font-weight: 500; line-height: 1.5; color: #ddd0e6; background: rgba(20, 12, 27, 0.78); border: 1px solid var(--line); box-shadow: none; }
+button.lang-opt:hover:not(:disabled) { filter: none; color: #fff; border-color: var(--accent-deep); background: rgba(50, 26, 62, 0.88); }
+button.lang-opt.on { color: #fff; border-color: rgba(240, 182, 200, 0.55); background: linear-gradient(180deg, rgba(150, 38, 78, 0.75), rgba(92, 24, 54, 0.8)); }
+.course-lang { display: flex; flex-direction: column; gap: 0.35rem; }
+.lang-note { margin: 0; }
+.lang-select { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; padding: 0 0.55rem; height: 32px; border-radius: 10px; color: var(--muted); border: 1px solid rgba(240, 225, 245, 0.12); }
+.lang-select:hover, .lang-select:focus-within { color: #fff; border-color: rgba(240, 182, 200, 0.4); }
+.lang-select svg { flex: none; }
+.lang-select select { width: auto; min-width: 0; max-width: 8.6rem; padding: 0; border: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; font-size: 0.84rem; text-overflow: ellipsis; }
+.lang-select select option { background: #1a1121; color: var(--text); }
+.nm-lang { display: flex; justify-content: flex-start; }
