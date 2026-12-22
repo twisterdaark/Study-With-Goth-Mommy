@@ -119,7 +119,7 @@ export async function pdfToText(buf: ArrayBuffer): Promise<{ text: string; pages
 }
 
 /** Renders the first pages of a scanned PDF as JPEG photos, for PDFs with no text layer. */
-async function pdfToImages(buf: ArrayBuffer, maxPages = 20): Promise<Blob[]> {
+export async function pdfToImages(buf: ArrayBuffer, maxPages = 20): Promise<Blob[]> {
   const doc = await loadPdf(buf)
   const blobs: Blob[] = []
   for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {

@@ -209,7 +209,7 @@ export function Preparing({
 }: {
   job: Job
   title: string
-  what: 'lesson' | 'summary' | 'unit'
+  what: 'lesson' | 'summary' | 'unit' | 'solve'
   /** Where the back button goes: the quiz you came from, else the course. */
   back: { name: string; to: string }
   onRetry: () => void
@@ -218,13 +218,16 @@ export function Preparing({
 }) {
   const s = useSettings()
   const wide = useMedia('(min-width: 900px)')
-  const doing = what === 'lesson' ? `is preparing “${title}”` : what === 'unit' ? `is summing up the unit “${title}”` : `is summing up “${title}”`
+  const doing =
+    what === 'lesson' ? `is preparing “${title}”` : what === 'unit' ? `is summing up the unit “${title}”` : what === 'solve' ? `is working out “${title}”` : `is summing up “${title}”`
   const how =
     what === 'lesson'
       ? 'Reading your materials and planning the parts, diagrams and examples…'
       : what === 'unit'
         ? 'Picking out the key ideas of every lesson in this unit…'
-        : 'Picking out the key ideas, about two minutes’ worth…'
+        : what === 'solve'
+          ? 'Reading the problem and working it out line by line…'
+          : 'Picking out the key ideas, about two minutes’ worth…'
   return (
     <div className={`lesson-stage prep ${wide ? 'wide' : 'narrow'} board-${usableBoard(s.boardStyle)} ${modeSwitch || what === 'unit' ? 'has-mode' : ''}`}>
       <header className="lp-top">
@@ -268,7 +271,7 @@ export function Preparing({
                 )}
                 {!job.busy && (
                   <button onClick={onRetry} className="small">
-                    {what === 'lesson' ? 'Make this lesson' : 'Make the summary'}
+                    {what === 'lesson' ? 'Make this lesson' : what === 'solve' ? 'Solve it' : 'Make the summary'}
                   </button>
                 )}
               </>

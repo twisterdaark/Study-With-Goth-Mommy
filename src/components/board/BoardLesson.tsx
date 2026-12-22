@@ -81,6 +81,7 @@ export function BoardLesson({
   modeSwitch,
   prepareNext,
   doneExtra,
+  backTo,
 }: {
   data: CourseData
   /** What she teaches: a full lesson, a lesson's quick summary or a unit's summary. */
@@ -97,6 +98,8 @@ export function BoardLesson({
   prepareNext?: () => Promise<void>
   /** More buttons on the "done" card. */
   doneExtra?: ReactNode
+  /** Where the back pill goes, when not the course (or the quiz you came from). */
+  backTo?: { name: string; to: string }
 }) {
   const s = useSettings()
   const me = nameOf(s)
@@ -109,7 +112,8 @@ export function BoardLesson({
     [track.board, track.id, track.kind, data.questions],
   )
   const summary = track.kind !== 'full'
-  const what = track.kind === 'unit' ? 'Unit summary' : track.kind === 'quick' ? 'Summary' : 'Lesson'
+  const solving = track.kind === 'solve'
+  const what = track.kind === 'unit' ? 'Unit summary' : track.kind === 'quick' ? 'Summary' : solving ? 'Solution' : 'Lesson'
   // "Quiz me on this": the lesson (full or summary) or the whole unit.
   const quizScope = useMemo<QuizScope | null>(() => {
     if (track.kind === 'unit') {
@@ -120,8 +124,10 @@ export function BoardLesson({
     return lesson ? { kind: 'lesson', lesson } : null
   }, [track.kind, track.id, data.units, data.lessons])
   // Back to the quiz you came from ("Learn this"), else to the course.
-  const back = useLessonBack(data, track.kind === 'unit' ? undefined : track.id)
-  const askedAbout = track.kind === 'unit' ? `${track.title} (unit summary)` : track.kind === 'quick' ? `${track.title} (quick summary)` : track.title
+  const tripBack = useLessonBack(data, track.kind === 'unit' || solving ? undefined : track.id)
+  const back = backTo ?? tripBack
+  const askedAbout =
+    track.kind === 'unit' ? `${track.title} (unit summary)` : track.kind === 'quick' ? `${track.title} (quick summary)` : solving ? `${track.title} (a problem you're solving for me)` : track.title
 
   const start = useMemo<Pos>(() => {
     const at = track.at
@@ -624,6 +630,8 @@ export function BoardLesson({
           {fresh
             ? track.kind === 'unit'
               ? `${me} is ready to sum up “${track.title}” for you`
+              : solving
+              ? `${me} is ready to solve “${track.title}” with you`
               : `${me} is ready to ${summary ? 'sum up' : 'teach you'} “${track.title}”`
             : `Pick up at part ${pos.part + 1}: ${part?.title}`}
         </p>
@@ -1134,11 +1142,11 @@ function Menu({
         )}
         {!track.doneAt ? (
           <button className="secondary small" onClick={() => void setTrackDone(track, true)}>
-            ✓ {track.kind === 'full' ? 'Mark as studied' : 'Mark summary as done'}
+            ✓ {track.kind === 'full' ? 'Mark as studied' : track.kind === 'solve' ? 'Mark as done' : 'Mark summary as done'}
           </button>
         ) : (
           <button className="ghost small" onClick={() => void setTrackDone(track, false)}>
-            {track.kind === 'full' ? 'Studied' : 'Summary done'} ✓ (undo)
+            {track.kind === 'full' ? 'Studied' : track.kind === 'solve' ? 'Done' : 'Summary done'} ✓ (undo)
           </button>
         )}
         <PracticeButton data={data} scope={quizScope} className="secondary small" />
@@ -1169,8 +1177,8 @@ function Menu({
         </div>
       )}
       <div className="row wrap menu-foot">
-        <ConfirmButton className="ghost small" ask={track.kind === 'full' ? 'Make this board lesson again from scratch?' : 'Make this summary again from scratch?'} onConfirm={onRedo}>
-          ↺ Redo this {track.kind === 'full' ? 'lesson' : 'summary'}
+        <ConfirmButton className="ghost small" ask={track.kind === 'full' ? 'Make this board lesson again from scratch?' : track.kind === 'solve' ? 'Solve this problem again from scratch?' : 'Make this summary again from scratch?'} onConfirm={onRedo}>
+          ↺ {track.kind === 'solve' ? 'Solve it again' : `Redo this ${track.kind === 'full' ? 'lesson' : 'summary'}`}
         </ConfirmButton>
       </div>
     </Popover>

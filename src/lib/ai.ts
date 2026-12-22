@@ -99,6 +99,11 @@ export interface RunOptions {
   signal?: AbortSignal
 }
 
+/** RunOptions, plus the student's own photos for this task (a problem to solve), sent after the materials. */
+export interface TaskOptions extends RunOptions {
+  images?: Blob[]
+}
+
 function friendly(err: unknown): Error {
   if (err instanceof AIError) return err
   if (err instanceof Anthropic.APIUserAbortError) return new AIError('Stopped.')
@@ -186,11 +191,11 @@ function claudeError(e: unknown): Error {
   }
 }
 
-async function imageBlobs(images: Material[]): Promise<{ blobs: Blob[]; skipped: number }> {
+async function imageBlobs(images: Material[], reserve = 0): Promise<{ blobs: Blob[]; skipped: number }> {
   const sample = await getSample()
   const lim = await sample?.limits().catch(() => null)
   if (!lim?.images || !images.length) return { blobs: [], skipped: images.length }
-  const take = images.slice(0, lim.images.maxCount)
+  const take = images.slice(0, Math.max(0, lim.images.maxCount - reserve))
   return { blobs: take.map((m) => base64ToBlob(m.data, m.mediaType)), skipped: images.length - take.length }
 }
 
@@ -206,15 +211,21 @@ async function runClaudeJSON<S extends z.ZodType>(
   course: CourseTopic,
   materials: Material[],
   task: string,
-  opts: RunOptions = {},
+  opts: TaskOptions = {},
 ): Promise<z.infer<S>> {
   const sample = await getSample()
   if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
   const { text, images } = sourceText(course, materials)
-  const { blobs, skipped } = await imageBlobs(images)
+  const own = opts.images ?? []
+  const { blobs, skipped } = await imageBlobs(images, own.length)
   const photoNote = blobs.length
     ? `\n${blobs.length} photo(s) of course material are attached as images; treat them as part of the materials.${skipped ? ` (${skipped} more could not be attached this time.)` : ''}`
     : ''
+  if (own.length) {
+    const lim = await sample.limits().catch(() => null)
+    if (!lim?.images) throw new AIError('Photos can’t be sent from here. Type the problem in instead.')
+  }
+  const all = [...blobs, ...own]
   const prompt = `${systemPrompt(isTopicOnly(materials))}
 
 ${text}${photoNote}
@@ -229,7 +240,7 @@ ${JSON.stringify(z.toJSONSchema(schema))}`
       modelTier,
       cache: false,
       signal: opts.signal,
-      images: blobs.length ? blobs : undefined,
+      images: all.length ? all : undefined,
       onText: (u) => opts.onProgress?.(u.text.length),
     })
     const parsed = schema.safeParse(value)
@@ -277,10 +288,17 @@ export async function runStructured<S extends z.ZodType>(
   course: CourseTopic,
   materials: Material[],
   task: string,
-  opts: RunOptions = {},
+  opts: TaskOptions = {},
 ): Promise<z.infer<S>> {
   if (inClaude) return runClaudeJSON(schema, course, materials, task, opts)
-  return runApi(schema, [...materialBlocks(materials, course), { type: 'text', text: task }], opts, isTopicOnly(materials))
+  const own = await Promise.all((opts.images ?? []).map(imageBlock))
+  return runApi(schema, [...materialBlocks(materials, course), ...own, { type: 'text', text: task }], opts, isTopicOnly(materials))
+}
+
+/** A photo as an image block for the API. */
+async function imageBlock(b: Blob): Promise<BetaContentBlockParam> {
+  const media = (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(b.type) ? b.type : 'image/jpeg') as 'image/jpeg'
+  return { type: 'image', source: { type: 'base64', media_type: media, data: await blobToBase64(b) } }
 }
 
 /** One streamed API request whose reply must match `schema`. */

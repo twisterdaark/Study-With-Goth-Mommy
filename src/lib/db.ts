@@ -5,6 +5,7 @@ import type { SrsState } from './srs'
 import type { ExamFormat } from './examFormat'
 import type { ExamFocus } from './examFocus'
 import type { TeachTry } from './teachback'
+import type { SolvedProblem } from './solve'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -45,6 +46,8 @@ export interface Course {
   /** How much each unit is likely to count on the exam, ranked by Claude on request (lib/examFocus.ts); the exam plan
    *  orders its work by it. */
   examFocus?: ExamFocus | null
+  /** Problems she solved on the board from your photos or typed questions, newest first (lib/solve.ts). */
+  solved?: SolvedProblem[]
 }
 
 /** One symbol in a formula: `symbol` is LaTeX (no $). */

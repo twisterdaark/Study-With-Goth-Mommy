@@ -7,6 +7,7 @@ import { db, type KeyTerm, type Lesson, type MyNote, touchCourse, type Unit } fr
 import type { Board, BoardItem } from './schemas'
 import type { LessonMode } from './settings'
 import type { CourseData } from '../pages/CourseLayout'
+import { updateSolved } from './solve'
 
 export interface SummaryLimits {
   /** Parts at most. */
@@ -151,11 +152,13 @@ export function recapFor(data: CourseData, unit: Unit, opts: RunOptions): Promis
 
 // ---------- what the player teaches ----------
 
-/** Something the lesson player teaches: a full lesson, a lesson's summary or a unit's summary. */
+/** Something the lesson player teaches: a full lesson, a lesson's summary, a unit's summary or a problem she solves. */
 export interface Track {
-  kind: 'full' | 'quick' | 'unit'
-  /** The lesson's id (full and quick) or the unit's. */
+  kind: 'full' | 'quick' | 'unit' | 'solve'
+  /** The lesson's id (full and quick), the unit's, or the solved problem's. */
   id: string
+  /** The course a solved problem is kept on (solve only). */
+  course?: string
   title: string
   board: Board
   /** Where you got to. */
@@ -197,6 +200,7 @@ export function unitTrack(u: Unit, lessons: Lesson[]): Track | null {
 
 /** Saves where you are (null: back to the start). Moving on in a lesson or its summary counts as being in it. */
 export function saveTrackAt(t: Track, p: { part: number; step: number } | null) {
+  if (t.kind === 'solve') return updateSolved(t.course ?? '', t.id, { place: p })
   if (t.kind === 'unit') return db.units.update(t.id, { recapAt: p })
   const at = t.kind === 'full' ? { boardAt: p } : { quickAt: p }
   return db.lessons.update(t.id, p ? { ...at, openedAt: Date.now() } : at)
@@ -204,6 +208,7 @@ export function saveTrackAt(t: Track, p: { part: number; step: number } | null) 
 
 export function saveTrackNotes(t: Track, notes: MyNote[]) {
   const kept = notes.filter((x) => x.text.trim())
+  if (t.kind === 'solve') return updateSolved(t.course ?? '', t.id, { notes: kept })
   if (t.kind === 'unit') return db.units.update(t.id, { recapNotes: kept })
   return db.lessons.update(t.id, t.kind === 'full' ? { myNotes: kept } : { quickNotes: kept })
 }
@@ -211,6 +216,7 @@ export function saveTrackNotes(t: Track, notes: MyNote[]) {
 /** Taught to the end: the full lesson is done; a summary is marked as summarised (the full lesson is not done). */
 export function finishTrack(t: Track) {
   const when = t.doneAt ?? Date.now()
+  if (t.kind === 'solve') return updateSolved(t.course ?? '', t.id, { doneAt: when, place: null })
   if (t.kind === 'unit') return db.units.update(t.id, { recapDoneAt: when, recapAt: null })
   if (t.kind === 'quick') return db.lessons.update(t.id, { quickDoneAt: when, quickAt: null })
   return db.lessons.update(t.id, { completedAt: when, boardAt: null })
@@ -219,6 +225,7 @@ export function finishTrack(t: Track) {
 /** Ticks it off (or not) by hand. */
 export function setTrackDone(t: Track, done: boolean) {
   const when = done ? Date.now() : null
+  if (t.kind === 'solve') return updateSolved(t.course ?? '', t.id, { doneAt: when })
   if (t.kind === 'unit') return db.units.update(t.id, { recapDoneAt: when })
   return db.lessons.update(t.id, t.kind === 'quick' ? { quickDoneAt: when } : { completedAt: when })
 }
