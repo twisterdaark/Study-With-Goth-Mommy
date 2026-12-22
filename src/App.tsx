@@ -33,6 +33,8 @@ import { Relationship } from './pages/Relationship'
 import { CoursePlan, PlanPage } from './pages/Plan'
 import { PlanMistakes, PlanQuiz } from './pages/PlanGo'
 import { ReviewPage } from './pages/Review'
+import { FOCUS_PATH, FocusPage } from './pages/Focus'
+import { FocusPill } from './components/FocusPill'
 
 /** "You & her" in the top bar: her heart (your level on it), one tap to the relationship page. */
 function HerNavLink() {
@@ -85,7 +87,8 @@ function Shell() {
   const teaching = isLessonPath(loc.pathname)
   // The board lesson player owns the whole screen: no top bar (its own bar has a back pill).
   const player = isPlayer(loc.pathname, loc.search)
-  const solo = home || teaching
+  // The focus page shows her beside the timer itself.
+  const solo = home || teaching || loc.pathname === FOCUS_PATH
   const wide = useMedia('(min-width: 1080px)')
   useEffect(installOnce, [])
   useEffect(() => {
@@ -128,6 +131,7 @@ function Shell() {
             <Route path={HER_PATH} element={<Relationship />} />
             <Route path="/plan" element={<PlanPage />} />
             <Route path="/review" element={<ReviewPage />} />
+            <Route path={FOCUS_PATH} element={<FocusPage />} />
             <Route path="/c/:courseId" element={<CourseLayout />}>
               <Route index element={<Overview />} />
               <Route path="materials" element={<Materials />} />
@@ -163,6 +167,7 @@ function Shell() {
       </div>
       {!solo && !wide && <Dock />}
       <ResumePill />
+      <FocusPill />
       <RewardMoments />
     </div>
   )

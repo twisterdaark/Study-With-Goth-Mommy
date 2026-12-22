@@ -1,0 +1,153 @@
+/* Focus sessions (/focus): setup, the ring timer, her beside it. */
+.focus-page { max-width: 1180px; }
+
+/* ---------- her ---------- */
+.fc-her { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; min-width: 0; }
+.fc-her-fig { position: relative; width: 100%; }
+.fc-her-fig::before { content: ''; position: absolute; inset: 8% 10% 10%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(194, 59, 99, 0.28), transparent); filter: blur(10px); transition: opacity 1s; }
+.fc-her.quiet .fc-her-fig::before { opacity: 0.45; }
+.fc-rig.rig, .fc-rig.rig-fallback { position: relative; display: block; width: 100%; height: auto; cursor: pointer; filter: drop-shadow(0 20px 34px rgba(0, 0, 0, 0.55)); }
+.fc-her.full .fc-rig.rig, .fc-her.full .fc-rig.rig-fallback { -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent 99%); mask-image: linear-gradient(180deg, #000 80%, transparent 99%); }
+.fc-her-say { width: 100%; max-width: 380px; }
+.fc-her-say .say { font-size: 0.95rem; }
+.fc-her-say .say-in { max-height: 120px; }
+.say.fc-tail-left::before { content: ''; position: absolute; left: -8px; top: 22px; width: 14px; height: 14px; transform: rotate(45deg); background: rgb(40, 24, 51);
+  border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+/* ---------- before you start ---------- */
+.fc-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.fc-setup-main { max-width: 680px; width: 100%; margin: 0 auto; }
+.fc-h1 { margin-bottom: 0.1em; }
+.fc-lead { margin: 0; }
+.fc-h2 { font-size: 1.3rem; margin: 0; }
+.fc-card { gap: 0.75rem; }
+.fc-note { margin: 0; }
+.fc-rhythms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.fc-rhythm { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0.1rem; text-align: left; padding: 0.6rem 0.75rem; border-radius: 14px; min-width: 0;
+  background: rgba(20, 12, 26, 0.8); border: 1px solid var(--line); color: var(--text); box-shadow: none; font-weight: 500; }
+.fc-rhythm strong { font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.04em; font-weight: 600; white-space: nowrap; }
+.fc-rhythm small { font-size: 0.76rem; color: var(--muted); line-height: 1.3; }
+.fc-rhythm.on { border-color: var(--rose); background: linear-gradient(180deg, rgba(120, 36, 72, 0.55), rgba(50, 18, 40, 0.75)); box-shadow: 0 0 18px rgba(194, 59, 99, 0.3); }
+.fc-rhythm.on small { color: #e9d3e2; }
+.fc-custom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; animation: rise 0.35s var(--out) both; }
+.fc-min { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.fc-min-in { display: flex; align-items: center; gap: 0.35rem; }
+.fc-min-in input { padding: 0.45rem 0.6rem; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.fc-min-in small { flex: none; }
+.fc-tasks { display: flex; flex-direction: column; gap: 0.4rem; }
+.fc-task { display: flex; align-items: center; justify-content: flex-start; gap: 0.65rem; text-align: left; width: 100%; padding: 0.5rem 0.75rem; border-radius: 12px; min-width: 0;
+  background: rgba(20, 12, 26, 0.8); border: 1px solid var(--line); color: var(--text); box-shadow: none; font-weight: 500; }
+.fc-task.on { border-color: var(--rose); background: linear-gradient(180deg, rgba(120, 36, 72, 0.5), rgba(50, 18, 40, 0.7)); }
+.fc-task-tick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); font-size: 0.8rem; color: #fff; }
+.fc-task.on .fc-task-tick { background: var(--wine); border-color: var(--rose); }
+.fc-task-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.fc-task-text small { color: var(--muted); font-size: 0.78rem; }
+.fc-noises { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.fc-noise { padding: 0.32rem 0.7rem; font-size: 0.86rem; border-radius: 999px; background: rgba(20, 12, 26, 0.8); border: 1px solid var(--line); color: var(--text); box-shadow: none; font-weight: 500; }
+.fc-noise.on { border-color: var(--rose); background: linear-gradient(180deg, rgba(120, 36, 72, 0.55), rgba(50, 18, 40, 0.75)); }
+.fc-go { align-self: stretch; padding: 0.9rem 1.2rem; font-size: 1.12rem; border-radius: 16px; }
+.fc-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.fc-summary .ghost { flex: none; }
+
+/* ---------- numbers ---------- */
+.fc-stats { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.fc-stat { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 0.55rem 0.85rem; border-radius: 14px; line-height: 1.25;
+  background: rgba(24, 12, 28, 0.72); border: 1px solid var(--line-soft); backdrop-filter: blur(10px); }
+.fc-stat strong { font-family: var(--serif); font-size: 1.35rem; font-weight: 600; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fc-stat small { font-size: 0.78rem; color: var(--muted); }
+.fc-flame { margin-right: 0.25rem; font-size: 0.95em; }
+.fc-stats.compact .fc-stat { padding: 0.4rem 0.7rem; align-items: center; text-align: center; }
+.fc-stats.compact .fc-stat strong { font-size: 1.15rem; }
+
+/* ---------- the session ---------- */
+.fc-session { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+.fc-main { display: flex; flex-direction: column; align-items: center; gap: 0.9rem; min-width: 0; }
+.fc-top { display: flex; align-items: center; justify-content: center; gap: 0.9rem; flex-wrap: wrap; }
+.fc-dots { display: flex; gap: 6px; }
+.fc-dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(240, 182, 200, 0.5); transition: background 0.4s, box-shadow 0.4s; }
+.fc-dots i.done { background: var(--rose); border-color: var(--rose); }
+.fc-dots i.now { border-color: var(--rose); box-shadow: 0 0 10px rgba(240, 182, 200, 0.7); animation: fc-pulse 2.4s ease-in-out infinite; }
+.fc-working { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; padding: 0.35rem 0.4rem 0.35rem 0.9rem; border-radius: 999px;
+  background: rgba(24, 12, 28, 0.78); border: 1px solid var(--line-soft); backdrop-filter: blur(10px); }
+.fc-working-k { flex: none; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rose); }
+.fc-working-t { min-width: 0; font-weight: 600; }
+.fc-working .btn { flex: none; border-radius: 999px; }
+
+.fc-ring { --left: 1; position: relative; width: min(82vw, 360px); aspect-ratio: 1; display: grid; place-items: center; animation: fc-ring-in 0.7s var(--spring) both; }
+.fc-ring::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(30, 14, 34, 0.92), rgba(16, 8, 20, 0.86) 80%, transparent);
+  box-shadow: 0 0 60px rgba(194, 59, 99, 0.22), inset 0 0 30px rgba(0, 0, 0, 0.6); animation: fc-breathe 6s ease-in-out infinite; }
+.fc-ring.ph-short::before { box-shadow: 0 0 60px rgba(95, 185, 138, 0.22), inset 0 0 30px rgba(0, 0, 0, 0.6); }
+.fc-ring.ph-long::before { box-shadow: 0 0 60px rgba(236, 192, 106, 0.24), inset 0 0 30px rgba(0, 0, 0, 0.6); }
+.fc-ring.paused::before, .fc-ring.ph-ready::before { animation: none; }
+.fc-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fc-ring-track { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 9; }
+.fc-ring-fill { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.3s linear; filter: drop-shadow(0 0 6px rgba(240, 120, 160, 0.55)); }
+.fc-ring.ph-short .fc-ring-fill { filter: drop-shadow(0 0 6px rgba(127, 216, 164, 0.55)); }
+.fc-ring.ph-long .fc-ring-fill { filter: drop-shadow(0 0 6px rgba(255, 213, 143, 0.55)); }
+.fc-tick { stroke: rgba(240, 182, 200, 0.18); stroke-width: 0.8; }
+.fc-tick.major { stroke: rgba(240, 182, 200, 0.4); stroke-width: 1.2; }
+.fc-bead { fill: #fff; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px rgba(240, 182, 200, 0.9)); transition: cx 0.3s linear, cy 0.3s linear; }
+.fc-ring.paused .fc-ring-fill, .fc-ring.paused .fc-bead { opacity: 0.55; }
+.fc-ring-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; text-align: center; }
+.fc-time { font-family: var(--display); font-size: clamp(3rem, 15vw, 4.6rem); line-height: 1; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff6fb 15%, #f0c4d6 70%, #c98aa8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fc-time.small { font-size: clamp(2rem, 10vw, 2.8rem); }
+.ph-short .fc-time { background-image: linear-gradient(180deg, #f4fff9 15%, #bdeed3 70%, #7cc59c); }
+.ph-long .fc-time { background-image: linear-gradient(180deg, #fffaf0 15%, #ffe0a6 70%, #d9a24a); }
+.fc-ring.paused .fc-time { animation: fc-blink 1.6s ease-in-out infinite; }
+.fc-sub { font-size: 0.9rem; color: var(--muted); letter-spacing: 0.06em; }
+
+.fc-controls { display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+.fc-controls button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.fc-main-btn { min-width: 9.5rem; justify-content: center; padding: 0.7rem 1.4rem; font-size: 1.05rem; border-radius: 999px; }
+.fc-ask { display: inline-flex; gap: 0.3rem; animation: rise 0.3s var(--out) both; }
+.fc-hint { margin: 0; text-align: center; max-width: 420px; }
+.fc-break { width: 100%; max-width: 460px; gap: 0.55rem; animation: rise 0.5s var(--out) both; border-color: rgba(127, 216, 164, 0.35); }
+.ph-long .fc-break { border-color: rgba(236, 192, 106, 0.4); }
+.fc-break-k { margin: 0; font-family: var(--serif); font-size: 1.12rem; color: #e8fff2; }
+.ph-long .fc-break-k { color: #fff1d6; }
+.fc-recall { display: flex; flex-direction: column; gap: 0.4rem; padding-top: 0.55rem; border-top: 1px solid var(--line-soft); }
+.fc-recall-q, .fc-recall-a { margin: 0; }
+.fc-recall-tag { display: inline-block; margin-right: 0.35rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--flame); border: 1px solid rgba(255, 213, 143, 0.35); vertical-align: 0.1em; }
+.fc-recall-a { color: #e6d6ee; animation: rise 0.35s var(--out) both; }
+.fc-tick-row button { max-width: 100%; white-space: normal; text-align: left; }
+.fc-ticked { font-size: 0.9rem; color: var(--good); }
+.fc-main > .fc-stats { width: 100%; max-width: 460px; }
+
+/* the session has its own "Open" for your task: the lesson pill would only cover the break card */
+.app:has(.fc-session) .resume-pill { display: none; }
+
+/* narrow: her at the top beside her line, then the ring */
+@media (max-width: 899px) {
+  .fc-her { flex-direction: row; align-items: center; gap: 0.7rem; }
+  .fc-her-fig { flex: none; width: 112px; aspect-ratio: 784 / 900; border-radius: 56px 56px 16px 16px; overflow: hidden; border: 1px solid var(--line);
+    background: radial-gradient(ellipse at 50% 35%, rgba(194, 59, 99, 0.25), rgba(16, 8, 20, 0.9) 75%); }
+  .fc-her-fig::before { display: none; }
+  .fc-her-say { flex: 1; min-width: 0; }
+  .fc-session { gap: 0.7rem; }
+  .fc-rhythms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .fc-custom { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* wide: her standing beside the ring */
+@media (min-width: 900px) {
+  .fc-session { grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 2rem; min-height: calc(100vh - 120px); }
+  .fc-setup { grid-template-columns: minmax(260px, 0.75fr) minmax(0, 1.25fr); gap: 2rem; }
+  .fc-her { position: sticky; top: 80px; }
+  .fc-her.full .fc-her-fig { max-width: 440px; }
+  .fc-her.bust .fc-her-fig { max-width: 360px; }
+  .fc-ring { width: min(42vw, 400px); }
+}
+
+@keyframes fc-ring-in { from { opacity: 0; transform: scale(0.9) rotate(-8deg); } }
+@keyframes fc-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@keyframes fc-pulse { 0%, 100% { box-shadow: 0 0 4px rgba(240, 182, 200, 0.4); } 50% { box-shadow: 0 0 12px rgba(240, 182, 200, 0.9); } }
+@keyframes fc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .fc-ring, .fc-ring::before, .fc-dots i.now, .fc-ring.paused .fc-time { animation: none; }
+}

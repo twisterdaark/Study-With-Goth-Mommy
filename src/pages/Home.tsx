@@ -23,6 +23,8 @@ import { CardComposer, NewCourseModal, PlusIcon, Sheet } from './HomeCreate'
 import { useCreate } from './useCreateCourse'
 import { HerStage } from './HomeStage'
 import { TodayPlan } from '../components/PlanTasks'
+import { FocusHomeLine } from '../components/FocusPill'
+import { FOCUS_PATH, TimerIcon } from './Focus'
 import './home.css'
 
 /** A narrow pane, a phone or a tall tablet: she sits at the top and the cards stack under her (same as home.css). */
@@ -112,6 +114,7 @@ export function Home() {
 
       <div className="hcol">
         {settled && <TodayPlan data={settled} />}
+        <FocusHomeLine />
         <Panel id="new" label="New course" open={open.new} flash={flash === 'new'} onToggle={() => setOpen('new', !open.new)}>
           <h1 className="hn-ask">What do you want to learn next?</h1>
           <CardComposer c={create} />
@@ -186,6 +189,9 @@ function HomeTop({ onCourses, onRooms, onNew }: { onCourses: () => void; onRooms
             <path d="M3.5 19.5h17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </button>
+        <Link className="ht-btn" to={FOCUS_PATH} title="Focus session" aria-label="Focus session" data-sfx="soft">
+          <TimerIcon />
+        </Link>
         <button type="button" className="ht-btn" onClick={onRooms} title="Where shall we study?" aria-label="Change the room" data-sfx="soft">
           <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>
             <path d="M5 20V10a7 7 0 0 1 14 0v10z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />

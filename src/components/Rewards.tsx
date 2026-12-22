@@ -151,6 +151,7 @@ function toastFor(o: Outcome, m: MomentLine | null): Omit<Toast, 'id' | 'ms'> | 
   if (o.milestone) return { ...base, tone: 'love', icon: 'flame', title: `${o.milestone} in a row` }
   if (o.kind === 'lesson' && o.gained > 0) return { ...base, tone: 'gold', icon: 'book', title: 'Lesson finished' }
   if (o.kind === 'deck') return { ...base, tone: 'gold', icon: 'cards', title: 'Deck cleared' }
+  if (o.kind === 'focus' && o.gained > 0) return { ...base, tone: 'gold', icon: 'flame', title: 'Focus round done' }
   if (o.daily) return { ...base, amount: o.daily.bonus, tone: 'gold', icon: 'calendar', title: o.daily.days > 1 ? `${o.daily.days} days in a row` : 'First study today', chips: chips.slice(1) }
   return null
 }

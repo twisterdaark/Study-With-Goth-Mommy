@@ -334,6 +334,15 @@ function build(g: Graph, id: NoiseId) {
 }
 
 let current: { id: NoiseId; g: Graph } | null = null
+/** 1 plays at the volume set in Settings; less turns it down for a while (a focus session's break). */
+let duck = 1
+const level = () => getSettings().noiseVolume * duck
+
+/** Turns the study sound down (a break) or back up to the Settings volume (1), with a slow fade. */
+export function duckNoise(f: number) {
+  duck = Math.max(0, Math.min(1, f))
+  if (current) current.g.out.gain.setTargetAtTime(level(), current.g.ctx.currentTime, 0.8)
+}
 
 function start(id: NoiseId): Graph | null {
   const a = audioOut()
@@ -343,7 +352,7 @@ function start(id: NoiseId): Graph | null {
   out.connect(a.master)
   const g: Graph = { ctx: a.ctx, out, timers: [], stops: [] }
   build(g, id)
-  out.gain.linearRampToValueAtTime(getSettings().noiseVolume, a.ctx.currentTime + 1.5)
+  out.gain.linearRampToValueAtTime(level(), a.ctx.currentTime + 1.5)
   return g
 }
 function stop(g: Graph) {
@@ -369,7 +378,7 @@ export function syncNoise() {
   const s = getSettings()
   const want = s.noise
   if (current && current.id === want) {
-    current.g.out.gain.setTargetAtTime(s.noiseVolume, current.g.ctx.currentTime, 0.1)
+    current.g.out.gain.setTargetAtTime(level(), current.g.ctx.currentTime, 0.1)
     return
   }
   if (current) stop(current.g)
