@@ -13,3 +13,4 @@
 .mode-switch .ms-t { font-size: 0.74rem; font-weight: 500; opacity: 0.78; font-variant-numeric: tabular-nums; flex: none; }
 .mode-switch button.ms-opt:focus-visible { outline: 2px solid var(--rose); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .mode-switch .ms-ink { transition: none; } }
+@media (max-width: 480px) { .ov-mode-switch .ms-t { display: none; } .ov-mode-switch button.ms-opt { padding: 0 0.6rem; } }

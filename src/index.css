@@ -645,3 +645,5 @@ button.danger-solid { background: linear-gradient(180deg, #d24a72, #8f2148); }
 @media (max-width: 400px) {
   .nav-her-label { display: none; }
 }
+/* flashcards on a phone: the unit picker on its own line, and a shorter card so the rating buttons stay in view */
+@media (max-width: 480px) { .deck-bar > select { flex: 1 0 100%; } .flash { min-height: 190px; } }

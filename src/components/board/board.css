@@ -455,3 +455,4 @@ button.lp-speed-opt.on { color: #fff; background: rgba(194, 59, 99, 0.35); }
 .answer-pick .answer-note { margin: 0.35rem 0 0; }
 .answer-pick.compact { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .answer-pick.compact .menu-h { margin: 0; }
+@media (max-width: 480px) { .lesson-head { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; } .lesson-head .view-switch { justify-self: start; } }

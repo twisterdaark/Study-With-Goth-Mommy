@@ -18,3 +18,10 @@
 @media (prefers-reduced-motion: reduce) { .resume-pill { animation: none; } }
 /* room under the page for the pill, so it never sits over the last button (Start exam, Submit…) */
 .app:has(> .resume-pill) .layout { padding-bottom: calc(var(--dock-h, 0px) + 1.2rem + 4.2rem); }
+/* phones: only the play button and the ring, in the corner, so it covers next to nothing */
+@media (max-width: 480px) {
+  .resume-pill { left: auto; right: 0.7rem; transform: none; gap: 0.4rem; padding: 0.35rem; animation-name: rp-in-corner; }
+  .resume-pill:hover { transform: translateY(-3px); }
+  .resume-pill .rp-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@keyframes rp-in-corner { from { opacity: 0; transform: translateY(18px) scale(0.92); } }

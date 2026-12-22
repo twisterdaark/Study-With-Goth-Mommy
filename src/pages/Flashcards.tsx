@@ -83,7 +83,7 @@ export function Flashcards() {
 
   return (
     <div className="stack center">
-      <div className="row wrap">
+      <div className="row wrap deck-bar">
         <select
           value={unitId}
           onChange={(e) => {

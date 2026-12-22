@@ -11,7 +11,7 @@ import './resume.css'
  *  never loses your place. Whichever of the two you were in last wins. */
 /** Pages where you're in the middle of something (answering, explaining, setting a timer, giving her a problem, going through your plan). On a
  *  narrow screen the pill would sit on top of it, so it stays away; the home and course pages still have Continue. */
-const isBusyPage = (path: string) => path === FOCUS_PATH || path === '/review' || path === '/plan' || /^\/c\/[^/]+\/(review|teach|solve|plan|last-look)$/.test(path)
+const isBusyPage = (path: string) => path === FOCUS_PATH || path === '/review' || path === '/plan' || /^\/c\/[^/]+\/(review|teach|solve|plan|last-look|cards|tutor)$/.test(path)
 
 /** True while you scroll down a page (the pill steps out of the way of what you're reading); it comes back when you
  *  scroll up, stop near the top, or reach the end of the page (where the layout leaves it room). */
