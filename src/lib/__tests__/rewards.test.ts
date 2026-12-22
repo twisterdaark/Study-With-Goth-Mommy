@@ -283,6 +283,13 @@ describe('each girl has her own love', () => {
   afterEach(() => saveSettings({ girl: 'goth' }))
   const lesson = (id: string) => rewardEvent('lesson', { id, voice: 'none' }, T0)
 
+  it('names what you finished at the board: a lesson, a summary or a solved problem', () => {
+    expect(rewardEvent('lesson', { id: 'n1' }).label).toContain('Lesson finished')
+    expect(rewardEvent('lesson', { id: 'quick:n1' }).label).toContain('Summary finished')
+    expect(rewardEvent('lesson', { id: 'unit:n1' }).label).toContain('Summary finished')
+    expect(rewardEvent('lesson', { id: 'solve:n1' }).label).toContain('Problem solved')
+  })
+
   it('gives hearts to the girl you study with, and keeps the others where they were', () => {
     resetRewards({ hearts: 125, lastDay: '2026-12-21', days: 1 })
     const a = lesson('L1')

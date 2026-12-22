@@ -423,7 +423,7 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
     }
   } else if (kind === 'lesson') {
     gain += HEARTS.lesson
-    labels.push('Lesson finished')
+    labels.push(lessonLabel((data as EventData['lesson']).id))
   } else if (kind === 'deck') {
     gain += HEARTS.deck
     labels.push('Deck cleared')
@@ -650,6 +650,10 @@ export function onReward(cb: (o: Outcome) => void): () => void {
  * momentLine() from components/Rewards to fold hers in), 'emote' for a silent bubble during a lesson. The hearts go
  * to the girl you are studying with.
  */
+/** What finishing something at the board is called: a full lesson, a summary of one, or a problem she solved. */
+export const LESSON_LABELS = { full: 'Lesson finished', summary: 'Summary finished', solve: 'Problem solved' }
+const lessonLabel = (id: string) => (id.startsWith('solve:') ? LESSON_LABELS.solve : /^(quick|unit):/.test(id) ? LESSON_LABELS.summary : LESSON_LABELS.full)
+
 export function rewardEvent<K extends EventKind>(kind: K, data: EventData[K] & { voice?: VoiceMode }, now = Date.now()): Outcome {
   const { voice = 'auto', ...rest } = data
   const prev = getRewards()

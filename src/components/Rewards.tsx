@@ -20,6 +20,7 @@ import {
   type Outcome,
   type Penance,
   progressIn,
+  LESSON_LABELS,
   rewardEvent,
   type RewardState,
   setWorn,
@@ -149,7 +150,7 @@ function toastFor(o: Outcome, m: MomentLine | null): Omit<Toast, 'id' | 'ms'> | 
   if (o.penanceNag) return { ...base, tone: 'pout', icon: 'pout', title: plain ? 'Finish your review first' : 'You still owe her a penance' }
   if ((o.kind === 'attempt' || o.kind === 'teach') && o.gained > 0) return { ...base, tone: 'gold', icon: o.perfect ? 'star' : 'heart', title: o.perfect ? 'Perfect score' : o.label.split(' · ').find((x) => /%$/.test(x)) ?? 'Result' }
   if (o.milestone) return { ...base, tone: 'love', icon: 'flame', title: `${o.milestone} in a row` }
-  if (o.kind === 'lesson' && o.gained > 0) return { ...base, tone: 'gold', icon: 'book', title: 'Lesson finished' }
+  if (o.kind === 'lesson' && o.gained > 0) return { ...base, tone: 'gold', icon: 'book', title: Object.values(LESSON_LABELS).find((x) => o.label.includes(x)) ?? LESSON_LABELS.full }
   if (o.kind === 'deck') return { ...base, tone: 'gold', icon: 'cards', title: 'Deck cleared' }
   if (o.kind === 'focus' && o.gained > 0) return { ...base, tone: 'gold', icon: 'flame', title: 'Focus round done' }
   if (o.daily) return { ...base, amount: o.daily.bonus, tone: 'gold', icon: 'calendar', title: o.daily.days > 1 ? `${o.daily.days} days in a row` : 'First study today', chips: chips.slice(1) }

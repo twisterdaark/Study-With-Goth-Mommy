@@ -226,8 +226,9 @@ function drawEye(ctx: Ctx, rig: Rig, e: Feature, kind: Eyes, outer: 1 | -1, pal:
       ctx.lineWidth = h * 0.14
       ctx.beginPath()
       ctx.moveTo(b, yo)
-      if (kind === 'sleepy') ctx.lineTo(b + outer * w * 0.1, yo + h * 0.12)
-      else ctx.lineTo(b + outer * w * 0.16, yo - h * 0.22)
+      const f = rig.lidFlick ?? 1
+      if (kind === 'sleepy') ctx.lineTo(b + outer * w * 0.1 * f, yo + h * 0.12 * f)
+      else ctx.lineTo(b + outer * w * 0.16 * f, yo - h * 0.22 * f)
       ctx.stroke()
       if (kind === 'smug') {
         // a lifted lower lid makes the knowing squint
