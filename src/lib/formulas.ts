@@ -1,3 +1,4 @@
+import { escapeMoney } from './money'
 import { useSyncExternalStore } from 'react'
 import { generateFormulaSheet, type RunOptions } from './ai'
 import { type Course, db, type Formula, type FormulaGroup, type FormulaSheet, type Material, type Unit } from './db'
@@ -93,7 +94,7 @@ export function sheetToText(title: string, groups: FormulaGroup[]): string {
 /** Does this text have math in it (LaTeX between $ signs, or display math)? Used to offer a formula sheet. */
 export function looksMathy(text: string): boolean {
   // inline math is $...$ hugging its contents and not followed by a digit, so prices ("$5 and $10") don't count
-  return /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\(.+?\\\)|(?<![\\$])\$[^\s$](?:[^$\n]*?[^\s\\$])?\$(?!\d)/.test(text)
+  return /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\(.+?\\\)|(?<![\\$])\$[^\s$](?:[^$\n]*?[^\s\\$])?\$(?!\d)/.test(escapeMoney(text))
 }
 
 // Courses whose sheet is being made right now, so leaving the tab and coming back shows it's still on its way.

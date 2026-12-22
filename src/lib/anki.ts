@@ -4,6 +4,7 @@
 import { type Question, QUESTION_TYPE_LABELS } from './db'
 import type { ExportData } from './exportDoc'
 import { choiceLetter, choiceText, isArabic } from './lang'
+import { escapeMoney, unescapeMoney } from './money'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -28,10 +29,10 @@ export function ankiField(md: string): string {
     math.push(block ? `\\[${esc(tex.trim())}\\]` : `\\(${esc(tex.trim())}\\)`)
     return `\uE000${math.length - 1}\uE000`
   }
-  let t = md.replace(/\r\n?/g, '\n')
+  let t = escapeMoney(md.replace(/\r\n?/g, '\n'))
   t = t.replace(/\$\$([\s\S]+?)\$\$/g, (_, x: string) => keep(x, true))
   t = t.replace(/(?<![\\$])\$([^\s$](?:[^$\n]*?[^\s\\$])?)\$(?!\d)/g, (_, x: string) => keep(x, false))
-  t = esc(t)
+  t = esc(unescapeMoney(t))
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/g, '<i>$1</i>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')

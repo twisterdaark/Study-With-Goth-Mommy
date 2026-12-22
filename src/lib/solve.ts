@@ -1,6 +1,7 @@
 // "Solve my homework": the student snaps, uploads or types a problem (homework, a past-paper question) and she
 // solves it step by step on her board, talking it through like a board lesson. The solution is a Board in the usual
 // shape, so the lesson player plays it as it is; solved problems are kept, small, on the course row (Course.solved).
+import { dropMathSigns } from './money'
 import { z } from 'zod/v4'
 import { AIError, runStructured, type RunOptions } from './ai'
 import { parts } from './board'
@@ -204,13 +205,13 @@ export async function deleteSolved(courseId: string, id: string) {
 
 /** A problem as one plain line for the list (its math as plain text). */
 export const gist = (md: string) =>
-  md
+  dropMathSigns(md)
     .replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^}]*)\}/g, '$1')
     .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
     .replace(/\\(?:cdot|times)/g, '×')
     .replace(/\\[,;: !]/g, ' ')
     .replace(/\\([a-zA-Z]+)/g, '$1')
-    .replace(/[{}$]+/g, '')
+    .replace(/[{}]+/g, '')
     .replace(/[*_`#>]+/g, '')
     .replace(/\s+/g, ' ')
     .trim()

@@ -1,6 +1,7 @@
 // Arabic: which language she teaches a course in, what Claude is told about it, and small helpers that tell which way a
 // piece of text reads. Text itself is never marked with a language: it is looked at when it is shown, so old courses,
 // mixed courses and English terms inside Arabic all work.
+import { escapeMoney } from './money'
 import { type TeachLang, getSettings } from './settings'
 
 export type { TeachLang } from './settings'
@@ -19,10 +20,10 @@ const AR_LETTER = /[\u0620-\u064a\u066e-\u06d3\u06fa-\u06ff\u0750-\u077f\u08a0-\
 const LATIN_LETTER = /[a-zA-Z\u00c0-\u024f]/g
 /** Math, code and links have Latin letters whatever the language around them. */
 const stripped = (t: string) =>
-  t
+  escapeMoney(t)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\$\$[\s\S]*?\$\$/g, ' ')
-    .replace(/\$[^$\n]+\$/g, ' ')
+    .replace(/(?<!\\)\$(?:\\.|[^$\\\n])+\$/g, ' ')
     .replace(/`[^`\n]*`/g, ' ')
     .replace(/https?:\/\/\S+/g, ' ')
 

@@ -7,6 +7,7 @@
 // "Reviews due" task each day there's something due, the weak-spots report (lib/weakspots.ts) says which units are
 // weak and in what order, the real exam's format (lib/examFormat.ts) shapes the mock exam, and Claude's ranking of
 // the units by exam weight (lib/examFocus.ts, optional) orders the work.
+import { escapeMoney } from './money'
 import type { Attempt, Course, Lesson, Question, Unit } from './db'
 import { byFocus, coverOrder } from './examFocus'
 import { describeFormat, totalQuestions } from './examFormat'
@@ -232,7 +233,7 @@ const MATHY = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\(.+?\\\)|(?<![\\$])\$[^\s$](
 export function hasFormulas(course: Course, lessons: Lesson[]): boolean {
   const sheet = course.formulaSheet
   if (sheet) return sheet.groups.some((g) => g.formulas.length > 0)
-  return lessons.some((l) => MATHY.test(l.content) || MATHY.test(l.summary))
+  return lessons.some((l) => MATHY.test(escapeMoney(l.content)) || MATHY.test(escapeMoney(l.summary)))
 }
 
 // ---------- reviews due today ----------

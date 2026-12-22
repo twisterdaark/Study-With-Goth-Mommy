@@ -1,4 +1,5 @@
 // Hand-drawn diagrams for the board: boxes and arrows drawn in chalk (or marker), stroke by stroke.
+import { escapeMoney } from '../../lib/money'
 import type { CSSProperties, ReactNode } from 'react'
 import { isArabic } from '../../lib/lang'
 import type { BoardItem } from '../../lib/schemas'
@@ -13,10 +14,13 @@ const size = (t: string) => t.replace(/[\u064b-\u0652\u0670]/g, '').length
 
 /** Plain text for a node: Markdown and $ signs out. */
 export function plain(t: string) {
-  return t
+  // formulas lose their $ signs, prices keep them
+  return escapeMoney(t)
+    .replace(/\\\$/g, '\uE000')
     .replace(/\*\*|__|`|\$/g, '')
     .replace(/\\(text|mathrm|mathbf)\{([^}]*)\}/g, '$2')
     .replace(/\\/g, '')
+    .replace(/\uE000/g, '$')
     .trim()
 }
 

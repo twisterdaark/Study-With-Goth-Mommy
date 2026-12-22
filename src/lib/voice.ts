@@ -1,3 +1,4 @@
+import { escapeMoney, unescapeMoney } from './money'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getDictation, inClaude, type Tts, useAgain } from './claude'
 import { GIRLS, type GirlId } from './girls'
@@ -288,10 +289,10 @@ function stopAll() {
 /** Markdown and LaTeX read badly aloud: keep the words. */
 export function speakable(md: string): string {
   const ar = isArabic(md)
-  return md
+  const said = escapeMoney(md)
     .replace(/```[\s\S]*?```/g, ar ? ' (الكود مكتوب على الشاشة) ' : ' (see the code on screen) ')
     .replace(/\$\$[\s\S]*?\$\$/g, ar ? ' (المعادلة مكتوبة على الشاشة) ' : ' (see the formula on screen) ')
-    .replace(/\$([^$\n]+)\$/g, (_, m: string) => m.replace(/\\[a-z]+/gi, ' ').replace(/[{}^_]/g, ' '))
+    .replace(/(?<!\\)\$((?:\\.|[^$\\\n])+)\$/g, (_, m: string) => m.replace(/\\[a-z]+/gi, ' ').replace(/[{}^_]/g, ' '))
     .replace(/^\s*\|.*\|\s*$/gm, '')
     .replace(/!\[[^\]]*]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
@@ -300,6 +301,7 @@ export function speakable(md: string): string {
     .replace(/^\s*[-•]\s+/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+  return unescapeMoney(said)
 }
 
 /**

@@ -1,6 +1,7 @@
 // Call mode: a hands-free voice call with her, like a phone call. You talk, she thinks, she answers out loud with
 // captions, and then she listens again, round and round until you hang up. You can mute your mic, type instead, or
 // tap her to cut in.
+import { dropMathSigns } from '../lib/money'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { chatStream, type ChatTurn } from '../lib/ai'
@@ -519,7 +520,7 @@ export function CallMode({ course, materials, started, history = [], topic, less
   const captions =
     ph === 'thinking' ? (
       reply ? (
-        <p className="call-cap drafting" dir={dirOf(reply)}>{reply.replace(/[#*_`>$]/g, '')}</p>
+        <p className="call-cap drafting" dir={dirOf(reply)}>{dropMathSigns(reply).replace(/[#*_`>]/g, '')}</p>
       ) : (
         <p className="call-cap waiting" aria-label={`${me} is thinking`}>
           <i />
