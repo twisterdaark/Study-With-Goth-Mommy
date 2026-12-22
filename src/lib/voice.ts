@@ -2,6 +2,7 @@ import { escapeMoney, unescapeMoney } from './money'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getDictation, inClaude, type Tts, useAgain } from './claude'
 import { GIRLS, type GirlId } from './girls'
+import { sayNumbers } from './arabicNumbers'
 import { isArabic, stageArabic, stageLang } from './lang'
 import { line, type LineKey } from './lines'
 import { clampRate, getSettings, saveSettings, voiceOf } from './settings'
@@ -499,6 +500,16 @@ function playSilent(r: Live, from: number, my: number) {
   step(from)
 }
 
+/**
+ * The lines as Claude's voice gets them. Every line is handed over as "en", Arabic ones too: Claude only keeps the
+ * voice that was asked for in English, and reads any other language in that language's own voice (a man's, for
+ * Arabic). Leaving the language out is no better, since it is then guessed from the words.
+ */
+export function herLines(lines: ReadingLine[], voice: string, rate: number) {
+  const egyptian = stageLang() === 'arz'
+  return lines.map((l) => ({ text: isArabic(l.text) ? sayNumbers(l.text, egyptian) : l.text, voice, rate, language: 'en', id: l.id }))
+}
+
 async function playClaude(r: Live, from: number, my: number) {
   r.mode = 'claude'
   locked = 'claude'
@@ -511,7 +522,7 @@ async function playClaude(r: Live, from: number, my: number) {
   }
   enterLine(r, from)
   try {
-    await tts!.speak(rest.map((l) => ({ text: l.text, voice, rate: clampRate(s.rate), language: tongueOf(l.text) === 'ar' ? (stageLang() === 'arz' ? 'ar-EG' : 'ar') : 'en', id: l.id })))
+    await tts!.speak(herLines(rest, voice, clampRate(s.rate)))
     if (my === gen) endReading(r, 'done')
   } catch (e) {
     if (my !== gen) return

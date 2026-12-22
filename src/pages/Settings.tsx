@@ -238,7 +238,7 @@ export function SettingsPage() {
             checked={s.arabicVoice === 'device'}
             onChange={(on) => saveSettings({ arabicVoice: on ? 'device' : 'claude' })}
             label="Read Arabic with my device's voice"
-            note="Your device has a female Arabic voice. Try this if you don't like how Claude's voice reads Arabic."
+            note="Her own voice reads Arabic with an accent. Your device has a female Arabic voice, so you can use that one for Arabic instead."
           />
         )}
         <div className="row">
