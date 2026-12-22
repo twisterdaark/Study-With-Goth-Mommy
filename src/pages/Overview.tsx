@@ -12,6 +12,7 @@ import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 import { UnfinishedList } from '../components/Unfinished'
 import { QuizMeButton } from '../components/QuizLinks'
+import { TeachBackLink } from '../components/TeachBackLink'
 import { CourseDue } from '../components/DueReviews'
 import { attemptStatus, latestUnfinished, unfinishedAttempts, useNow } from '../lib/resume'
 import './overview.css'
@@ -563,6 +564,7 @@ export function Overview() {
                 )}
                 <div className="ov-uquiz">
                   <QuizMeButton data={data} scope={{ kind: 'unit', unit: u }} />
+                  <TeachBackLink courseId={course.id} scope={{ kind: 'unit', unit: u }} label="Teach it back" />
                 </div>
                 <ol className="lessons ov-lessons">
                   {rows.map(({ l, n }) => (

@@ -23,6 +23,7 @@ import { useCourse } from './CourseLayout'
 import { writeLesson } from './Overview'
 import { ConfirmButton } from '../components/Confirm'
 import { BackToQuiz, QuizMeButton, useLessonBack } from '../components/QuizLinks'
+import { TeachBackLink } from '../components/TeachBackLink'
 import { formulaCount, looksMathy, useMakingSheet } from '../lib/formulas'
 import './formulas.css'
 
@@ -164,6 +165,7 @@ export function LessonPage() {
           <span aria-hidden>▶</span> Back to the {mode === 'summary' ? 'summary' : 'lesson'}
         </button>
         <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
+        <TeachBackLink courseId={course.id} scope={{ kind: 'lesson', lesson }} />
       </div>
       <Notes data={data} unit={unit} lesson={lesson} />
 
@@ -367,6 +369,7 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
               </button>
             )}
             <QuizMeButton data={data} scope={{ kind: 'lesson', lesson }} />
+            <TeachBackLink courseId={data.course.id} scope={{ kind: 'lesson', lesson }} />
             <span className="grow" />
             <ConfirmButton className="ghost" ask="Rewrite these notes from scratch?" onConfirm={() => void write()} disabled={job.busy}>
               Rewrite notes

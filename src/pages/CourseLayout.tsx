@@ -81,6 +81,7 @@ export function CourseLayout() {
     ['practice', 'Practice'],
     ['exams', 'Exams'],
     ['cards', 'Flashcards'],
+    ['teach', 'Teach it back'],
     ['formulas', formulaCount(data.course.formulaSheet) ? `Formulas (${formulaCount(data.course.formulaSheet)})` : 'Formulas'],
     ['tutor', `Ask ${nameOf(settings)}`],
     ['progress', 'Progress'],

@@ -33,6 +33,7 @@ import { Relationship } from './pages/Relationship'
 import { CoursePlan, PlanPage } from './pages/Plan'
 import { PlanMistakes, PlanQuiz } from './pages/PlanGo'
 import { ReviewPage } from './pages/Review'
+import { TeachBack } from './pages/TeachBack'
 
 /** "You & her" in the top bar: her heart (your level on it), one tap to the relationship page. */
 function HerNavLink() {
@@ -145,6 +146,7 @@ function Shell() {
               <Route path="unit/:unitId" element={<UnitSummaryPage />} />
               <Route path="attempt/:attemptId" element={<AttemptPage />} />
               <Route path="review" element={<ReviewPage />} />
+              <Route path="teach" element={<TeachBack />} />
             </Route>
             <Route
               path="*"

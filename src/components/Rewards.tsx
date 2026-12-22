@@ -147,7 +147,7 @@ function toastFor(o: Outcome, m: MomentLine | null): Omit<Toast, 'id' | 'ms'> | 
       action: p.kind === 'redo' ? 'redo' : p.kind === 'write' ? 'write' : undefined,
     }
   if (o.penanceNag) return { ...base, tone: 'pout', icon: 'pout', title: plain ? 'Finish your review first' : 'You still owe her a penance' }
-  if (o.kind === 'attempt' && o.gained > 0) return { ...base, tone: 'gold', icon: o.perfect ? 'star' : 'heart', title: o.perfect ? 'Perfect score' : o.label.split(' · ').find((x) => /%$/.test(x)) ?? 'Result' }
+  if ((o.kind === 'attempt' || o.kind === 'teach') && o.gained > 0) return { ...base, tone: 'gold', icon: o.perfect ? 'star' : 'heart', title: o.perfect ? 'Perfect score' : o.label.split(' · ').find((x) => /%$/.test(x)) ?? 'Result' }
   if (o.milestone) return { ...base, tone: 'love', icon: 'flame', title: `${o.milestone} in a row` }
   if (o.kind === 'lesson' && o.gained > 0) return { ...base, tone: 'gold', icon: 'book', title: 'Lesson finished' }
   if (o.kind === 'deck') return { ...base, tone: 'gold', icon: 'cards', title: 'Deck cleared' }

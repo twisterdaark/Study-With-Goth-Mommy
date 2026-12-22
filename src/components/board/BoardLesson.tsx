@@ -22,6 +22,7 @@ import { MommyRig } from '../MommyRig'
 import { Toggle } from '../Toggle'
 import { CallMode, callTurn, type MicStart, PhoneIcon, placeCall } from '../CallMode'
 import { QuizMeButton, useLessonBack } from '../QuizLinks'
+import { TeachBackLink } from '../TeachBackLink'
 import { BoardView, type Tool } from './BoardView'
 import './board.css'
 
@@ -671,6 +672,7 @@ export function BoardLesson({
             )}
             {doneExtra}
             <PracticeButton data={data} scope={quizScope} />
+            <TeachBackLink courseId={data.course.id} scope={quizScope} />
             <button className="secondary" onClick={() => play(0, 0)}>
               ↺ From the top
             </button>
@@ -1140,6 +1142,7 @@ function Menu({
           </button>
         )}
         <PracticeButton data={data} scope={quizScope} className="secondary small" />
+        <TeachBackLink courseId={data.course.id} scope={quizScope} className="secondary small" />
         <MuteButton />
         {wide && (
           <button className="ghost small" onClick={onKeys}>
