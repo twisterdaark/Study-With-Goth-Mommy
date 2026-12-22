@@ -5,6 +5,8 @@ import { QuestionCard } from '../components/QuestionCard'
 import { TypePicker, UnitPicker } from '../components/ScopePicker'
 import { createAttempt } from '../lib/attempts'
 import { bankToMarkdown, download } from '../lib/backup'
+import { QuickPdf } from '../components/ExportQuick'
+import { bankDoc } from '../lib/exportDoc'
 import { db, type Difficulty, type QuestionType, QUESTION_TYPE_LABELS } from '../lib/db'
 import { generateAndSave } from '../lib/generate'
 import { emptyAnswer, pct, questionStats, shuffle } from '../lib/grading'
@@ -168,6 +170,7 @@ export function Bank() {
         >
           Export as Markdown
         </button>
+        {!!shown.length && <QuickPdf label="PDF with answers" doc={() => bankDoc({ course, units, lessons, questions: shown })} />}
         {exported && <span className="small muted">{exported}</span>}
       </div>
 

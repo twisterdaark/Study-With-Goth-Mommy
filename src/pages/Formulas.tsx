@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { ConfirmButton } from '../components/Confirm'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
+import { QuickPdf } from '../components/ExportQuick'
+import { formulasDoc } from '../lib/exportDoc'
 import { courseTopic, isTopicOnly } from '../lib/ai'
 import { download } from '../lib/backup'
 import { inClaude } from '../lib/claude'
@@ -204,6 +206,7 @@ export function Formulas() {
           >
             Save
           </button>
+          {!!shownCount && <QuickPdf doc={() => formulasDoc({ course: { ...course, formulaSheet: { ...sheet, groups: shown } }, units })} />}
           {!inClaude && (
             <button className="secondary small" onClick={() => window.print()}>
               Print
