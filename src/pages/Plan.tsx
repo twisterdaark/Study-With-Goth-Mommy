@@ -273,7 +273,13 @@ function DayCard({ d, first, names, several, plan }: { d: PlanDay; first: boolea
   const examsHere = plan.exams.filter((e) => d.exams.includes(e.courseId))
   const hrs = dayMinutes(prefs, d.key, d.exams.length > 0)
   const normal = dayMinutes({ ...prefs, perDay: {} }, d.key, d.exams.length > 0).minutes
-  const shown = d.tasks.length ? `${hoursText(d.minutes)} of ${hoursText(d.budget)}` : hrs.own && !hrs.minutes ? 'Day off' : `${hoursText(d.budget)} free`
+  const shown = d.tasks.length
+    ? `${hoursText(d.minutes)} of ${hoursText(d.budget)}`
+    : hrs.own && !hrs.minutes
+      ? 'Day off'
+      : examsHere.length && !hrs.own
+        ? 'Hours'
+        : `${hoursText(d.budget)} free`
   const stepDay = (by: number) => setDayMinutes(d.key, Math.max(0, Math.min(HOURS_MAX * 60, hrs.minutes + by)))
   return (
     <section className={`card plan-day ${first ? 'today' : ''}`}>
