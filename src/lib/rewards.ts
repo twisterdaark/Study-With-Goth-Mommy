@@ -2,6 +2,7 @@
 // odd teasing penance when things go badly. Everything here is plain state and maths (no sounds, no lines): the
 // moments she reacts with live in components/Rewards.tsx, which listens through onReward().
 import { useMemo, useSyncExternalStore } from 'react'
+import { focusHearts } from './focus'
 import { GIRL_IDS, type GirlId, isGirl } from './girls'
 import { getSettings, subscribeSettings } from './settings'
 
@@ -231,6 +232,8 @@ export interface EventData {
   swap: { terms?: Term[] }
   /** Count today as a study day (other events do this too). */
   daily: Record<string, never>
+  /** A focus round (Pomodoro) finished: `id` is the session and round, `minutes` how long you focused. */
+  focus: { id: string; minutes: number }
 }
 export type EventKind = keyof EventData
 /** Who speaks for this moment: she does ('auto'), the page that sent it ('caller'), a silent bubble ('emote'), or nobody. */
@@ -323,7 +326,7 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
 
   // Already rewarded, or an old result from before: nothing to pay.
   const paidKey =
-    kind === 'attempt' ? `a:${(data as EventData['attempt']).id}` : kind === 'lesson' ? `l:${(data as EventData['lesson']).id}` : kind === 'teach' ? `t:${(data as EventData['teach']).id}` : ''
+    kind === 'attempt' ? `a:${(data as EventData['attempt']).id}` : kind === 'lesson' ? `l:${(data as EventData['lesson']).id}` : kind === 'teach' ? `t:${(data as EventData['teach']).id}` : kind === 'focus' ? `f:${(data as EventData['focus']).id}` : ''
   if (paidKey && s.paid.includes(paidKey)) return { state: prev, outcome: { ...o, hearts: prev.hearts, dup: true, label: 'Already rewarded' } }
   if (kind === 'attempt') {
     const a = data as EventData['attempt']
@@ -431,6 +434,9 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
     o.perfect = t.score >= 0.999
     gain += o.perfect ? HEARTS.perfect : Math.max(HEARTS.right, HEARTS.band[o.band])
     labels.push(`Taught it back ${Math.round(t.score * 100)}%`)
+  } else if (kind === 'focus') {
+    gain += focusHearts((data as EventData['focus']).minutes * 60_000)
+    labels.push('Focus round')
   } else if (kind === 'write') {
     const p = s.penance
     if (p?.kind === 'write' && p.term) {
