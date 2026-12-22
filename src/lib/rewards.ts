@@ -223,6 +223,8 @@ export interface EventData {
   lesson: { id: string; title?: string }
   /** A flashcard deck cleared. */
   deck: { n: number }
+  /** A "Teach it back" marked (score 0..1); `id` is unique per try. */
+  teach: { id: string; score: number; title?: string }
   /** One line written for a 'write' penance. */
   write: { text: string }
   /** Ask her for a different penance. */
@@ -320,7 +322,8 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
   }
 
   // Already rewarded, or an old result from before: nothing to pay.
-  const paidKey = kind === 'attempt' ? `a:${(data as EventData['attempt']).id}` : kind === 'lesson' ? `l:${(data as EventData['lesson']).id}` : ''
+  const paidKey =
+    kind === 'attempt' ? `a:${(data as EventData['attempt']).id}` : kind === 'lesson' ? `l:${(data as EventData['lesson']).id}` : kind === 'teach' ? `t:${(data as EventData['teach']).id}` : ''
   if (paidKey && s.paid.includes(paidKey)) return { state: prev, outcome: { ...o, hearts: prev.hearts, dup: true, label: 'Already rewarded' } }
   if (kind === 'attempt') {
     const a = data as EventData['attempt']
@@ -421,6 +424,13 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
   } else if (kind === 'deck') {
     gain += HEARTS.deck
     labels.push('Deck cleared')
+  } else if (kind === 'teach') {
+    // Explaining it back always earns a little; a strong explanation earns what a strong practice set does.
+    const t = data as EventData['teach']
+    o.band = bandOf(t.score)
+    o.perfect = t.score >= 0.999
+    gain += o.perfect ? HEARTS.perfect : Math.max(HEARTS.right, HEARTS.band[o.band])
+    labels.push(`Taught it back ${Math.round(t.score * 100)}%`)
   } else if (kind === 'write') {
     const p = s.penance
     if (p?.kind === 'write' && p.term) {

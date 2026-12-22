@@ -4,6 +4,7 @@ import type { CourseExam } from './examPlan'
 import type { SrsState } from './srs'
 import type { ExamFormat } from './examFormat'
 import type { ExamFocus } from './examFocus'
+import type { TeachTry } from './teachback'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -113,6 +114,8 @@ export interface Unit {
   recapAt?: { part: number; step: number } | null
   recapDoneAt?: number | null
   recapNotes?: MyNote[]
+  /** Your last few "Teach it back" tries on the whole unit (lib/teachback.ts). */
+  teachBack?: TeachTry[]
 }
 
 export interface KeyTerm {
@@ -148,6 +151,8 @@ export interface Lesson {
   quickNotes?: MyNote[]
   /** Spaced-review state of each key-term flashcard you've studied, by term (lib/srs.ts). */
   cardSrs?: Record<string, SrsState>
+  /** Your last few "Teach it back" tries on this lesson (lib/teachback.ts). */
+  teachBack?: TeachTry[]
 }
 
 /** A sticky note you left on her board. */
