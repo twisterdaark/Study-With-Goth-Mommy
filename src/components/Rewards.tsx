@@ -807,7 +807,6 @@ function PutOn({ on, off, put, label, worn, takeOff, className = '' }: { on: boo
 
 function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: boolean }) {
   const s = useSettings()
-  const away = r.girl !== s.girl
   const board = BOARD_UNLOCKS.find((b) => b.unlock === u.id)
   const pets = u.kind === 'pets' ? petPack(u.id === 'pets-1' ? 1 : 2, r.girl) : []
   let extra: ReactNode = null
@@ -821,8 +820,6 @@ function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: b
     ) : (
       <PutOn on={on} put={() => setWorn(id, true, r.girl)} off={() => setWorn(id, false, r.girl)} label="Ask her to wear it" worn="✓ She’s wearing it" takeOff="Take it off" />
     )
-  } else if (unlocked && board && away) {
-    extra = <span className="small muted">On your board while you study with {nameOf(s, r.girl)}</span>
   } else if (unlocked && board) {
     const on = s.boardStyle === board.id
     extra = (
@@ -871,7 +868,7 @@ export function AffectionHead({ title, as: H = 'h2', girl }: { title?: string; a
   const me = nameOf(s, r.girl)
   const pr = progressIn(r.hearts)
   const shown = useCountUp(r.hearts)
-  const coming = pr.next ? unlocksAt(pr.next.n) : []
+  const coming = pr.next ? unlocksAt(pr.next.n).filter((u) => !isUnlocked(u.id, r)) : []
   return (
     <div className="rw-panel-head">
       <div className="rw-big-heart">
@@ -976,7 +973,7 @@ export function UnlockLevels({ girl }: { girl?: GirlId } = {}) {
             </div>
             <div className="rw-level-items">
               {unlocksAt(l.n).map((u) => (
-                <UnlockTile key={u.id} u={u} r={r} unlocked={open} />
+                <UnlockTile key={u.id} u={u} r={r} unlocked={isUnlocked(u.id, r)} />
               ))}
             </div>
           </div>
