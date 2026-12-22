@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AttemptList } from '../components/AttemptList'
+import { RealExamCard } from '../components/RealExam'
 import { type Preset, SessionSetup } from '../components/SessionSetup'
 import { UnfinishedList } from '../components/Unfinished'
 import { unfinishedAttempts } from '../lib/resume'
@@ -31,6 +32,7 @@ export function Exams() {
     )
   return (
     <div className="stack">
+      <RealExamCard data={data} />
       <p className="muted">
         Exams run like the real thing: timed, no answers until you submit, then everything is graded at once (essays and short
         answers by Claude against a rubric).

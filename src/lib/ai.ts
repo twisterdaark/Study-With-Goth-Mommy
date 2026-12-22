@@ -272,7 +272,7 @@ function baseParams(noMaterials = false) {
 }
 
 /** One request whose reply must match `schema`: on the viewer's Claude plan inside Claude, else with the API key. */
-async function runStructured<S extends z.ZodType>(
+export async function runStructured<S extends z.ZodType>(
   schema: S,
   course: CourseTopic,
   materials: Material[],

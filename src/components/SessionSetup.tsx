@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createAttempt } from '../lib/attempts'
 import type { Attempt, Difficulty, QuestionType } from '../lib/db'
+import { styleExtra } from '../lib/examFormat'
 import { generateAndSave } from '../lib/generate'
 import { questionStats, shuffle } from '../lib/grading'
 import type { CourseData } from '../pages/CourseLayout'
@@ -74,7 +75,15 @@ export function SessionSetup({ data, mode, presets }: Props) {
           materials,
           lessons,
           questions,
-          { units: units.filter((u) => unitIds.includes(u.id)), count, types, difficulty, purpose: mode === 'exam' ? 'exam' : 'bank' },
+          {
+            units: units.filter((u) => unitIds.includes(u.id)),
+            count,
+            types,
+            difficulty,
+            purpose: mode === 'exam' ? 'exam' : 'bank',
+            // An exam follows the style of the student's real one, when they've told us about it (Exams > My real exam).
+            ...(mode === 'exam' && styleExtra(course.examFormat) ? { extra: styleExtra(course.examFormat) } : {}),
+          },
           opts,
         )
         if (opts.signal.aborted || !qs.length) return

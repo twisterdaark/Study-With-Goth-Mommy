@@ -1,0 +1,56 @@
+/* Weak spots (results and Progress): components/WeakSpots.tsx */
+.ws { display: flex; flex-direction: column; gap: 0.7rem; }
+.ws-head { display: flex; align-items: baseline; gap: 0.4rem 0.8rem; flex-wrap: wrap; }
+.ws-head h2, .ws-head h3 { margin: 0; flex: 1 1 auto; }
+.ws-empty, .ws-none { margin: 0; }
+.ws-none { color: var(--good); font-family: var(--serif); font-size: 1.1rem; }
+
+.ws-bar { display: block; height: 8px; border-radius: 4px; background: rgba(60, 40, 75, 0.7); overflow: hidden; min-width: 0; }
+.ws-bar > span { display: block; height: 100%; border-radius: 4px; transform-origin: left; animation: ws-grow 0.9s 0.15s var(--out) both;
+  background: linear-gradient(90deg, var(--wine-deep), var(--bad)); }
+.ws-bar > span.good { background: linear-gradient(90deg, #3f9a6a, var(--good)); }
+.ws-bar > span.mid { background: linear-gradient(90deg, #a77a2c, var(--mid)); }
+@keyframes ws-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.ws-weak { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.ws-row { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.7rem 0.8rem; border-radius: 14px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(70, 28, 52, 0.42), rgba(30, 18, 40, 0.5)); animation: rise 0.45s var(--out) both; }
+.ws-top { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.ws-rank { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.85rem;
+  color: #fff; background: radial-gradient(circle at 35% 30%, var(--wine), var(--wine-deep)); box-shadow: 0 0 12px rgba(194, 59, 99, 0.35); }
+.ws-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-name > span { color: var(--muted); }
+.ws-pct { flex: none; font-family: var(--display); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.ws-pct.bad, .ws-v.bad { color: var(--bad); }
+.ws-pct.mid, .ws-v.mid { color: var(--mid); }
+.ws-pct.good, .ws-v.good { color: var(--good); }
+.ws-advice { margin: 0; font-size: 0.9rem; line-height: 1.45; color: #ddd0e6; }
+.ws-missed { color: #ffb3c4; }
+
+.ws-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.ws-learn { display: inline-flex; align-items: center; gap: 0.4rem; }
+.ws-learn svg { flex: none; }
+.ws-k { font-weight: 600; }
+.ws-sub { font-size: 0.78rem; opacity: 0.8; white-space: nowrap; }
+
+.ws-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1.4rem; padding-top: 0.6rem; border-top: 1px solid var(--line-soft); }
+.ws-grid h4 { margin: 0 0 0.35rem; font-family: var(--display); font-weight: 500; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--rose); }
+.ws-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.ws-list li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(50px, 1fr) 3rem; align-items: center; gap: 0.6rem; font-size: 0.88rem; }
+.ws-all li { grid-template-columns: minmax(0, 1.3fr) minmax(50px, 1fr) 3rem 2.6rem; }
+.ws-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.ws-trend { flex: none; font-size: 0.74rem; font-weight: 600; white-space: nowrap; text-align: center; padding: 0.05rem 0.4rem; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.ws-trend.up { color: var(--good); background: rgba(127, 216, 164, 0.12); }
+.ws-trend.down { color: var(--bad); background: rgba(238, 111, 140, 0.14); }
+.ws-trend.steady { color: var(--muted); }
+.ws-trend.new { color: var(--accent); background: rgba(140, 95, 196, 0.18); }
+
+.ws-untested { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding-top: 0.6rem; border-top: 1px solid var(--line-soft); }
+.ws-untested p { margin: 0; flex: 1 1 220px; }
+
+@media (max-width: 640px) {
+  .ws-grid { grid-template-columns: 1fr; }
+  .ws-row { padding: 0.6rem 0.65rem; }
+}

@@ -5,7 +5,7 @@ import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
 import { createAttempt, finishAttempt, gradeOne, saveProgress } from '../lib/attempts'
 import { isAnswered, resumeIndex } from '../lib/resume'
-import { type AnswerRecord, type Attempt, db, type Question, QUESTION_TYPE_LABELS } from '../lib/db'
+import { type AnswerRecord, type Attempt, db, type Question } from '../lib/db'
 import { isWritten, letter, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
 import { useCountUp } from '../lib/motion'
@@ -18,6 +18,7 @@ import { ConfirmButton } from '../components/Confirm'
 import { momentLine, PenanceCard, ResultStamp } from '../components/Rewards'
 import { BackToLesson, LearnThis, LessonLink } from '../components/QuizLinks'
 import { lessonsToRevisit } from '../lib/crosslink'
+import { AttemptWeakSpots } from '../components/WeakSpots'
 
 /** Key terms near a question (its lesson's, else its unit's, else the course's), for a "write it out" penance. */
 function termsFor(data: CourseData, q?: Question): Term[] {
@@ -247,17 +248,6 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
   const ungraded = attempt.answers.some((a) => a.score == null)
   const [onlyMissed, setOnlyMissed] = useState(false)
 
-  const byType = new Map<string, { n: number; sum: number }>()
-  const byUnit = new Map<string, { n: number; sum: number }>()
-  attempt.answers.forEach((a) => {
-    const q = qmap.get(a.questionId)
-    if (!q || a.score == null) return
-    const t = byType.get(q.type) ?? { n: 0, sum: 0 }
-    byType.set(q.type, { n: t.n + 1, sum: t.sum + a.score })
-    const uk = q.unitId ?? ''
-    const u = byUnit.get(uk) ?? { n: 0, sum: 0 }
-    byUnit.set(uk, { n: u.n + 1, sum: u.sum + a.score })
-  })
   const missed = attempt.answers.filter((a) => a.score != null && a.score < 0.7).map((a) => a.questionId).filter((id) => qmap.has(id))
   const s = attempt.score
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -318,25 +308,11 @@ function Results({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; 
         <div className="grow stack">
           <h2>{attempt.title}</h2>
           {mood && <p className="mood">{mood}</p>}
-          <div className="row wrap small">
-            {[...byType].map(([t, v]) => (
-              <span key={t} className="tag">
-                {QUESTION_TYPE_LABELS[t as Question['type']]}: {pct(v.sum / v.n)}
-              </span>
-            ))}
-          </div>
-          <div className="row wrap small">
-            {[...byUnit].map(([u, v]) => {
-              const idx = data.units.findIndex((x) => x.id === u)
-              return (
-                <span key={u} className="tag faint">
-                  {idx >= 0 ? `Unit ${idx + 1}` : 'General'}: {pct(v.sum / v.n)}
-                </span>
-              )
-            })}
-          </div>
         </div>
       </section>
+
+      {/* Where the marks went, by unit and question type, weakest units first (replaces the old score tags). */}
+      <AttemptWeakSpots data={data} attempt={attempt} qmap={qmap} />
 
       {showPenance && <PenanceCard terms={termsFor(data)} />}
 
