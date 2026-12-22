@@ -3,6 +3,7 @@ import type { Board } from './schemas'
 import type { CourseExam } from './examPlan'
 import type { SrsState } from './srs'
 import type { ExamFormat } from './examFormat'
+import type { SolvedProblem } from './solve'
 import { IDBKeyRange as FakeKeyRange, indexedDB as fakeIndexedDB } from 'fake-indexeddb'
 
 /** Some frames (an artifact served from an opaque origin) have no IndexedDB: keep data in memory there and let the
@@ -40,6 +41,8 @@ export interface Course {
   exam?: CourseExam | null
   /** The shape of the student's real exam (lib/examFormat.ts), for one-click mocks on the Exams page. */
   examFormat?: ExamFormat | null
+  /** Problems she solved on the board from your photos or typed questions, newest first (lib/solve.ts). */
+  solved?: SolvedProblem[]
 }
 
 /** One symbol in a formula: `symbol` is LaTeX (no $). */

@@ -16,7 +16,8 @@ export interface CourseData {
 
 /** Is this the board lesson player (a lesson, not its notes)? It hides the app's and the course's headers. */
 /** A lesson, or a unit's summary (both play in the lesson player). */
-export const isLessonPath = (pathname: string) => pathname.includes('/lesson/') || /\/c\/[^/]+\/unit\//.test(pathname)
+export const isLessonPath = (pathname: string) =>
+  pathname.includes('/lesson/') || /\/c\/[^/]+\/(unit|solve)\/[^/]+/.test(pathname)
 export const isPlayer = (pathname: string, search: string) => isLessonPath(pathname) && new URLSearchParams(search).get('view') !== 'notes'
 
 export function useCourse() {

@@ -13,6 +13,7 @@ import { sfx } from '../lib/sfx'
 import { murmur, say, setMood, stopSpeaking, useCompanion, useMic } from '../lib/voice'
 import { useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
+import { SolveEntry } from './Solve'
 
 const STARTERS = [
   'Explain the hardest idea in this course like I’m new to it.',
@@ -136,6 +137,7 @@ export function Tutor() {
 
   return (
     <div className="stack chat">
+      <SolveEntry courseId={course.id} count={course.solved?.length} className="in-chat" />
       {history.length === 0 && streaming == null && (
         <div className="card">
           <p className="lead-sm">

@@ -9,6 +9,7 @@ import { type LessonMode, saveSettings, useSettings } from '../lib/settings'
 import { ModeSwitch } from '../components/ModeSwitch'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
+import { SolveEntry } from './Solve'
 import { ConfirmButton } from '../components/Confirm'
 import { UnfinishedList } from '../components/Unfinished'
 import { QuizMeButton } from '../components/QuizLinks'
@@ -416,6 +417,7 @@ export function Overview() {
       {featured ? <AttemptBanner courseId={course.id} attempt={featured} /> : units.length > 0 && <Resume data={data} here={here} mode={lessonMode} />}
       <CourseDue data={data} courseId={course.id} />
       {units.length > 0 && <StudyMode data={data} />}
+      <SolveEntry courseId={course.id} count={course.solved?.length} />
       <UnfinishedList
         courseId={course.id}
         attempts={openAttempts}

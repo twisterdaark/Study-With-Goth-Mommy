@@ -1,0 +1,92 @@
+/* "Solve my homework": the way in, the solve page and the solved problems list. */
+
+/* ---------- the way in (course page, tutor tab, home) ---------- */
+.solve-entry { display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem 0.9rem; }
+.solve-entry .se-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--flame);
+  background: radial-gradient(circle at 30% 25%, rgba(255, 213, 143, 0.22), rgba(140, 95, 196, 0.14)); border: 1px solid rgba(255, 213, 143, 0.28); }
+.solve-entry .se-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.solve-entry .se-text b { font-family: var(--serif); font-size: 1.08rem; }
+.solve-entry .se-go { flex: none; display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; }
+.solve-entry .se-count { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: rgba(0, 0, 0, 0.25); font-weight: 500; }
+.solve-entry.in-chat { padding: 0.55rem 0.75rem; }
+.solve-entry.in-chat .se-ic { width: 34px; height: 34px; }
+@media (max-width: 560px) {
+  .solve-entry { flex-wrap: wrap; }
+  .solve-entry .se-text { flex-basis: calc(100% - 60px); }
+  .solve-entry .se-go { margin-left: calc(40px + 0.8rem); }
+  .solve-entry.in-chat .se-text .small { display: none; }
+  .solve-entry.in-chat { flex-wrap: nowrap; }
+  .solve-entry.in-chat .se-text { flex-basis: auto; }
+  .solve-entry.in-chat .se-go { margin-left: 0; }
+}
+a.hn-ways.hn-solve { display: inline-block; text-decoration: none; }
+a.hn-ways.hn-solve:hover { color: var(--text); }
+
+/* ---------- the solve page ---------- */
+.solve-page { max-width: 760px; }
+.solve-card { display: flex; flex-direction: column; gap: 0.85rem; transition: border-color 0.2s, box-shadow 0.2s; }
+.solve-card.over { border-color: var(--flame); box-shadow: 0 0 0 3px rgba(255, 213, 143, 0.18), 0 10px 40px rgba(0, 0, 0, 0.4); }
+.sv-head { display: flex; gap: 0.8rem; align-items: flex-start; }
+.sv-head h2 { margin: 0; font-size: 1.45rem; line-height: 1.2; }
+.sv-lead { margin: 0.2rem 0 0; max-width: 52ch; }
+.sv-badge { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--flame);
+  background: linear-gradient(160deg, rgba(122, 29, 60, 0.6), rgba(60, 30, 75, 0.6)); border: 1px solid rgba(255, 213, 143, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+
+.sv-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+.sv-pick-btn { display: inline-flex; align-items: center; gap: 0.5rem; }
+.sv-paste { flex-basis: 100%; }
+@media (min-width: 620px) { .sv-paste { flex-basis: auto; } }
+
+.sv-photos { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.sv-photo { position: relative; margin: 0; width: 112px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3);
+  animation: pop 0.35s var(--spring) both; }
+.sv-photo img { display: block; width: 100%; height: 84px; object-fit: cover; }
+.sv-photo figcaption { font-size: 0.72rem; padding: 0.2rem 0.45rem; color: var(--muted); }
+.sv-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; border-radius: 999px; line-height: 1; font-size: 1rem;
+  background: rgba(8, 5, 11, 0.75); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: none; }
+.sv-reading { display: grid; place-items: center; height: 108px; }
+
+.sv-text { width: 100%; resize: vertical; min-height: 3.2rem; }
+.sv-go-row { justify-content: flex-start; }
+.sv-go { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 1.02rem; padding: 0.7rem 1.3rem; }
+
+.sv-working, .sv-unreadable { scroll-margin-bottom: calc(var(--dock-h) + 3rem); }
+.sv-working { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.85rem; border-radius: 14px;
+  background: rgba(20, 30, 26, 0.55); border: 1px solid rgba(127, 216, 164, 0.22); animation: rise 0.4s var(--out) both; }
+.sv-working > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.sv-scribble { flex: none; width: 74px; height: 22px; }
+.sv-scribble path { fill: none; stroke: #e9f2ea; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: sv-chalk 1.8s ease-in-out infinite; }
+@keyframes sv-chalk { 0% { stroke-dashoffset: 1; opacity: 1; } 70% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sv-scribble path { animation: none; stroke-dashoffset: 0; } }
+
+.sv-unreadable { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 0.9rem; border-radius: 14px;
+  background: rgba(80, 20, 40, 0.55); border: 1px solid #8a2e4c; animation: rise 0.4s var(--out) both; }
+.sv-unreadable p { margin: 0; line-height: 1.45; }
+.sv-unreadable b { color: var(--rose); }
+.sv-unreadable button { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+/* ---------- solved problems ---------- */
+.sv-none { margin: 0 0.2rem; }
+.sv-list h2 { margin: 0 0 0.6rem; font-size: 1.3rem; }
+.sv-n { font-size: 0.95rem; font-family: inherit; }
+.sv-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.sv-row { display: flex; align-items: center; gap: 0.3rem; animation: rise 0.45s var(--out) both; }
+.sv-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.6rem; border-radius: 12px; color: var(--text);
+  text-decoration: none; border: 1px solid transparent; background: rgba(255, 255, 255, 0.03); transition: background 0.2s, border-color 0.2s, transform 0.25s var(--spring); }
+.sv-open:hover { color: var(--text); background: rgba(199, 166, 240, 0.08); border-color: var(--line); transform: translateX(2px); }
+.sv-thumb { flex: none; width: 52px; height: 52px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); background: #10201a; }
+.sv-thumb-text { display: grid; place-items: center; font-family: var(--serif); font-size: 1.6rem; color: #dfeee3; }
+.sv-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.05rem; }
+.sv-body b { font-family: var(--serif); font-size: 1.05rem; }
+.sv-meta { display: flex; gap: 0.6rem; color: var(--muted); }
+.sv-done { color: var(--good); }
+.sv-wip { color: var(--mid); }
+.sv-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; font-size: 0.8rem; color: var(--flame);
+  border: 1px solid rgba(255, 213, 143, 0.3); }
+.sv-del { flex: none; font-size: 1.1rem; padding: 0.2rem 0.55rem; }
+
+/* ---------- which course? ---------- */
+.sv-pick-course { max-width: 520px; }
+.sv-course { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; text-decoration: none; text-align: left; }

@@ -130,6 +130,11 @@ export function Home() {
           <button type="button" className="hn-ways" onClick={() => setModal('new')} data-sfx="soft">
             <span aria-hidden>✦</span> Ideas and more ways to start
           </button>
+          {!!settled?.courses.length && (
+            <Link className="hn-ways hn-solve" to="/solve" data-sfx="page">
+              <span aria-hidden>✎</span> Stuck on a homework problem? Snap it and I’ll solve it
+            </Link>
+          )}
           {quiz ? <UpNextQuiz attempt={quiz.attempt} course={quiz.course} /> : next && <UpNext next={next} lessons={settled!.lessons} />}
           {settled && <DueToday data={settled} />}
         </Panel>
