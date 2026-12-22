@@ -90,15 +90,18 @@ const GOTH_FACE: FaceStyle = {
   lipFull: 1.2,
 }
 
+// Plain Mommy's painted lips are a natural rose pink (upper #aa5f65 to #c57c80, lower #be7076 to #cb7f87 on her close-up
+// and full body), fuller than a thin line, with a soft shine.
 const PLAIN_FACE = (lip: Hex, iris: [Hex, Hex]): FaceStyle => ({
   lipTop: lip,
-  lipLow: [lip, '#c08886', '#a46e6e'],
-  sheen: 'rgba(255, 230, 225, 0.25)',
+  lipLow: ['#b2626b', '#cc7e86', '#bb6d75'],
+  sheen: 'rgba(255, 232, 232, 0.45)',
   iris,
   blush: [226, 130, 130],
   lashes: false,
   sparkle: false,
   blushLines: false,
+  lipFull: 1.2,
 })
 
 // Kiki's painted lips are a glossy rose pink (upper #c95e70, lower #d46677 with a lighter middle), her eyes violet into
@@ -165,7 +168,7 @@ export const LOOKS: Record<LookId, Look> = {
   gyaru: own('gyaru', 'gyaru', 'gyaru', 'Gyaru', RINA_FACE),
   latina: own('latina', 'latina', 'latina', 'Latina', VALE_FACE),
   // Plain: the same girl in her own plain drawing (everyday clothes, glasses drawn in), never a recolour.
-  'goth-plain': own('goth-plain', 'goth', 'goth-plain', 'Plain', PLAIN_FACE('#b07476', ['#3a2a5c', '#a690d0']), [], true),
+  'goth-plain': own('goth-plain', 'goth', 'goth-plain', 'Plain', PLAIN_FACE('#b0646b', ['#3a2a5c', '#a690d0']), [], true),
   'egirl-plain': own('egirl-plain', 'egirl', 'egirl-plain', 'Plain', KIKI_FACE, [], true),
   'gyaru-plain': own('gyaru-plain', 'gyaru', 'gyaru-plain', 'Plain', RINA_FACE, [], true),
   'latina-plain': own('latina-plain', 'latina', 'latina-plain', 'Plain', VALE_PLAIN_FACE, [], true),
