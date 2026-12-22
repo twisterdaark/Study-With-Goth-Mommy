@@ -2,9 +2,17 @@
 // on every change and can be tested. Tasks keep the same id between rebuilds. Whatever isn't done by the end of its
 // day rolls forward on its own, and when the rest no longer fits before the exam, the least useful tasks are left out
 // (full lessons first) instead of overflowing a day.
-import { unitOfQuestion } from './crosslink'
+//
+// It reads the other study features rather than keeping its own copies: the review queue (lib/review.ts) gives a
+// "Reviews due" task each day there's something due, the weak-spots report (lib/weakspots.ts) says which units are
+// weak and in what order, the real exam's format (lib/examFormat.ts) shapes the mock exam, and Claude's ranking of
+// the units by exam weight (lib/examFocus.ts, optional) orders the work.
 import type { Attempt, Course, Lesson, Question, Unit } from './db'
-import { questionStats } from './grading'
+import { byFocus, coverOrder } from './examFocus'
+import { describeFormat, totalQuestions } from './examFormat'
+import { dueItems, questionSrs, type ReviewItem } from './review'
+import { isDue, readSrs } from './srs'
+import { courseWeakSpots, WEAK } from './weakspots'
 
 export type ExamLevel = 'scratch' | 'some' | 'revise'
 
@@ -26,16 +34,18 @@ export const LEVELS: { id: ExamLevel; label: string; note: string }[] = [
   { id: 'revise', label: 'Just revising', note: 'I’ve learned it, now I drill it' },
 ]
 
-export type TaskKind = 'unit' | 'quick' | 'full' | 'quiz' | 'formulas' | 'mistakes' | 'mock' | 'eve'
+export type TaskKind = 'reviews' | 'unit' | 'quick' | 'full' | 'quiz' | 'formulas' | 'mistakes' | 'mock' | 'eve'
 
-/** About how long each kind of task takes you (her teaching time plus a little for notes and thinking). */
-export const TASK_MINUTES: Record<TaskKind, number> = { unit: 10, quick: 5, full: 15, quiz: 10, formulas: 15, mistakes: 20, mock: 60, eve: 20 }
+/** About how long each kind of task takes you (her teaching time plus a little for notes and thinking). Reviews and a
+ *  mock of the real exam are sized by what's in them. */
+export const TASK_MINUTES: Record<TaskKind, number> = { reviews: 10, unit: 10, quick: 5, full: 15, quiz: 10, formulas: 15, mistakes: 20, mock: 60, eve: 20 }
 
 /** How much a task matters: 0 must happen, 5 only when there's time. The highest goes first when the plan is squeezed. */
-const WEIGHT: Record<TaskKind, number> = { eve: 0, unit: 1, quiz: 2, mock: 2, formulas: 3, quick: 4, mistakes: 4, full: 5 }
+const WEIGHT: Record<TaskKind, number> = { eve: 0, reviews: 1, unit: 1, quiz: 2, mock: 2, formulas: 3, quick: 4, mistakes: 4, full: 5 }
 
 /** What the task list calls each kind (singular, plural). */
 export const KIND_NAMES: Record<TaskKind, [string, string]> = {
+  reviews: ['review session', 'review sessions'],
   unit: ['unit summary', 'unit summaries'],
   quick: ['quick summary', 'quick summaries'],
   full: ['full lesson', 'full lessons'],
@@ -83,8 +93,10 @@ export interface PlanInput {
   courses: PlanCourseData[]
   /** How long you can study on a normal day. */
   minutesPerDay: number
-  /** Other amounts for some days, by day key (YYYY-MM-DD). */
+  /** Other amounts for some days, by day key (YYYY-MM-DD). An exam day you set yourself isn't halved. */
   perDay?: Record<string, number>
+  /** What the plan had down for the last day you had it open before today (task ids), to tell what moved on. */
+  scheduled?: { day: string; ids: string[] } | null
 }
 
 export interface PlanExam {
@@ -125,12 +137,20 @@ export interface Plan {
   exams: PlanExam[]
   /** Exams whose time has passed. */
   past: { courseId: string; name: string; at: number }[]
-  /** Tasks that should have been done before today and aren't. */
+  /** Tasks from an earlier day's plan that still aren't done (moved on to today or later). */
   behind: number
+  /** Where they went, and which day they were from (YYYY-MM-DD). */
+  carried: Carried
   /** Tasks left out because they no longer fit. */
   dropped: PlanTask[]
   /** How it's going, in plain words ('' when all is well). */
   note: string
+}
+
+export interface Carried {
+  today: number
+  later: number
+  from: string
 }
 
 // ---------- days ----------
@@ -177,36 +197,35 @@ export function hoursText(min: number): string {
 // ---------- how you're doing on each unit ----------
 
 export interface UnitScore {
-  /** 0..1, the average of your latest answer to each question of the unit (null when none answered). */
+  /** 0..1 over every graded answer on the unit in finished attempts (null when none). */
   score: number | null
-  /** Questions answered. */
+  /** Answers counted. */
   n: number
 }
 
-export function unitScores(units: Unit[], lessons: Lesson[], questions: Question[], attempts: Attempt[]): Map<string, UnitScore> {
-  const stats = questionStats(attempts)
-  const sums = new Map<string, { s: number; n: number }>()
-  for (const q of questions) {
-    const st = stats.get(q.id)
-    if (!st || st.last == null) continue
-    const u = unitOfQuestion(q, lessons)
-    if (!u) continue
-    const x = sums.get(u) ?? { s: 0, n: 0 }
-    x.s += st.last
-    x.n++
-    sums.set(u, x)
-  }
-  const out = new Map<string, UnitScore>()
-  for (const u of units) {
-    const x = sums.get(u.id)
-    out.set(u.id, x ? { score: x.s / x.n, n: x.n } : { score: null, n: 0 })
-  }
-  return out
+/** Answers needed before a unit is judged weak or strong (one unlucky question shouldn't add four full lessons). */
+export const MIN_ANSWERS = 3
+/** 85% or more is strong. Weak is the weak-spots report's line (under 80%). */
+export const STRONG = 0.85
+
+export interface Standing {
+  scores: Map<string, UnitScore>
+  /** Weak units, weakest first (the weak-spots report's order). */
+  weak: string[]
 }
-/** Enough answers to judge, and under 70%. */
-export const isWeak = (s: UnitScore | undefined) => !!s && s.n >= 3 && s.score != null && s.score < 0.7
+
+/** How you stand on each unit, from the weak-spots report (lib/weakspots.ts), the one place unit scores are worked out. */
+export function unitStanding(units: Unit[], lessons: Lesson[], questions: Question[], attempts: Attempt[]): Standing {
+  const ws = courseWeakSpots(attempts, new Map(questions.map((q) => [q.id, q])), units, lessons)
+  const scores = new Map<string, UnitScore>(units.map((u) => [u.id, { score: null, n: 0 }]))
+  for (const s of ws.spots) if (scores.has(s.unitId)) scores.set(s.unitId, { score: s.score, n: s.n })
+  const weak = ws.spots.filter((s) => scores.has(s.unitId) && isWeak({ score: s.score, n: s.n })).map((s) => s.unitId)
+  return { scores, weak }
+}
+/** Enough answers to judge, and under the weak-spots line. */
+export const isWeak = (s: UnitScore | undefined) => !!s && s.n >= MIN_ANSWERS && s.score != null && s.score < WEAK
 /** Enough answers to judge, and 85% or more. */
-export const isStrong = (s: UnitScore | undefined) => !!s && s.n >= 3 && s.score != null && s.score >= 0.85
+export const isStrong = (s: UnitScore | undefined) => !!s && s.n >= MIN_ANSWERS && s.score != null && s.score >= STRONG
 
 const MATHY = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\(.+?\\\)|(?<![\\$])\$[^\s$](?:[^$\n]*?[^\s\\$])?\$(?!\d)|\\frac|\\sum|\\int/
 /** Worth a formula review: the sheet has formulas, or (no sheet made yet) the lessons have math in them. */
@@ -215,6 +234,47 @@ export function hasFormulas(course: Course, lessons: Lesson[]): boolean {
   if (sheet) return sheet.groups.some((g) => g.formulas.length > 0)
   return lessons.some((l) => MATHY.test(l.content) || MATHY.test(l.summary))
 }
+
+// ---------- reviews due today ----------
+
+/** About how long one review takes: a flashcard is a flip, an essay is a think. */
+const REVIEW_MIN: Record<'card' | Question['type'], number> = { card: 0.5, truefalse: 0.75, mcq: 1, multi: 1.5, short: 2, essay: 4 }
+const reviewMinutes = (items: ReviewItem[]) =>
+  Math.min(60, Math.max(5, Math.ceil(items.reduce((n, it) => n + REVIEW_MIN[it.kind === 'card' ? 'card' : it.type], 0) / 5) * 5))
+
+export interface ReviewLoad {
+  /** Due today, quickest first. */
+  due: ReviewItem[]
+  /** Reviewed today and no longer due (rated, or answered right while due). */
+  doneToday: number
+  /** When the last of those was reviewed. */
+  lastAt: number | null
+  /** Has any question joined the review queue (so it is how your mistakes come back)? */
+  queued: boolean
+}
+
+/** A course's review queue as of now (lib/review.ts). */
+export function reviewLoad(c: Pick<PlanCourseData, 'questions' | 'lessons'>, now: number): ReviewLoad {
+  const due = dueItems(c, now)
+  const today = dayStart(now)
+  let doneToday = 0
+  let lastAt: number | null = null
+  const seen = (s: ReturnType<typeof readSrs>) => {
+    if (!s || s.last < today || isDue(s, now)) return
+    doneToday++
+    lastAt = Math.max(lastAt ?? 0, s.last)
+  }
+  let queued = false
+  for (const q of c.questions) {
+    const s = questionSrs(q)
+    if (s) queued = true
+    seen(s)
+  }
+  for (const l of c.lessons) for (const v of Object.values(l.cardSrs ?? {})) seen(readSrs(v))
+  return { due, doneToday, lastAt, queued }
+}
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 // ---------- the tasks of one course ----------
 
@@ -230,22 +290,29 @@ interface Lane {
   pins: PlanTask[]
 }
 
-/** Every task of a course's plan in study order (done ones too), and the two that belong to the day before the exam. */
-export function courseTasks(c: PlanCourseData, crunch: boolean): { tasks: PlanTask[]; pins: PlanTask[] } {
+/** A real exam longer than this gets a half-length mock in the plan (same pace, half the questions). */
+export const MOCK_FULL_MAX = 120
+
+/**
+ * Every task of a course's plan in study order (done ones too), and the two that belong to the day before the exam.
+ * Today's reviews, when there are any, come first.
+ */
+export function courseTasks(c: PlanCourseData, crunch: boolean, now = Date.now()): { tasks: PlanTask[]; pins: PlanTask[] } {
   const exam = c.course.exam!
   const cid = c.course.id
-  const units = [...c.units].sort((a, b) => a.order - b.order)
+  const sorted = [...c.units].sort((a, b) => a.order - b.order)
+  const units = coverOrder(c.course, sorted)
   const lessonsOf = (u: Unit) => c.lessons.filter((l) => l.unitId === u.id).sort((a, b) => a.order - b.order)
-  const scores = unitScores(units, c.lessons, c.questions, c.attempts)
+  const { scores, weak: weakIds } = unitStanding(sorted, c.lessons, c.questions, c.attempts)
   const ticks = exam.done ?? {}
   const after = (a: Attempt) => a.finishedAt != null && a.finishedAt >= exam.setAt
-  const num = (u: Unit) => units.indexOf(u) + 1
+  const num = (u: Unit) => sorted.indexOf(u) + 1
 
-  const make = (kind: TaskKind, key: string, title: string, sub: string, link: string, auto: number | null | undefined, unitId?: string): PlanTask => {
+  const make = (kind: TaskKind, key: string, title: string, sub: string, link: string, auto: number | null | undefined, unitId?: string, minutes = TASK_MINUTES[kind]): PlanTask => {
     const id = `${cid}:${kind}${key ? `:${key}` : ''}`
     const tick = ticks[id]
     const doneAt = auto ?? tick ?? null
-    return { id, courseId: cid, kind, title, sub, minutes: TASK_MINUTES[kind], link, done: doneAt != null, doneAt, ticked: !auto && tick != null, weight: WEIGHT[kind], unitId }
+    return { id, courseId: cid, kind, title, sub, minutes, link, done: doneAt != null, doneAt, ticked: !auto && tick != null, weight: WEIGHT[kind], unitId }
   }
   const unitTask = (u: Unit) => make('unit', u.id, `Unit ${num(u)} summary`, u.title, `/c/${cid}/unit/${u.id}`, u.recapDoneAt, u.id)
   const quizTask = (u: Unit) => {
@@ -257,12 +324,29 @@ export function courseTasks(c: PlanCourseData, crunch: boolean): { tasks: PlanTa
   const fullTasks = (u: Unit) =>
     lessonsOf(u).map((l) => make('full', l.id, `Full lesson: ${l.title}`, `Unit ${num(u)} · ${u.title}`, `/c/${cid}/lesson/${l.id}?mode=full`, l.completedAt, u.id))
   const formulas = hasFormulas(c.course, c.lessons) ? [make('formulas', '', 'Formula sheet review', 'Every formula, when to use it, the traps', `/c/${cid}/formulas`, null)] : []
-  const mistakesDone = c.attempts.filter((a) => after(a) && a.mode === 'practice' && a.title.startsWith(MISTAKES_TITLE)).sort((a, b) => a.finishedAt! - b.finishedAt!)[0]
-  const mistakes = [make('mistakes', '', 'Redo your mistakes', 'The questions you got wrong, once more', `/c/${cid}/plan/mistakes`, mistakesDone?.finishedAt)]
 
-  const weak = units.filter((u) => isWeak(scores.get(u.id)))
-  // the units to go deeper on, weakest first (then in course order)
-  const deeper = [...weak, ...units.filter((u) => !weak.includes(u))]
+  // Today's reviews: the cards and questions due (your mistakes come back here), sized by how many there are. The id
+  // is the day's, so tomorrow's reviews are a new task; it is done once nothing is due any more today.
+  const load = reviewLoad(c, now)
+  const reviews: PlanTask[] = []
+  if (load.due.length || load.doneToday) {
+    const cards = load.due.filter((x) => x.kind === 'card').length
+    const qs = load.due.length - cards
+    const sub = load.due.length ? `${[cards && plural(cards, 'card'), qs && plural(qs, 'question')].filter(Boolean).join(' · ')} · before you forget` : 'All caught up for today'
+    const open = load.due.length > 0
+    reviews.push(
+      make('reviews', dayKey(now), open ? `Reviews due (${load.due.length})` : `Reviews done (${load.doneToday})`, sub, `/c/${cid}/review`, open ? null : load.lastAt, undefined, open ? reviewMinutes(load.due) : 5),
+    )
+  }
+  // Your mistakes come back through the review queue once it has questions in it (the daily reviews above), so the
+  // one-off "Redo your mistakes" quiz is only for a course whose queue is still empty.
+  const mistakesDone = c.attempts.filter((a) => after(a) && a.mode === 'practice' && a.title.startsWith(MISTAKES_TITLE)).sort((a, b) => a.finishedAt! - b.finishedAt!)[0]
+  const mistakes = load.queued && !mistakesDone ? [] : [make('mistakes', '', 'Redo your mistakes', 'The questions you got wrong, once more', `/c/${cid}/plan/mistakes`, mistakesDone?.finishedAt)]
+
+  // Weak units weakest first (the weak-spots report's order); the rest by how much they count on the exam.
+  const byId = new Map(sorted.map((u) => [u.id, u]))
+  const weak = weakIds.map((id) => byId.get(id)!).filter(Boolean)
+  const deeper = [...weak, ...byFocus(c.course, sorted.filter((u) => !weak.includes(u)))]
   let tasks: PlanTask[]
   if (exam.level === 'revise') {
     tasks = [...units.flatMap((u) => [unitTask(u), quizTask(u)]), ...formulas, ...weak.flatMap(quickTasks), ...mistakes, ...weak.flatMap(fullTasks)]
@@ -289,12 +373,29 @@ export function courseTasks(c: PlanCourseData, crunch: boolean): { tasks: PlanTa
       ...mistakes,
     ]
   }
+  // The mock: a mock of the real exam when its format is set (half length for a long paper), else a timed exam.
   const mock = c.attempts.filter((a) => after(a) && a.mode === 'exam').sort((a, b) => a.finishedAt! - b.finishedAt!)[0]
+  const fmt = c.course.examFormat
+  let mockTask: PlanTask
+  if (fmt && totalQuestions(fmt) > 0) {
+    const half = fmt.minutes > MOCK_FULL_MAX
+    const mins = fmt.minutes ? (half ? Math.round(fmt.minutes / 2) : fmt.minutes) + 10 : TASK_MINUTES.mock
+    mockTask = make(
+      'mock',
+      '',
+      half ? 'Mock of your real exam, half length' : 'Mock of your real exam',
+      `${describeFormat(fmt)}${half ? ' (half of it)' : ''} · then read what you missed`,
+      `/c/${cid}/plan/mock${half ? '?half=1' : ''}`,
+      mock?.finishedAt,
+      undefined,
+      mins,
+    )
+  } else mockTask = make('mock', '', 'Mock exam, timed like the real one', 'All units · then read what you missed', `/c/${cid}/exams`, mock?.finishedAt)
   const pins = [
-    make('mock', '', 'Mock exam, timed like the real one', 'All units · then read what you missed', `/c/${cid}/exams`, mock?.finishedAt),
+    mockTask,
     make('eve', '', 'Last look, then sleep', 'Skim your unit summaries, pack your things, bed early', formulas.length ? `/c/${cid}/formulas` : `/c/${cid}`, null),
   ]
-  return { tasks, pins }
+  return { tasks: [...reviews, ...tasks], pins }
 }
 
 // ---------- placing tasks on days ----------
@@ -359,6 +460,8 @@ function place(days: DaySlot[], lanes: Lane[]): Placed {
         room -= t.minutes
       }
     }
+    // 0. today's reviews first: they are due today and quick
+    if (i === 0) for (const l of allowed[i]) take(l, (t) => t.kind === 'reviews')
     // 1. each exam takes what can't wait for the days only it can use (nearest exam first)
     for (const l of allowed[i]) {
       let need = sumMin(queue.get(l.courseId)!) - soleAhead(l, i)
@@ -435,8 +538,10 @@ function slots(from: number, count: number, lanes: { courseId: string; day: numb
     const start = addDays(from, i)
     const key = dayKey(start)
     const exams = lanes.filter((l) => l.day === i).map((l) => l.courseId)
-    const full = Math.max(0, perDay[key] ?? minutesPerDay)
-    return { key, start, budget: exams.length ? Math.round(full / 2) : full, exams, eveOf: lanes.filter((l) => l.day === i + 1).map((l) => l.courseId) }
+    const own = perDay[key]
+    // an exam day has half a normal day, unless you set that day's hours yourself
+    const budget = own != null ? Math.max(0, own) : exams.length ? Math.round(minutesPerDay / 2) : minutesPerDay
+    return { key, start, budget, exams, eveOf: lanes.filter((l) => l.day === i + 1).map((l) => l.courseId) }
   })
 }
 
@@ -447,19 +552,20 @@ export function buildPlan(input: PlanInput): Plan {
   const withExam = input.courses.filter((c) => c.course.exam)
   const past = withExam.filter((c) => c.course.exam!.at <= now).map((c) => ({ courseId: c.course.id, name: c.course.name, at: c.course.exam!.at }))
   const ahead = withExam.filter((c) => c.course.exam!.at > now).sort((a, b) => a.course.exam!.at - b.course.exam!.at)
-  if (!ahead.length) return { days: [], exams: [], past, behind: 0, dropped: [], note: '' }
+  const none: Carried = { today: 0, later: 0, from: '' }
+  if (!ahead.length) return { days: [], exams: [], past, behind: 0, carried: none, dropped: [], note: '' }
 
   const lastDay = Math.max(...ahead.map((c) => daysBetween(now, c.course.exam!.at)))
   const count = lastDay + 1
   const dayOf = (c: PlanCourseData) => daysBetween(now, c.course.exam!.at)
   const lanesFor = (pick: (c: PlanCourseData) => boolean) =>
     ahead.map((c): Lane => {
-      const all = courseTasks(c, pick(c))
+      const all = courseTasks(c, pick(c), now)
       return { courseId: c.course.id, name: c.course.name, exam: c.course.exam!, day: dayOf(c), tasks: all.tasks, pins: all.pins }
     })
   // What you did today that a plan has in it (either way of planning), so today shows it ticked and counts its time.
   const doneToday = dedupe(
-    ahead.flatMap((c) => [true, false].flatMap((crunch) => Object.values(courseTasks(c, crunch)).flat())),
+    ahead.flatMap((c) => [true, false].flatMap((crunch) => Object.values(courseTasks(c, crunch, now)).flat())),
   )
     .filter((t) => t.doneAt != null && t.doneAt >= today)
     .sort((a, b) => a.doneAt! - b.doneAt!)
@@ -481,7 +587,7 @@ export function buildPlan(input: PlanInput): Plan {
       crunchOf.set(c.course.id, true)
       continue
     }
-    const calm = courseTasks(c, false)
+    const calm = courseTasks(c, false, now)
     const need = sumMin([...calm.tasks, ...calm.pins].filter((t) => !t.done))
     const room = days.slice(0, day).reduce((n, d) => n + d.budget, 0)
     crunchOf.set(c.course.id, need > room)
@@ -491,24 +597,12 @@ export function buildPlan(input: PlanInput): Plan {
   const open = lanes.map((l) => (l.day === 0 ? { ...l, tasks: [], pins: [] } : { ...l, tasks: l.tasks.filter((t) => !t.done), pins: l.pins.filter((t) => !t.done) }))
   const { placed, dropped } = fit(days, open)
 
-  // Behind: what the plan, as made on its first day, had down for the days before today and still isn't done.
-  let behind = 0
-  const startDay = Math.min(...ahead.map((c) => dayStart(c.course.exam!.setAt)))
-  const ago = daysBetween(startDay, now)
-  if (ago > 0) {
-    const was = lanes.map((l) => ({
-      ...l,
-      day: l.day + ago,
-      tasks: l.tasks.filter((t) => !(t.doneAt != null && t.doneAt < l.exam.setAt)),
-      pins: [...l.pins],
-    }))
-    const wasDays = slots(startDay, count + ago, was, minutesPerDay, perDay)
-    const then = place(wasDays, was)
-    for (const l of was) for (const t of [...l.tasks, ...l.pins]) if (!t.done && (then.at.get(t.id) ?? Infinity) < ago) behind++
-  }
+  // What the plan had down for an earlier day and still isn't done: where it has moved to now.
+  const byId = new Map(lanes.flatMap((l) => [...l.tasks, ...l.pins]).map((t) => [t.id, t]))
+  const carried = carriedOver(input.scheduled, now, byId, placed.at)
+  const behind = carried.today + carried.later
 
   // The days: today's done tasks first, then what's planned.
-  const byId = new Map(lanes.flatMap((l) => [...l.tasks, ...l.pins]).map((t) => [t.id, t]))
   const outDays: PlanDay[] = days.map((d, i) => {
     const planned = placed.order.filter((id) => placed.at.get(id) === i).map((id) => byId.get(id)!)
     const tasks = i === 0 ? [...doneToday, ...planned] : planned
@@ -517,7 +611,9 @@ export function buildPlan(input: PlanInput): Plan {
 
   const droppedIds = new Set(dropped.map((t) => t.id))
   const exams: PlanExam[] = lanes.map((l) => {
-    const all = [...l.tasks, ...l.pins].filter((t) => !droppedIds.has(t.id) && !(t.doneAt != null && t.doneAt < l.exam.setAt))
+    // the course's own plan (a day's reviews come and go, so they count in the time left only)
+    const all = [...l.tasks, ...l.pins].filter((t) => t.kind !== 'reviews' && !droppedIds.has(t.id) && !(t.doneAt != null && t.doneAt < l.exam.setAt))
+    const reviewsLeft = l.tasks.filter((t) => t.kind === 'reviews' && !t.done && !droppedIds.has(t.id))
     const left = all.filter((t) => !t.done)
     return {
       courseId: l.courseId,
@@ -528,10 +624,37 @@ export function buildPlan(input: PlanInput): Plan {
       crunch: crunchOf.get(l.courseId)!,
       total: all.length,
       doneCount: all.length - left.length,
-      leftMinutes: sumMin(left),
+      leftMinutes: sumMin(left) + sumMin(reviewsLeft),
     }
   })
-  return { days: outDays, exams, past, behind, dropped, note: planNote(behind, dropped) }
+  return { days: outDays, exams, past, behind, carried, dropped, note: planNote(carried, dropped, now) }
+}
+
+/**
+ * The tasks the plan had down for an earlier day (the last day you had it open) that aren't done yet: how many of them
+ * are on today's list now, and how many moved to later days. Tasks it no longer has (done, left out, gone) don't count.
+ */
+export function carriedOver(scheduled: PlanInput['scheduled'], now: number, tasks: Map<string, PlanTask>, at: Map<string, number>): Carried {
+  const out: Carried = { today: 0, later: 0, from: scheduled?.day ?? '' }
+  if (!scheduled || scheduled.day >= dayKey(now)) return { today: 0, later: 0, from: '' }
+  for (const id of new Set(scheduled.ids)) {
+    const t = tasks.get(id)
+    const d = at.get(id)
+    if (!t || t.done || d === undefined) continue
+    if (d === 0) out.today++
+    else out.later++
+  }
+  return out
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** "yesterday", or the weekday ("Saturday") of a day key further back. */
+export function dayName(key: string, now: number): string {
+  const [y, m, d] = key.split('-').map(Number)
+  const t = new Date(y, m - 1, d).getTime()
+  const ago = daysBetween(t, now)
+  if (ago === 1) return 'yesterday'
+  return ago < 7 ? WEEKDAYS[new Date(t).getDay()] : 'earlier days'
 }
 
 function dedupe(ts: PlanTask[]): PlanTask[] {
@@ -547,12 +670,20 @@ export function droppedText(ts: PlanTask[]): string {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '')
 }
 
-export function planNote(behind: number, dropped: PlanTask[]): string {
-  const tasks = (n: number) => `${n} task${n === 1 ? '' : 's'}`
-  if (behind && dropped.length) return `You’re ${tasks(behind)} behind: plan squeezed. Left out ${droppedText(dropped)}.`
-  if (behind) return `You’re ${tasks(behind)} behind. I moved ${behind === 1 ? 'it' : 'them'} to the next days.`
-  if (dropped.length) return `Not everything fits before the exam, so I left out ${droppedText(dropped)}. More hours a day brings them back.`
-  return ''
+const things = (n: number) => `${n} thing${n === 1 ? '' : 's'}`
+
+/** "3 things from yesterday moved to today." and what was left out, in plain, kind words ('' when all is well). */
+export function planNote(carried: Carried, dropped: PlanTask[], now: number): string {
+  const parts: string[] = []
+  const n = carried.today + carried.later
+  if (n) {
+    const from = dayName(carried.from, now)
+    if (carried.today && carried.later) parts.push(`${things(n)} from ${from} moved on: ${carried.today} to today, ${carried.later} to later days.`)
+    else if (carried.today) parts.push(`${things(carried.today)} from ${from} moved to today.`)
+    else parts.push(`${things(carried.later)} from ${from} moved to later days.`)
+  }
+  if (dropped.length) parts.push(n ? `To make it all fit, I left out ${droppedText(dropped)}.` : `Not everything fits before the exam, so I left out ${droppedText(dropped)}. More hours a day brings them back.`)
+  return parts.join(' ')
 }
 
 /** The next thing to do: today's first open task, else the first open task on a later day. */

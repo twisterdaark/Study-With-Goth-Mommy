@@ -1,7 +1,7 @@
 // The exam plan in the app: your study hours (this device), your exams (on each course row), ticks, and the plan
 // itself, rebuilt from the database whenever anything changes.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { type Course, db } from './db'
 import { buildPlan, type CourseExam, dayKey, type ExamLevel, type Plan, type PlanCourseData } from './examPlan'
 import type { HomeData } from './home'
@@ -20,6 +20,8 @@ const KEY = 'swgm.plan'
 const DEFAULTS: PlanPrefs = { minutesPerDay: 360, perDay: {} }
 export const HOURS_MIN = 1
 export const HOURS_MAX = 14
+/** One day's own hours may go down to none (a day off). */
+export const DAY_HOURS_MIN = 0
 
 function load(): PlanPrefs {
   try {
@@ -34,6 +36,9 @@ let prefs = load()
 const subs = new Set<() => void>()
 export function savePlanPrefs(patch: Partial<PlanPrefs>) {
   prefs = { ...prefs, ...patch }
+  // days that have passed don't need their own hours any more
+  const today = dayKey(Date.now())
+  prefs.perDay = Object.fromEntries(Object.entries(prefs.perDay).filter(([k]) => k >= today))
   try {
     localStorage.setItem(KEY, JSON.stringify(prefs))
   } catch {
@@ -49,6 +54,57 @@ export function usePlanPrefs(): PlanPrefs {
     },
     () => prefs,
   )
+}
+
+/** A day's own hours (or back to normal with null). */
+export function setDayMinutes(key: string, minutes: number | null) {
+  const perDay = { ...prefs.perDay }
+  if (minutes == null) delete perDay[key]
+  else perDay[key] = Math.max(0, Math.min(HOURS_MAX * 60, Math.round(minutes)))
+  savePlanPrefs({ perDay })
+}
+
+/** What a day has to study in before today's done work and the late hour come off: its own hours, else a normal day
+ *  (half on an exam day). */
+export function dayMinutes(p: PlanPrefs, key: string, examDay: boolean): { minutes: number; own: boolean } {
+  const own = p.perDay[key]
+  if (own != null) return { minutes: own, own: true }
+  return { minutes: examDay ? Math.round(p.minutesPerDay / 2) : p.minutesPerDay, own: false }
+}
+
+// ---------- what each day's plan had in it ----------
+
+// The task ids each day's plan showed (this device), so the next day can tell what moved on from it. A week is kept.
+const DAYS_KEY = 'swgm.plan.days'
+let daysHere: Record<string, string[]> = {}
+function loadDays(): Record<string, string[]> {
+  try {
+    return { ...daysHere, ...(JSON.parse(localStorage.getItem(DAYS_KEY) ?? '{}') as Record<string, string[]>) }
+  } catch {
+    return daysHere
+  }
+}
+/** The last day before `today` whose plan was seen, with its task ids. */
+export function lastSchedule(today: string): { day: string; ids: string[] } | null {
+  const all = loadDays()
+  const day = Object.keys(all)
+    .filter((k) => k < today && Array.isArray(all[k]))
+    .sort()
+    .pop()
+  return day ? { day, ids: all[day] } : null
+}
+/** Remembers what today's plan has in it (only when it changed). */
+export function rememberSchedule(day: string, ids: string[]) {
+  const all = loadDays()
+  if (all[day] && all[day].length === ids.length && all[day].every((x, i) => x === ids[i])) return
+  all[day] = ids
+  const keep = Object.keys(all).sort().slice(-7)
+  daysHere = Object.fromEntries(keep.map((k) => [k, all[k]]))
+  try {
+    localStorage.setItem(DAYS_KEY, JSON.stringify(daysHere))
+  } catch {
+    /* no storage: remembered until reload */
+  }
 }
 
 // ---------- your exams ----------
@@ -131,11 +187,17 @@ export function usePlanData(): HomeData | undefined {
 export function usePlan(data: HomeData | null | undefined): Plan | null {
   const now = useNow(60_000)
   const p = usePlanPrefs()
-  return useMemo(() => {
+  const plan = useMemo(() => {
     if (!data) return null
     const courses = byCourse(data).filter((c) => c.course.exam)
-    return buildPlan({ now: Date.now(), courses, minutesPerDay: p.minutesPerDay, perDay: p.perDay })
+    const t = Date.now()
+    return buildPlan({ now: t, courses, minutesPerDay: p.minutesPerDay, perDay: p.perDay, scheduled: lastSchedule(dayKey(t)) })
     // `now` ticks the rebuild over each minute
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, p, now])
+  const today = plan?.days[0]
+  useEffect(() => {
+    if (today) rememberSchedule(today.key, today.tasks.filter((t) => t.kind !== 'reviews').map((t) => t.id))
+  }, [today])
+  return plan
 }
