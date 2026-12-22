@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Markdown } from '../components/Markdown'
+import { QuickAnki } from '../components/ExportQuick'
 import { shuffle } from '../lib/grading'
 import { useNow } from '../lib/resume'
 import { cardSrsOf, rateCard } from '../lib/review'
@@ -106,6 +107,7 @@ export function Flashcards() {
         <button className="ghost" onClick={restart}>
           Shuffle & restart
         </button>
+        <QuickAnki data={{ course, units, lessons, questions: [] }} />
       </div>
 
       {card ? (

@@ -25,6 +25,7 @@ import { Practice } from './pages/Practice'
 import { Exams } from './pages/Exams'
 import { Flashcards } from './pages/Flashcards'
 import { Formulas } from './pages/Formulas'
+import { Export } from './pages/Export'
 import { Tutor } from './pages/Tutor'
 import { Progress } from './pages/Progress'
 import { LessonPage } from './pages/LessonPage'
@@ -136,6 +137,7 @@ function Shell() {
               <Route path="exams" element={<Exams />} />
               <Route path="cards" element={<Flashcards />} />
               <Route path="formulas" element={<Formulas />} />
+              <Route path="export" element={<Export />} />
               <Route path="tutor" element={<Tutor />} />
               <Route path="progress" element={<Progress />} />
               <Route path="plan" element={<CoursePlan />} />

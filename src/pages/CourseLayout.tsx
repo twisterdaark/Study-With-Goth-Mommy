@@ -85,6 +85,7 @@ export function CourseLayout() {
     ['tutor', `Ask ${nameOf(settings)}`],
     ['progress', 'Progress'],
     ['plan', data.course.exam ? 'Exam plan ⌛' : 'Exam plan'],
+    ['export', 'Export'],
   ]
   // A board lesson owns the whole screen (its own back pill returns here); its notes view shows the course again.
   const player = isPlayer(loc.pathname, loc.search)

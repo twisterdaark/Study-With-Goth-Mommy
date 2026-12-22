@@ -1,0 +1,56 @@
+/* Export tab: take the course with you (PDFs, Anki). */
+.xp-page-ui { max-width: 980px; }
+.xp-intro-top { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
+.xp-h { margin: 0; font-family: var(--display); font-size: 1.25rem; letter-spacing: 0.04em; }
+.xp-lead { margin: 0; }
+.xp-format-note { margin: 0.55rem 0 0; }
+.xp-status { overflow-wrap: anywhere; }
+
+/* Print / Phone: two halves of a pill, the highlight slides between them */
+.xp-seg { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; flex: none;
+  border: 1px solid rgba(240, 225, 245, 0.14); background: rgba(22, 13, 28, 0.62); isolation: isolate; }
+.xp-seg-ink { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px;
+  background: linear-gradient(180deg, rgba(194, 59, 99, 0.55), rgba(122, 29, 60, 0.62)); border: 1px solid rgba(240, 182, 200, 0.5);
+  box-shadow: 0 2px 12px rgba(194, 59, 99, 0.28); transition: transform 0.38s var(--spring); }
+.xp-seg.is-phone .xp-seg-ink { transform: translateX(100%); }
+.xp-seg button.xp-seg-opt { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 86px; padding: 0.3rem 0.8rem; background: none;
+  border: 0; box-shadow: none; border-radius: 9px; color: var(--muted); font-size: 0.88rem; font-weight: 600; line-height: 1.2; }
+.xp-seg button.xp-seg-opt small { font-size: 0.7rem; font-weight: 500; opacity: 0.8; }
+.xp-seg button.xp-seg-opt:hover:not(:disabled) { transform: none; box-shadow: none; filter: none; color: var(--text); }
+.xp-seg button.xp-seg-opt.on { color: #fff; }
+
+.xp-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 900px) { .xp-grid { grid-template-columns: 1fr 1fr; } }
+.xp-card { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'ico body' '. go'; gap: 0.7rem 0.85rem; align-items: start; align-content: start;
+  animation: rise 0.45s var(--out) both; }
+.xp-grid > .xp-card:nth-child(2) { animation-delay: 0.05s; }
+.xp-grid > .xp-card:nth-child(3) { animation-delay: 0.1s; }
+.xp-grid > .xp-card:nth-child(4) { animation-delay: 0.15s; }
+.xp-card > .xp-ico { grid-area: ico; }
+.xp-card > .stack { grid-area: body; min-width: 0; }
+.xp-card > .xp-go { grid-area: go; justify-self: start; }
+@media (min-width: 560px) and (max-width: 899px) {
+  .xp-card { grid-template-columns: auto 1fr auto; grid-template-areas: 'ico body go'; align-items: center; }
+  .xp-card > .xp-go { justify-self: end; white-space: nowrap; }
+}
+.xp-card h3, .xp-anki h3 { margin: 0; font-size: 1.05rem; }
+.xp-card p, .xp-anki p { margin: 0; }
+.xp-meta { color: #d9c4e6; opacity: 0.85; }
+.xp-more { align-self: flex-start; margin-top: 0.2rem; }
+.xp-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-size: 1.25rem; color: #f3d9ff;
+  background: radial-gradient(circle at 35% 30%, rgba(194, 59, 99, 0.45), rgba(60, 30, 80, 0.55)); border: 1px solid rgba(240, 182, 200, 0.3);
+  box-shadow: 0 0 16px rgba(194, 59, 99, 0.18); flex: none; }
+
+.xp-anki { display: flex; flex-direction: column; gap: 0.75rem; animation: rise 0.45s var(--out) 0.2s both; }
+.xp-anki-top { display: flex; gap: 0.85rem; align-items: center; }
+.xp-check { display: flex; gap: 0.55rem; align-items: flex-start; cursor: pointer; line-height: 1.35; }
+.xp-check input { margin-top: 0.2rem; flex: none; width: auto; }
+.xp-check.off { opacity: 0.55; cursor: default; }
+.xp-anki-go { gap: 0.6rem; }
+.xp-how ol { margin: 0.6rem 0 0.4rem; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+.xp-how code { font-size: 0.82rem; overflow-wrap: anywhere; }
+.xp-how p { margin: 0; }
+
+/* the small "PDF" / "Anki" buttons other tabs carry */
+.xp-quick { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .xp-seg-ink { transition: none; } .xp-card, .xp-anki { animation: none; } }
