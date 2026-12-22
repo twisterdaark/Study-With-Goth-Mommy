@@ -29,14 +29,14 @@ export function useCourse() {
 function Tabs({ tabs, courseId }: { tabs: [string, string][]; courseId: string }) {
   const nav = useRef<HTMLElement>(null)
   const loc = useLocation()
-  const [ink, setInk] = useState<{ left: number; width: number } | null>(null)
+  const [ink, setInk] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const labels = tabs.map((t) => t[1]).join()
   useLayoutEffect(() => {
     const place = () => {
       const n = nav.current
       const a = n?.querySelector<HTMLElement>('a.active')
       if (!n || !a) return setInk(null)
-      setInk({ left: a.offsetLeft, width: a.offsetWidth })
+      setInk({ left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight })
       const target = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2
       n.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
     }
@@ -44,9 +44,24 @@ function Tabs({ tabs, courseId }: { tabs: [string, string][]; courseId: string }
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [loc.pathname, labels])
+  // Where the strip still runs off the side (narrow windows), a mouse wheel over it moves it sideways.
+  useEffect(() => {
+    const n = nav.current
+    if (!n) return
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || e.ctrlKey) return
+      const to = Math.max(0, Math.min(n.scrollWidth - n.clientWidth, n.scrollLeft + e.deltaY))
+      // at either end the page scrolls as usual
+      if (Math.abs(to - n.scrollLeft) < 1) return
+      e.preventDefault()
+      n.scrollLeft = to
+    }
+    n.addEventListener('wheel', wheel, { passive: false })
+    return () => n.removeEventListener('wheel', wheel)
+  }, [])
   return (
     <nav className="tabs" ref={nav}>
-      {ink && <span className="tab-ink" style={{ transform: `translateX(${ink.left}px)`, width: ink.width }} aria-hidden />}
+      {ink && <span className="tab-ink" style={{ transform: `translate(${ink.left}px, ${ink.top}px)`, width: ink.width, height: ink.height }} aria-hidden />}
       {tabs.map(([to, label]) => (
         <NavLink key={to} to={to ? `/c/${courseId}/${to}` : `/c/${courseId}`} end data-sfx="page">
           {label}

@@ -118,13 +118,16 @@ export function Arch({ className = '' }: { className?: string }) {
   )
 }
 
+/** A real answer rather than a one-liner: she steps back a little so there is room to read it. */
+const isLong = (line: string) => line.length > 180
+
 /** Wide screens: Mommy in a column at the side of every page. */
 export function Companion() {
   const c = useCompanion()
   return (
-    <aside className={`companion ${c.speaking ? 'speaking' : ''}`}>
+    <aside className={`companion ${c.speaking ? 'speaking' : ''} ${isLong(c.line) ? 'long' : ''}`}>
       <Arch />
-      <SpeechBubble className="tail-up" />
+      <SpeechBubble max={Infinity} className="tail-up" />
       <AskBeside />
       <VoiceButtons />
       <HeartMeter />
@@ -144,9 +147,9 @@ export function Dock() {
   return (
     <div className={`dock ${open ? 'open' : ''} ${c.speaking ? 'speaking' : ''}`}>
       {open && (
-        <div className="dock-sheet">
+        <div className={`dock-sheet ${isLong(c.line) ? 'long' : ''}`}>
           <Arch className="small" />
-          <SpeechBubble max={2000} className="tail-up" />
+          <SpeechBubble max={Infinity} className="tail-up" />
           <AskBeside />
         </div>
       )}

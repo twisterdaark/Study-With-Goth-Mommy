@@ -325,9 +325,19 @@ details[open] > :not(summary) { animation: tab-in 0.35s var(--out) both; }
 .tabs a { position: relative; z-index: 1; padding: 0.45rem 1rem; color: var(--muted); text-decoration: none; border-radius: 999px; white-space: nowrap; font-size: 0.92rem; transition: color 0.25s; }
 .tabs a:hover { color: var(--text); }
 .tabs a.active { color: #fff; }
-.tab-ink { position: absolute; z-index: 0; top: 0.3rem; bottom: 0.3rem; left: 0; border-radius: 999px; pointer-events: none;
+/* room to spare: every tab is in view, on two rows if it takes two */
+@media (min-width: 761px) {
+  .tabs { flex-wrap: wrap; overflow: visible; border-radius: 24px; }
+  .tabs a { padding: 0.4rem 0.8rem; }
+}
+/* a narrow window with a mouse: a bar to drag */
+@media (max-width: 760px) and (hover: hover) {
+  .tabs { border-radius: 18px; scrollbar-width: thin; scrollbar-color: rgba(199, 166, 240, 0.4) transparent; }
+  .tabs::-webkit-scrollbar { display: block; height: 6px; }
+}
+.tab-ink { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 999px; pointer-events: none;
   background: linear-gradient(180deg, rgba(194, 59, 99, 0.65), rgba(122, 29, 60, 0.7)); box-shadow: inset 0 0 0 1px rgba(240, 182, 200, 0.35), 0 0 18px rgba(194, 59, 99, 0.35);
-  transition: transform 0.5s var(--spring), width 0.5s var(--spring); }
+  transition: transform 0.5s var(--spring), width 0.5s var(--spring), height 0.3s; }
 
 .drop { border: 1.5px dashed rgba(199, 166, 240, 0.35); border-radius: var(--radius); padding: 2rem; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; text-align: center; cursor: pointer; background: rgba(20, 12, 26, 0.75);
   transition: border-color 0.3s, box-shadow 0.3s, transform 0.35s var(--spring), background-color 0.3s; }
@@ -520,6 +530,26 @@ button.danger-solid { background: linear-gradient(180deg, #d24a72, #8f2148); }
 .say-wave i:nth-child(2) { animation-delay: 0.15s; }
 .say-wave i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes wave { 0%, 100% { transform: translateY(0); opacity: 0.6 } 50% { transform: translateY(-3px); opacity: 1 } }
+.say ol, .say ul { margin: 0.3rem 0; padding-inline-start: 1.5rem; }
+/* The column always fits the window: her picture gives way first, then the bubble scrolls inside itself, and the
+   ask box stays in reach. The space at the foot is for Claude's own round chat button. */
+.companion { max-height: calc(100vh - 80px - 72px); }
+.companion > * { flex: none; }
+.companion > .arch { align-self: center; width: min(100%, max(160px, calc((100vh - 600px) * 0.918))); transition: width 0.45s var(--out), box-shadow 0.5s; }
+.companion.long > .arch { width: min(100%, max(150px, calc((100vh - 640px) * 0.918))); }
+/* a long answer matters more than the heart meter */
+.companion.long > .rw-meter { display: none; }
+.companion.long .emote, .dock-sheet.long .emote { display: none; }
+.companion > .say { flex: 0 1 auto; min-height: 7.2rem; display: flex; flex-direction: column; }
+.companion > .say .say-in { flex: 0 1 auto; min-height: 0; max-height: none; }
+.say-in { overscroll-behavior: contain; }
+/* too short for all of it: the column scrolls with the page instead */
+@media (max-height: 600px) {
+  .companion { position: static; max-height: none; }
+}
+@media (max-height: 740px) {
+  .companion > .rw-meter { display: none; }
+}
 .voice-buttons { gap: 0.4rem; }
 
 .emote { position: absolute; top: 5%; left: 0; right: 0; margin: 0 auto; width: max-content; z-index: 3; padding: 0.25rem 0.75rem; border-radius: 999px 999px 999px 4px; font-family: var(--serif); font-style: italic; font-size: 1.05rem;
@@ -555,6 +585,9 @@ button.danger-solid { background: linear-gradient(180deg, #d24a72, #8f2148); }
   background: rgba(16, 9, 21, 0.97); border: 1px solid var(--line); box-shadow: 0 -10px 50px rgba(0, 0, 0, 0.7); max-height: 62vh; overflow: auto; animation: sheet-in 0.45s var(--spring) both; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(40px) scale(0.96) } to { opacity: 1; transform: none } }
 .dock-sheet .say-in { max-height: 48vh; }
+.dock-sheet.long { max-height: 78vh; }
+.dock-sheet.long .say-in { max-height: 38vh; }
+.dock-sheet.long .arch { width: 130px; justify-self: center; }
 .dock-sheet .say.tail-up::before { display: none; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(240, 182, 200, 0.5), 0 0 0 0 rgba(194, 59, 99, 0.6) } 50% { box-shadow: 0 0 0 2px rgba(240, 182, 200, 0.5), 0 0 0 9px rgba(194, 59, 99, 0) } }
 
