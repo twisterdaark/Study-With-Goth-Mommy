@@ -30,6 +30,7 @@ import {
   useRewards,
 } from '../lib/rewards'
 import type { GirlId } from '../lib/girls'
+import { lookFor, wornOn } from '../lib/looks'
 import { getSettings, nameOf, saveSettings, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { companionNow, type Mood, murmur, say, setMood } from '../lib/voice'
@@ -788,6 +789,22 @@ function Stat({ icon, value, label, best }: { icon: Icon; value: ReactNode; labe
   )
 }
 
+/** Puts something on, and a separate button to take it off again: one button for both undid itself on a double click. */
+function PutOn({ on, off, put, label, worn, takeOff, className = '' }: { on: boolean; put: () => void; off: () => void; label: string; worn: string; takeOff: string; className?: string }) {
+  return (
+    <span className="rw-put">
+      <button className={`swatch ${className} ${on ? 'on' : ''}`} onClick={() => !on && put()} aria-pressed={on}>
+        {on ? worn : label}
+      </button>
+      {on && (
+        <button className="ghost small" onClick={off}>
+          {takeOff}
+        </button>
+      )}
+    </span>
+  )
+}
+
 function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: boolean }) {
   const s = useSettings()
   const away = r.girl !== s.girl
@@ -795,20 +812,29 @@ function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: b
   const pets = u.kind === 'pets' ? petPack(u.id === 'pets-1' ? 1 : 2, r.girl) : []
   let extra: ReactNode = null
   if (unlocked && u.kind === 'accessory') {
-    const on = isWorn(u.id as AccessoryId, r)
-    extra = (
-      <button className={`swatch ${on ? 'on' : ''}`} onClick={() => setWorn(u.id as AccessoryId, !on, r.girl)} aria-pressed={on}>
-        {on ? 'She’s wearing it' : 'Ask her to wear it'}
-      </button>
+    const id = u.id as AccessoryId
+    const on = isWorn(id, r)
+    // Some looks have their own painted one, and it stays: say so rather than claim she put on a second.
+    const own = wornOn(lookFor(r.girl, s.persona), [id]).length === 0
+    extra = own ? (
+      <span className="small muted">This look already has her own</span>
+    ) : (
+      <PutOn on={on} put={() => setWorn(id, true, r.girl)} off={() => setWorn(id, false, r.girl)} label="Ask her to wear it" worn="✓ She’s wearing it" takeOff="Take it off" />
     )
   } else if (unlocked && board && away) {
     extra = <span className="small muted">On your board while you study with {nameOf(s, r.girl)}</span>
   } else if (unlocked && board) {
     const on = s.boardStyle === board.id
     extra = (
-      <button className={`swatch sw-${board.id} ${on ? 'on' : ''}`} onClick={() => saveSettings({ boardStyle: on ? 'chalk' : board.id })} aria-pressed={on}>
-        {on ? 'On your board' : 'Use on the board'}
-      </button>
+      <PutOn
+        on={on}
+        put={() => saveSettings({ boardStyle: board.id })}
+        off={() => saveSettings({ boardStyle: 'chalk' })}
+        label="Use on the board"
+        worn="✓ On your board"
+        takeOff="Back to chalk"
+        className={`sw-${board.id}`}
+      />
     )
   } else if (u.kind === 'pets' && pets.length && s.persona !== 'plain') {
     extra = <span className="rw-pets">{pets.map((x) => `“${x}”`).join(' · ')}</span>

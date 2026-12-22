@@ -32,3 +32,16 @@ describe('starting up', () => {
     expect(rewards.studiedWith()).toEqual(['gyaru'])
   })
 })
+
+describe('settings picked while the cloud copy loads', () => {
+  it('keeps them, takes the rest, and says they need sending up', async () => {
+    vi.resetModules()
+    const s = await import('../settings')
+    s.saveSettings({ boardStyle: 'velvet' })
+    expect(s.applyRemoteSettings({ boardStyle: 'chalk', hud: 'focus' })).toBe(true)
+    expect(s.getSettings()).toMatchObject({ boardStyle: 'velvet', hud: 'focus' })
+    s.saveSettings({ boardStyle: 'rose' })
+    expect(s.applyRemoteSettings({ boardStyle: 'chalk' })).toBe(false)
+    expect(s.getSettings().boardStyle).toBe('chalk')
+  })
+})

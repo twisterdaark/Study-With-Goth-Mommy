@@ -138,7 +138,7 @@ async function merge(docs: Record<string, unknown>[]) {
   applying = true
   try {
     // settings first: an old-shape copy of her affection goes to the girl you picked, so she must be known
-    for (const d of docs) if (d.t === 'settings') applyRemoteSettings(d.prefs as object)
+    for (const d of docs) if (d.t === 'settings' && applyRemoteSettings(d.prefs as object)) settingsDirty = true
     for (const d of docs) {
       if (d.t === 'settings') continue
       if (d.t === 'rewards') {
