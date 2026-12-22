@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AnswerRecord, Question } from '../lib/db'
 import { QUESTION_TYPE_LABELS } from '../lib/db'
-import { isWritten, pct } from '../lib/grading'
+import { isWritten, markTone, pct } from '../lib/grading'
 import { choiceLetter, choiceText, dirOf, isArabic } from '../lib/lang'
 import { Markdown } from './Markdown'
 
@@ -87,7 +87,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       {revealed && (
         <div className="reveal">
           {answer.score != null && (
-            <p className={`verdict ${answer.score >= 0.999 ? 'good' : answer.score > 0 ? 'mid' : 'bad'}`}>
+            <p className={`verdict ${markTone(answer.score)}`}>
               {isWritten(q) ? `Score: ${pct(answer.score)}` : answer.score >= 0.999 ? 'Correct' : answer.score > 0 ? `Partly right (${pct(answer.score)})` : 'Not quite'}
             </p>
           )}

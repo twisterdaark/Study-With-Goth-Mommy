@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AnswerRecord, Attempt, Lesson, Question, QuestionType, Unit } from '../db'
 import { advice, band, breakdown, courseWeakSpots, rankScore, weakest } from '../weakspots'
+import { markTone } from '../grading'
 
 const units = [
   { id: 'u2', order: 1 },
@@ -127,5 +128,6 @@ describe('courseWeakSpots', () => {
 })
 
 it('bands scores', () => {
-  expect([band(0.9), band(0.8), band(0.7), band(0.6), band(0.2)]).toEqual(['good', 'good', 'mid', 'mid', 'bad'])
+  expect([band(0.9), band(0.8), band(0.7), band(0.5), band(0.49)]).toEqual(['good', 'good', 'mid', 'mid', 'bad'])
+  expect([markTone(1), markTone(0.75), markTone(0.5), markTone(0.49), markTone(0)]).toEqual(['good', 'mid', 'mid', 'bad', 'bad'])
 })

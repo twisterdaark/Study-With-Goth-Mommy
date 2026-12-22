@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { RelationshipCard } from '../components/Rewards'
 import { CourseWeakSpots } from '../components/WeakSpots'
 import { letter, pct, questionStats } from '../lib/grading'
+import { band } from '../lib/weakspots'
 import { useCourse } from './CourseLayout'
 
 export function Progress() {
@@ -71,7 +72,7 @@ export function Progress() {
                 </td>
                 <td>
                   <div className="bar">
-                    <span style={{ width: `${Math.max(0, Math.min(1, r.mastery ?? 0)) * 100}%` }} className={r.mastery == null ? '' : r.mastery >= 0.8 ? 'good' : r.mastery >= 0.6 ? 'mid' : 'bad'} />
+                    <span style={{ width: `${Math.max(0, Math.min(1, r.mastery ?? 0)) * 100}%` }} className={r.mastery == null ? '' : band(r.mastery)} />
                   </div>
                   <span className="small muted">{pct(r.mastery)}</span>
                 </td>

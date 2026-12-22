@@ -6,7 +6,7 @@ import { QuestionCard } from '../components/QuestionCard'
 import { createAttempt, finishAttempt, gradeOne, saveProgress } from '../lib/attempts'
 import { isAnswered, resumeIndex } from '../lib/resume'
 import { type AnswerRecord, type Attempt, db, type Question } from '../lib/db'
-import { isWritten, letter, pct } from '../lib/grading'
+import { isWritten, letter, markTone, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
 import { useCountUp } from '../lib/motion'
 import { sfx } from '../lib/sfx'
@@ -185,7 +185,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
         {answers.map((x, k) => (
           <button
             key={k}
-            className={[k === i && 'current', answered(x) && 'done', flags.has(k) && 'flag', !isExam && x.score != null && (x.score >= 0.999 ? 'good' : 'bad')]
+            className={[k === i && 'current', answered(x) && 'done', flags.has(k) && 'flag', !isExam && x.score != null && markTone(x.score)]
               .filter(Boolean)
               .join(' ')}
             onClick={() => setI(k)}

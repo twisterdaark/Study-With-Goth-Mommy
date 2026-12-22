@@ -25,6 +25,11 @@ export function attemptScore(answers: AnswerRecord[]): number | null {
   return graded.reduce((n, a) => n + (a.score ?? 0), 0) / graded.length
 }
 
+/** From here on an answer or a result is a pass: never shown in red. */
+export const PASS = 0.5
+/** The colour of one answer's mark: green when it's all right, gold from half marks up, red below. */
+export const markTone = (score: number): 'good' | 'mid' | 'bad' => (score >= 0.999 ? 'good' : score >= PASS ? 'mid' : 'bad')
+
 export function pct(x: number | null | undefined): string {
   return x == null ? '–' : `${Math.round(x * 100)}%`
 }

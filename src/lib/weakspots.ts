@@ -1,6 +1,7 @@
 // Weak spots: where the marks were lost, by unit and by question type, for one finished attempt and across every
 // finished attempt in a course (with a trend). Pure functions over the stored rows, so they can be tested.
 import type { Attempt, Lesson, Question, QuestionType, Unit } from './db'
+import { PASS } from './grading'
 
 /** An answer at or above this counts as right (the same line the results page uses for "missed"). */
 export const RIGHT = 0.7
@@ -200,5 +201,5 @@ export function courseWeakSpots(
   return { spots, untested, attempts: counted }
 }
 
-/** Colour band of a score bar. */
-export const band = (x: number) => (x >= WEAK ? 'good' : x >= 0.6 ? 'mid' : 'bad')
+/** Colour band of a score bar: red only below a pass. */
+export const band = (x: number) => (x >= WEAK ? 'good' : x >= PASS ? 'mid' : 'bad')
