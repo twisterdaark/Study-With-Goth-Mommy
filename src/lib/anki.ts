@@ -3,8 +3,8 @@
 // as \( \) and \[ \] (Anki renders those with MathJax), tags `course::unit`. Pure.
 import { type Question, QUESTION_TYPE_LABELS } from './db'
 import type { ExportData } from './exportDoc'
+import { choiceLetter, choiceText, isArabic } from './lang'
 
-const LETTERS = 'ABCDEFGHIJ'
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** One level of an Anki tag: no spaces (Anki splits tags on them) and no colons (`::` is its tag tree). */
@@ -78,12 +78,13 @@ export function termCards(d: ExportData): AnkiCard[] {
 
 /** A bank question as a card: the question (and its choices) in front, the answer and why on the back. */
 export function questionCard(q: Question, tag: string): AnkiCard {
-  const choices = q.choices.map((c, i) => `${LETTERS[i]}. ${ankiField(c)}`).join('<br>')
+  const ar = isArabic(q.prompt)
+  const choices = q.choices.map((c, i) => `${choiceLetter(i, ar)}. ${ankiField(choiceText(c, ar))}`).join('<br>')
   const kind = `<small>${esc(QUESTION_TYPE_LABELS[q.type])}</small>`
   const front = [ankiField(q.prompt), choices, kind].filter(Boolean).join('<br><br>')
   const right = q.correct.filter((i) => i >= 0 && i < q.choices.length)
   const answer = q.choices.length
-    ? `<b>${right.map((i) => `${LETTERS[i]}. ${ankiField(q.choices[i])}`).join('<br>') || '(no answer saved)'}</b>`
+    ? `<b>${right.map((i) => `${choiceLetter(i, ar)}. ${ankiField(choiceText(q.choices[i], ar))}`).join('<br>') || '(no answer saved)'}</b>`
     : ankiField(q.modelAnswer || '(no model answer saved)') +
       (q.rubric.length ? `<br><br>${q.rubric.map((r) => `• ${ankiField(r)}`).join('<br>')}` : '')
   const why = q.explanation.trim() ? `<br><br><i>${ankiField(q.explanation)}</i>` : ''
@@ -95,10 +96,13 @@ export function bankCards(d: ExportData): AnkiCard[] {
   return d.questions.map((q) => questionCard(q, tag(q.unitId)))
 }
 
+/** An Arabic side of a card reads from the right. */
+const side = (html: string) => (isArabic(html.replace(/<[^>]*>/g, ' ')) ? `<div dir="rtl">${html}</div>` : html)
+
 /** The file Anki's File > Import reads: header lines, then front, back and tags separated by tabs. */
 export function ankiFile(deck: string, cards: AnkiCard[]): string {
   const head = ['#separator:tab', '#html:true', '#notetype:Basic', `#deck:${deck.replace(/[\t\n\r]+/g, ' ').trim() || 'Study'}`, '#tags column:3']
-  const rows = cards.map((c) => [c.front, c.back, c.tags.map(ankiTag).join(' ')].map((f) => f.replace(/[\t\r\n]+/g, ' ')).join('\t'))
+  const rows = cards.map((c) => [side(c.front), side(c.back), c.tags.map(ankiTag).join(' ')].map((f) => f.replace(/[\t\r\n]+/g, ' ')).join('\t'))
   return [...head, ...rows].join('\n') + '\n'
 }
 

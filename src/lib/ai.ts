@@ -262,17 +262,38 @@ ${JSON.stringify(z.toJSONSchema(schema))}`
   }
 }
 
-/** Reads photos of notes or scanned pages and writes them out as text notes. */
-export async function transcribeImages(images: Material[], opts?: RunOptions): Promise<string> {
+const TRANSCRIBE = (n: number) =>
+  `Transcribe these ${n} photo(s) of course material into clean Markdown notes, in order. Keep every heading, definition, formula (as LaTeX), list and table; describe diagrams in a sentence or two in [brackets]. Write in the language of the photos and never translate: Arabic pages are read right to left (tables and columns too), and vowel marks (تشكيل), digits and symbols stay exactly as printed. Output only the notes.`
+
+/** Pages read per request: few enough that a full page of dense notes never gets cut off. */
+const PAGES_AT_ONCE = 5
+
+/** Reads photos of notes or scanned pages and writes them out as text notes, a few pages at a time. `onStep` hears how
+ *  many pages are done. */
+export async function transcribeImages(images: Material[], opts?: RunOptions, onStep?: (done: number, total: number) => void): Promise<string> {
   const sample = await getSample()
   if (!sample) throw new AIError("Claude isn't reachable from this page. Open the app inside Claude.")
-  const { blobs } = await imageBlobs(images)
+  const lim = await sample.limits().catch(() => null)
+  if (!lim?.images) throw new AIError('Photos can’t be read from here.')
+  const size = Math.max(1, Math.min(PAGES_AT_ONCE, lim.images.maxCount))
+  const read = async (part: Material[]): Promise<string> => {
+    const { text, truncated } = await sample(TRANSCRIBE(part.length), {
+      images: part.map((m) => base64ToBlob(m.data, m.mediaType)),
+      cache: false,
+      signal: opts?.signal,
+      onText: (u) => opts?.onProgress?.(u.text.length),
+    })
+    if (!truncated || part.length === 1) return text
+    const half = Math.ceil(part.length / 2)
+    return `${await read(part.slice(0, half))}\n\n${await read(part.slice(half))}`
+  }
+  const out: string[] = []
   try {
-    const { text } = await sample(
-      `Transcribe these ${blobs.length} photo(s) of course material into clean Markdown notes, in order. Keep every heading, definition, formula (as LaTeX), list and table; describe diagrams in a sentence or two in [brackets]. Write in the language of the photos and never translate: Arabic pages are read right to left (tables and columns too), and vowel marks (تشكيل), digits and symbols stay exactly as printed. Output only the notes.`,
-      { images: blobs, cache: false, signal: opts?.signal, onText: (u) => opts?.onProgress?.(u.text.length) },
-    )
-    return text
+    for (let i = 0; i < images.length; i += size) {
+      onStep?.(i, images.length)
+      out.push(await read(images.slice(i, i + size)))
+    }
+    return out.join('\n\n')
   } catch (e) {
     throw claudeError(e)
   }

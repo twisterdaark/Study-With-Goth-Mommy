@@ -23,6 +23,8 @@ import inter400 from '@fontsource/inter/files/inter-latin-400-normal.woff2?inlin
 import inter400i from '@fontsource/inter/files/inter-latin-400-italic.woff2?inline'
 import inter700 from '@fontsource/inter/files/inter-latin-700-normal.woff2?inline'
 import inter700i from '@fontsource/inter/files/inter-latin-700-italic.woff2?inline'
+import arab400 from '@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-500-normal.woff2?inline'
+import arab700 from '@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-700-normal.woff2?inline'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { Markdown } from '../components/Markdown'
@@ -59,6 +61,8 @@ const FONT_FACES: [string, number, 'normal' | 'italic', string][] = [
   ['XPInter', 400, 'italic', inter400i],
   ['XPInter', 700, 'normal', inter700],
   ['XPInter', 700, 'italic', inter700i],
+  ['XPArabic', 400, 'normal', arab400],
+  ['XPArabic', 700, 'normal', arab700],
   ['KaTeX_AMS', 400, 'normal', amsR],
   ['KaTeX_Caligraphic', 400, 'normal', calR],
   ['KaTeX_Fraktur', 400, 'normal', frakR],
@@ -88,7 +92,7 @@ const katexRules = katexCss.replace(/@font-face\{[^}]*\}/g, '')
 /** The print style: dark on white, clean headings. Every block has its spacing inside it (padding, not margins), so
  *  the heights measured one by one add up to the column exactly. */
 const PRINT_CSS = `
-.xp-page,.xp-measure{font-family:XPInter,"Helvetica Neue",Arial,sans-serif;color:#1d1a22;line-height:1.36;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;overflow-wrap:anywhere}
+.xp-page,.xp-measure{font-family:XPInter,XPArabic,"Helvetica Neue",Arial,sans-serif;color:#1d1a22;line-height:1.36;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;overflow-wrap:anywhere}
 .xp-page{position:relative;background:#fff;box-sizing:border-box;overflow:hidden}
 .xp-page *,.xp-measure *{box-sizing:border-box}
 .xp-head{position:absolute;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:1px solid #d8d2de;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#6c6375;white-space:nowrap;overflow:hidden}
@@ -148,6 +152,17 @@ const PRINT_CSS = `
 .xp-q em{color:#8a8292;font-size:.86em}
 .xp-ans{padding-bottom:.5em}
 .xp-ans em{color:#4a4352}
+.xp-b [dir=rtl],.xp-band[dir=rtl]{line-height:1.62;text-align:right}
+[dir=rtl],[dir=rtl] *,.xp-ar *{letter-spacing:0!important}
+[dir=rtl] em,.xp-lead [dir=rtl]{font-style:normal}
+[dir=rtl] ul,[dir=rtl] ol{padding-left:0;padding-right:1.15em}
+[dir=rtl] th,[dir=rtl] td{text-align:right}
+.xp-tip>.md[dir=rtl]{border-left:0;border-right:3px solid #8a4fa3}
+.xp-example>.md[dir=rtl]{border-left:0;border-right:3px solid #b8ab84}
+.xp-figure>.md[dir=rtl]{padding:.1em .55em .1em 0;border-left:0;border-right:2px solid #d8d2de}
+.xp-ar .md:not([dir=rtl])>*{unicode-bidi:plaintext}
+.katex{direction:ltr;unicode-bidi:isolate}
+.xp-head,.xp-foot,.xp-head b,.xp-head span,.xp-foot span{unicode-bidi:plaintext}
 `
 
 let docFonts: Promise<void> | null = null
@@ -156,9 +171,12 @@ function ensureDocFonts(): Promise<void> {
   if (!docFonts) {
     const style = document.createElement('style')
     style.id = 'xp-fonts'
-    style.textContent = faceCss('XPInter')
+    style.textContent = faceCss('XPInter') + faceCss('XPArabic')
     document.head.appendChild(style)
-    docFonts = Promise.all(['400', 'italic 400', '700', 'italic 700'].map((w) => document.fonts.load(`${w} 12px XPInter`)))
+    docFonts = Promise.all([
+      ...['400', 'italic 400', '700', 'italic 700'].map((w) => document.fonts.load(`${w} 12px XPInter`)),
+      ...['400', '700'].map((w) => document.fonts.load(`${w} 12px XPArabic`, 'عربي')),
+    ])
       .then(() => undefined)
       .catch(() => undefined)
   }
@@ -230,7 +248,7 @@ async function layOut(doc: PrintDoc, colW: number, fullW: number, font: number):
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 function bandHtml(doc: PrintDoc): string {
-  return `<div class="xp-band"><h1>${escHtml(doc.title)}</h1><p class="xp-course">${escHtml(doc.course)}</p>${
+  return `<div class="xp-band"${doc.rtl ? ' dir="rtl"' : ''}><h1>${escHtml(doc.title)}</h1><p class="xp-course">${escHtml(doc.course)}</p>${
     doc.intro ? `<p class="xp-intro">${escHtml(doc.intro)}</p>` : ''
   }<hr></div>`
 }
@@ -238,7 +256,7 @@ function bandHtml(doc: PrintDoc): string {
 /** One page as XHTML: header, the title band on page one, its columns, and the page number. */
 function pageNode(doc: PrintDoc, g: Geometry, font: number, cols: HTMLElement[][], n: number, total: number, colW: number, band: HTMLElement | null): HTMLElement {
   const page = document.createElement('div')
-  page.className = 'xp-page'
+  page.className = doc.rtl ? 'xp-page xp-ar' : 'xp-page'
   page.style.cssText = `width:${g.w}px;height:${g.h}px;font-size:${font}px`
   const head = document.createElement('div')
   head.className = 'xp-head'
@@ -255,7 +273,8 @@ function pageNode(doc: PrintDoc, g: Geometry, font: number, cols: HTMLElement[][
   }
   const body = document.createElement('div')
   body.className = 'xp-cols'
-  body.style.cssText = `left:${g.margin}px;top:${bodyTop}px;gap:${g.gap}px`
+  if (doc.rtl) body.dir = 'rtl'
+  body.style.cssText = `left:${g.margin}px;width:${g.w - 2 * g.margin}px;top:${bodyTop}px;gap:${g.gap}px`
   cols.forEach((blocks, i) => {
     const c = document.createElement('div')
     c.className = 'xp-col'
@@ -275,7 +294,7 @@ function pageNode(doc: PrintDoc, g: Geometry, font: number, cols: HTMLElement[][
   const foot = document.createElement('div')
   foot.className = 'xp-foot'
   foot.style.cssText = `left:${g.margin}px;right:${g.margin}px;bottom:${g.margin * 0.45}px;height:${g.foot}px`
-  foot.innerHTML = `<span>${escHtml(doc.title)} · ${escHtml(doc.course)}</span><span>Page ${n} of ${total}</span>`
+  foot.innerHTML = `<span>${escHtml(doc.title)} · ${escHtml(doc.course)}</span><span>${doc.rtl ? `صفحة ${n} من ${total}` : `Page ${n} of ${total}`}</span>`
   page.appendChild(foot)
   return page
 }

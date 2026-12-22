@@ -6,7 +6,8 @@ import { useNavigate } from 'react-router-dom'
 import { type Job, useJob } from '../components/Job'
 import { generateOutline } from '../lib/ai'
 import { db, deleteCourse, uid } from '../lib/db'
-import { fileToMaterials, textToMaterial } from '../lib/files'
+import { textToMaterial } from '../lib/files'
+import { readFile } from '../lib/scans'
 import type { TeachLang } from '../lib/lang'
 import { getSettings } from '../lib/settings'
 import { isNotes, provisionalName } from '../lib/home'
@@ -87,12 +88,16 @@ export function useCreate(onBuilding: (id: string) => void): Create {
         const errs: string[] = []
         for (const f of picked) {
           try {
-            await db.materials.bulkAdd(await fileToMaterials(f, id))
+            const r = await readFile(f, id, opts, job.setLabel)
+            await db.materials.bulkAdd(r.materials)
+            if (r.note) errs.push(r.note)
           } catch (e) {
+            if (opts.signal.aborted) throw e
             errs.push(e instanceof Error ? e.message : String(e))
           }
         }
         setWarn(errs)
+        job.setLabel(label)
         const materials = await db.materials.where({ courseId: id }).sortBy('addedAt')
         if (!materials.length && !topic) throw new Error("I couldn't read any of those files. Try PDF, PowerPoint, Word, photos or text.")
         // With files, what you typed is a note on them; without, it is the whole topic.

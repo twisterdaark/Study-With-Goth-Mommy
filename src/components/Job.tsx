@@ -9,6 +9,8 @@ export interface Job {
   run: (label: string, fn: (opts: Required<RunOptions>) => Promise<void>) => Promise<void>
   stop: () => void
   clearError: () => void
+  /** Says what it is doing now, while it runs. */
+  setLabel: (l: string) => void
 }
 
 /** Tracks one long AI request: progress, errors and a Stop button. */
@@ -41,7 +43,7 @@ export function useJob(): Job {
 
   const stop = useCallback(() => ctrl.current?.abort(), [])
   const clearError = useCallback(() => setError(''), [])
-  return { busy, label, chars, error, run, stop, clearError }
+  return { busy, label, chars, error, run, stop, clearError, setLabel }
 }
 
 export function JobStatus({ job }: { job: Job }) {
