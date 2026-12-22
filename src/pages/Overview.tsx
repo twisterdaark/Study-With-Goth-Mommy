@@ -12,6 +12,7 @@ import { useCourse, type CourseData } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
 import { UnfinishedList } from '../components/Unfinished'
 import { QuizMeButton } from '../components/QuizLinks'
+import { CourseDue } from '../components/DueReviews'
 import { attemptStatus, latestUnfinished, unfinishedAttempts, useNow } from '../lib/resume'
 import './overview.css'
 
@@ -413,6 +414,7 @@ export function Overview() {
     <div className="stack overview">
       <JobStatus job={job} />
       {featured ? <AttemptBanner courseId={course.id} attempt={featured} /> : units.length > 0 && <Resume data={data} here={here} mode={lessonMode} />}
+      <CourseDue data={data} courseId={course.id} />
       {units.length > 0 && <StudyMode data={data} />}
       <UnfinishedList
         courseId={course.id}
