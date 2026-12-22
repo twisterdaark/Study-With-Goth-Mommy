@@ -54,3 +54,4 @@
 /* the small "PDF" / "Anki" buttons other tabs carry */
 .xp-quick { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .xp-seg-ink { transition: none; } .xp-card, .xp-anki { animation: none; } }
+@media (max-width: 480px) { .xp-intro-top > .grow { flex-basis: 100%; } }

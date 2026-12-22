@@ -11,6 +11,8 @@ export const bust: Rig = {
   skin: '#eac3b6',
   skinShade: '#e2b6aa',
   lid: '#b88a8a',
+  // her glasses sit close to the corners of her eyes, so the lid flick stops short of the rims
+  lidFlick: 0.25,
 }
 
 /** Her plain look head to toe (the version in lace fingerless gloves like her goth full body, standing the same way:

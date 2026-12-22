@@ -1,3 +1,4 @@
+import { dropMathSigns } from '../lib/money'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { JobStatus, useJob } from '../components/Job'
@@ -183,7 +184,7 @@ export function Bank() {
                 <span className="tag">{QUESTION_TYPE_LABELS[q.type]}</span>
                 <span className={`tag diff-${q.difficulty}`}>{q.difficulty}</span>
                 <span className="tag faint">{unitName(q.unitId)}</span>
-                <span className="grow clamp1">{q.prompt.replace(/[#*_`$]/g, '')}</span>
+                <span className="grow clamp1">{dropMathSigns(q.prompt).replace(/[#*_`]/g, '')}</span>
                 {st && <span className="small muted">{pct(st.last)} last</span>}
                 {q.starred && <span className="star on">★</span>}
               </div>

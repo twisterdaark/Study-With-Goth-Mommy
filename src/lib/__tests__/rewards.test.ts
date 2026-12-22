@@ -283,6 +283,13 @@ describe('each girl has her own love', () => {
   afterEach(() => saveSettings({ girl: 'goth' }))
   const lesson = (id: string) => rewardEvent('lesson', { id, voice: 'none' }, T0)
 
+  it('names what you finished at the board: a lesson, a summary or a solved problem', () => {
+    expect(rewardEvent('lesson', { id: 'n1' }).label).toContain('Lesson finished')
+    expect(rewardEvent('lesson', { id: 'quick:n1' }).label).toContain('Summary finished')
+    expect(rewardEvent('lesson', { id: 'unit:n1' }).label).toContain('Summary finished')
+    expect(rewardEvent('lesson', { id: 'solve:n1' }).label).toContain('Problem solved')
+  })
+
   it('gives hearts to the girl you study with, and keeps the others where they were', () => {
     resetRewards({ hearts: 125, lastDay: '2026-12-21', days: 1 })
     const a = lesson('L1')
@@ -304,20 +311,28 @@ describe('each girl has her own love', () => {
     expect(getRewards('goth').log).toHaveLength(1)
     expect(studiedWith()).toEqual(['goth', 'egirl'])
   })
-  it('levels up and unlocks things per girl', () => {
+  it('levels up per girl, and shares accessories and board looks', () => {
     resetRewards({ hearts: 125, lastDay: '2026-12-21', days: 1 })
     saveSettings({ girl: 'gyaru' })
     const o = lesson('L1')
     expect(o.levelUp).toBe(false)
     expect(isUnlocked('glasses')).toBe(false)
-    expect(isUnlocked('hair-ribbon', getRewards('goth'))).toBe(true)
+    // the ribbon came from Mommy, and everyone can wear it; names and stamps stay hers
+    expect(isUnlocked('hair-ribbon')).toBe(true)
+    expect(isUnlocked('stamp-star')).toBe(false)
+    expect(isUnlocked('stamp-star', getRewards('goth'))).toBe(true)
     saveSettings({ girl: 'goth' })
     const p = lesson('L2')
     expect(p.levelUp).toBe(true)
     expect(p.unlocked.map((u) => u.id).sort()).toEqual(['board-rose', 'glasses'])
-    // her board look is hers: with a girl who hasn't unlocked it, the board stays chalk
     expect(usableBoard('rose')).toBe('rose')
-    expect(usableBoard('rose', getRewards('gyaru'))).toBe('chalk')
+    expect(usableBoard('rose', getRewards('gyaru'))).toBe('rose')
+    expect(usableBoard('velvet', getRewards('gyaru'))).toBe('chalk')
+    // reaching level 2 with her brings the stamp, not the ribbon she already has
+    saveSettings({ girl: 'gyaru' })
+    const g = lesson('L3')
+    expect(g.levelUp).toBe(true)
+    expect(g.unlocked.map((u) => u.id)).toEqual(['stamp-star'])
     expect(usableBoard('neon', getRewards('gyaru'))).toBe('neon')
   })
   it('shares your answer and day streaks, and never pays twice for the same result', () => {
@@ -359,10 +374,11 @@ describe('each girl has her own love', () => {
     resetRewards({ hearts: 60 }, 'egirl')
     // resetRewards starts over for everyone: give Mommy hers back
     loadRewards({ v: 2, shared: {}, girls: { goth: { hearts: 600, updatedAt: 1 }, egirl: { hearts: 60, updatedAt: 1 } } })
-    expect(wornAccessories()).toEqual(['hair-ribbon'])
+    // Mommy unlocked them all, so Kiki can wear them all; taking one off is only for the girl you ask
+    expect(wornAccessories()).toEqual(ACCESSORIES)
     expect(wornAccessories(getRewards('goth'))).toEqual(ACCESSORIES)
     setWorn('hair-ribbon', false)
-    expect(wornAccessories()).toEqual([])
+    expect(wornAccessories()).toEqual(ACCESSORIES.filter((a) => a !== 'hair-ribbon'))
     expect(isWorn('hair-ribbon', getRewards('goth'))).toBe(true)
     setWorn('beret', false, 'goth')
     expect(isWorn('beret', getRewards('goth'))).toBe(false)

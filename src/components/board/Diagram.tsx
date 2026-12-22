@@ -1,29 +1,37 @@
 // Hand-drawn diagrams for the board: boxes and arrows drawn in chalk (or marker), stroke by stroke.
+import { escapeMoney } from '../../lib/money'
 import type { CSSProperties, ReactNode } from 'react'
+import { isArabic } from '../../lib/lang'
 import type { BoardItem } from '../../lib/schemas'
 
 const W = 600
 const FONT = 25
 const LH = 28
 const CHAR = FONT * 0.43
+/** The Arabic hand is wider, and its vowel marks take no room. */
+const AR_CHAR = FONT * 0.5
+const size = (t: string) => t.replace(/[\u064b-\u0652\u0670]/g, '').length
 
 /** Plain text for a node: Markdown and $ signs out. */
 export function plain(t: string) {
-  return t
+  // formulas lose their $ signs, prices keep them
+  return escapeMoney(t)
+    .replace(/\\\$/g, '\uE000')
     .replace(/\*\*|__|`|\$/g, '')
     .replace(/\\(text|mathrm|mathbf)\{([^}]*)\}/g, '$2')
     .replace(/\\/g, '')
+    .replace(/\uE000/g, '$')
     .trim()
 }
 
 function wrap(text: string, width: number, max = 4): string[] {
-  const per = Math.max(6, Math.floor((width - 16) / CHAR))
+  const per = Math.max(6, Math.floor((width - 16) / (isArabic(text) ? AR_CHAR : CHAR)))
   const words = plain(text).split(/\s+/).filter(Boolean)
   const out: string[] = []
   let cur = ''
   for (const w of words) {
     if (!cur) cur = w
-    else if ((cur + ' ' + w).length <= per) cur += ' ' + w
+    else if (size(cur + ' ' + w) <= per) cur += ' ' + w
     else {
       out.push(cur)
       cur = w
@@ -299,18 +307,21 @@ export function Diagram({ item, animate }: { item: BoardItem; animate: boolean }
   const s = new Sketch(item.items.join('|') + item.layout)
   const draw = LAYOUTS[item.layout] ?? flow
   const h = Math.ceil(draw(item.items, s))
+  // Arabic diagrams run from right to left: the drawing is mirrored, and the words are put at the mirrored places.
+  const rtl = isArabic(item.items.join(' '))
+  const at = (x: number) => (rtl ? W - x : x)
   const per = Math.min(0.5, 2.6 / Math.max(1, s.paths.length))
   const textAt = s.paths.length * per * 0.6
   return (
     <svg className={`diagram ${animate ? 'drawing' : ''}`} viewBox={`-6 -6 ${W + 12} ${h + 12}`} role="img" aria-label={item.items.map(plain).join(', ')}>
-      {s.paths.map((p, i) => (
+      <g transform={rtl ? `translate(${W} 0) scale(-1 1)` : undefined}>{s.paths.map((p, i) => (
         <path key={i} d={p.d} pathLength={1} className={p.cls} style={{ '--d': `${i * per}s` } as CSSProperties} />
-      ))}
+      ))}</g>
       {s.texts.map((t, i) => (
-        <text key={i} x={t.x} y={t.y} textAnchor={t.anchor ?? 'middle'} className={t.cls} style={{ '--d': `${textAt + i * 0.12}s` } as CSSProperties}>
+        <text key={i} x={at(t.x)} direction={rtl ? 'rtl' : undefined} y={t.y} textAnchor={t.anchor ?? 'middle'} className={t.cls} style={{ '--d': `${textAt + i * 0.12}s` } as CSSProperties}>
           {t.lines.map(
             (l, k): ReactNode => (
-              <tspan key={k} x={t.x} dy={k ? LH : 0}>
+              <tspan key={k} x={at(t.x)} dy={k ? LH : 0}>
                 {l}
               </tspan>
             ),

@@ -1,5 +1,6 @@
 // The board lesson player: she teaches the lesson one part at a time, writing and drawing on the board as she talks,
 // stops for your answers to her questions and after each part, and answers anything you ask (or circle) on the way.
+import { dropMathSigns } from '../../lib/money'
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { chatStream, type ChatTurn, GO_DEEPER, lessonQuestion } from '../../lib/ai'
@@ -10,6 +11,7 @@ import { rewardEvent, unlockedBoards, usableBoard, useRewards } from '../../lib/
 import type { MyNote } from '../../lib/db'
 import { line } from '../../lib/lines'
 import { useMedia } from '../../lib/motion'
+import { dirOf } from '../../lib/lang'
 import { ANSWER_LENGTHS, type AnswerLength, type BoardStyle, getSettings, type HudId, nameOf, saveSettings, useSettings } from '../../lib/settings'
 import { sfx } from '../../lib/sfx'
 import { type Mood, read, type Reading, type ReadingLine, readingProgress, setLiveRate, setMood, speakable, toLines, useCompanion, useMic } from '../../lib/voice'
@@ -46,7 +48,7 @@ const HINTS_KEY = 'swgm.lessonKeyHints'
 type Pop = 'menu' | 'speed' | 'keys' | null
 const speedLabel = (r: number) => `${Math.round((r / 0.95) * 10) / 10}x`
 /** Board text without its markdown marks, for showing what you circled. */
-const plain = (t: string) => t.replace(/[*_`$#>]+/g, '').replace(/\s+/g, ' ').trim()
+const plain = (t: string) => dropMathSigns(t).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim()
 const clock = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -603,7 +605,7 @@ export function BoardLesson({
 
   const captionBox =
     wide && s.hud !== 'face' && !showCap && !hint ? null : (
-      <div className={`lp-cap ${showCap ? '' : 'idle'}`} ref={capRef} aria-live="polite">
+      <div className={`lp-cap ${showCap ? '' : 'idle'}`} dir={showCap ? dirOf(cap.text) : undefined} ref={capRef} aria-live="polite">
         {showCap ? (
           <p className="caption">
             <span className="said">{cap.text.slice(0, cap.said)}</span>

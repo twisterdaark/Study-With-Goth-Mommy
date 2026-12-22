@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { formulaCount } from '../lib/formulas'
+import { courseLang, setStage } from '../lib/lang'
 import { nameOf, useSettings } from '../lib/settings'
 import { type Attempt, type Course, db, type Lesson, type Material, type Question, type Unit } from '../lib/db'
 
@@ -28,14 +29,14 @@ export function useCourse() {
 function Tabs({ tabs, courseId }: { tabs: [string, string][]; courseId: string }) {
   const nav = useRef<HTMLElement>(null)
   const loc = useLocation()
-  const [ink, setInk] = useState<{ left: number; width: number } | null>(null)
+  const [ink, setInk] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const labels = tabs.map((t) => t[1]).join()
   useLayoutEffect(() => {
     const place = () => {
       const n = nav.current
       const a = n?.querySelector<HTMLElement>('a.active')
       if (!n || !a) return setInk(null)
-      setInk({ left: a.offsetLeft, width: a.offsetWidth })
+      setInk({ left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight })
       const target = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2
       n.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
     }
@@ -43,9 +44,24 @@ function Tabs({ tabs, courseId }: { tabs: [string, string][]; courseId: string }
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [loc.pathname, labels])
+  // Where the strip still runs off the side (narrow windows), a mouse wheel over it moves it sideways.
+  useEffect(() => {
+    const n = nav.current
+    if (!n) return
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || e.ctrlKey) return
+      const to = Math.max(0, Math.min(n.scrollWidth - n.clientWidth, n.scrollLeft + e.deltaY))
+      // at either end the page scrolls as usual
+      if (Math.abs(to - n.scrollLeft) < 1) return
+      e.preventDefault()
+      n.scrollLeft = to
+    }
+    n.addEventListener('wheel', wheel, { passive: false })
+    return () => n.removeEventListener('wheel', wheel)
+  }, [])
   return (
     <nav className="tabs" ref={nav}>
-      {ink && <span className="tab-ink" style={{ transform: `translateX(${ink.left}px)`, width: ink.width }} aria-hidden />}
+      {ink && <span className="tab-ink" style={{ transform: `translate(${ink.left}px, ${ink.top}px)`, width: ink.width, height: ink.height }} aria-hidden />}
       {tabs.map(([to, label]) => (
         <NavLink key={to} to={to ? `/c/${courseId}/${to}` : `/c/${courseId}`} end data-sfx="page">
           {label}
@@ -72,6 +88,12 @@ export function CourseLayout() {
     return { course, materials, units, lessons, questions, attempts } satisfies CourseData
   }, [courseId])
 
+  // Her short lines and the microphone follow the course's language while it is open. Set while rendering, so the
+  // pages below already read it the first time they draw.
+  const lang = data ? courseLang(data.course, data.units.map((u) => u.title)) : 'en'
+  setStage(lang)
+  useEffect(() => () => setStage('en'), [])
+
   if (data === undefined) return <p className="muted">Loading…</p>
   if (data === null) return <p>That course doesn't exist (maybe it was deleted).</p>
 
@@ -92,7 +114,7 @@ export function CourseLayout() {
   // A board lesson owns the whole screen (its own back pill returns here); its notes view shows the course again.
   const player = isPlayer(loc.pathname, loc.search)
   return (
-    <div className={`page ${player ? 'player-page' : ''}`}>
+    <div className={`page ${lang === 'en' ? '' : 'ar-course'} ${player ? 'player-page' : ''}`}>
       {!player && <p className="eyebrow">Course</p>}
       {!player && <h1 className="course-title">{data.course.name}</h1>}
       {!player && <Tabs tabs={tabs} courseId={courseId} />}

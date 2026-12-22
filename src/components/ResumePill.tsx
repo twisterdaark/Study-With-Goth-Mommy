@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { attemptNoun, attemptStatus, useLastUnfinished, useNow } from '../lib/resume'
+import { useMedia } from '../lib/motion'
+import { FOCUS_PATH } from '../pages/Focus'
 import { isLessonPath } from '../pages/CourseLayout'
 import './resume.css'
 
 /** "Back to your lesson" (or "Back to your quiz"): a pill on every page but the one it leads to (and the home page
  *  and the course page, which have their own Continue), so leaving a lesson or a quiz for Settings or the question bank
  *  never loses your place. Whichever of the two you were in last wins. */
+/** Pages where you're in the middle of something (answering, explaining, setting a timer, giving her a problem, going through your plan). On a
+ *  narrow screen the pill would sit on top of it, so it stays away; the home and course pages still have Continue. */
+const isBusyPage = (path: string) => path === FOCUS_PATH || path === '/review' || path === '/plan' || /^\/c\/[^/]+\/(review|teach|solve|plan|last-look|cards|tutor)$/.test(path)
+
 /** True while you scroll down a page (the pill steps out of the way of what you're reading); it comes back when you
  *  scroll up, stop near the top, or reach the end of the page (where the layout leaves it room). */
 function useTucked(path: string) {
@@ -33,9 +39,11 @@ export function ResumePill() {
   const loc = useLocation()
   const now = useNow()
   const tucked = useTucked(loc.pathname)
+  const narrow = !useMedia('(min-width: 900px)')
   if (!last) return null
   const { course } = last
   const path = loc.pathname
+  if (narrow && isBusyPage(path)) return null
   if (path === '/' || isLessonPath(path) || path === `/c/${course.id}`) return null
 
   if (last.kind === 'attempt') {

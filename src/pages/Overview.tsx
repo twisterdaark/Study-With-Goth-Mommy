@@ -10,6 +10,8 @@ import { ModeSwitch } from '../components/ModeSwitch'
 import type { Outline } from '../lib/schemas'
 import { useCourse, type CourseData } from './CourseLayout'
 import { SolveEntry } from './Solve'
+import { CourseLang } from '../components/LangPick'
+import { ExamAsk } from '../components/ExamAsk'
 import { ConfirmButton } from '../components/Confirm'
 import { UnfinishedList } from '../components/Unfinished'
 import { QuizMeButton } from '../components/QuizLinks'
@@ -416,8 +418,10 @@ export function Overview() {
     <div className="stack overview">
       <JobStatus job={job} />
       {featured ? <AttemptBanner courseId={course.id} attempt={featured} /> : units.length > 0 && <Resume data={data} here={here} mode={lessonMode} />}
+      {units.length > 0 && <ExamAsk course={course} />}
       <CourseDue data={data} courseId={course.id} />
       {units.length > 0 && <StudyMode data={data} />}
+      <CourseLang course={course} made={lessons.some((l) => l.board || l.generatedAt)} />
       <SolveEntry courseId={course.id} count={course.solved?.length} />
       <UnfinishedList
         courseId={course.id}

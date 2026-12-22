@@ -6,12 +6,13 @@ import { QuestionCard } from '../components/QuestionCard'
 import { createAttempt, finishAttempt, gradeOne, saveProgress } from '../lib/attempts'
 import { isAnswered, resumeIndex } from '../lib/resume'
 import { type AnswerRecord, type Attempt, db, type Question } from '../lib/db'
-import { isWritten, letter, pct } from '../lib/grading'
+import { explainAloud } from '../lib/explain'
+import { isWritten, letter, markTone, pct } from '../lib/grading'
 import { useSettings } from '../lib/settings'
 import { useCountUp } from '../lib/motion'
 import { sfx } from '../lib/sfx'
 import { line } from '../lib/lines'
-import { say } from '../lib/voice'
+import { say, stopSpeaking } from '../lib/voice'
 import { rewardEvent, type Term, useRewards } from '../lib/rewards'
 import { type CourseData, useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
@@ -95,6 +96,13 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
     void saveProgress(attempt.id, { at: i })
   }, [attempt.id, i])
 
+  // On to another question: she stops explaining the last one.
+  const onQ = useRef(i)
+  useEffect(() => {
+    if (onQ.current !== i) stopSpeaking()
+    onQ.current = i
+  }, [i])
+
   // Leaving (another page, another tab, closing the app) saves what you typed.
   useEffect(() => {
     const hidden = () => document.visibilityState === 'hidden' && flush()
@@ -150,7 +158,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
       // Her hearts (or a penance): she folds a streak or punishment line into what she says.
       const m = momentLine(rewardEvent('answer', { right: good, source: 'practice', questionId: q?.id, terms: termsFor(data, q), voice: 'caller' }))
       if (q && isWritten(q) && r.feedback) say(`${Math.round(r.score * 100)} out of 100. ${r.feedback}`, { mood: m?.mood ?? (good ? 'proud' : 'gentle') })
-      else say(m?.text ?? line(good ? 'right' : 'wrong'), { mood: m?.mood ?? (good ? 'proud' : 'sad') })
+      else if (q) explainAloud(q, good, m)
     })
 
   return (
@@ -185,7 +193,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
         {answers.map((x, k) => (
           <button
             key={k}
-            className={[k === i && 'current', answered(x) && 'done', flags.has(k) && 'flag', !isExam && x.score != null && (x.score >= 0.999 ? 'good' : 'bad')]
+            className={[k === i && 'current', answered(x) && 'done', flags.has(k) && 'flag', !isExam && x.score != null && markTone(x.score)]
               .filter(Boolean)
               .join(' ')}
             onClick={() => setI(k)}
@@ -201,6 +209,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
           number={i + 1}
           answer={a}
           onChange={(x) => update(i, x)}
+          ask={isExam ? 'exam' : 'quick'}
           revealed={!isExam && a.score != null}
           onStar={() => db.questions.update(q.id, { starred: !q.starred })}
           extra={!isExam && <LearnThis data={data} question={q} attempt={attempt} strong={a.score != null && a.score < 0.7} />}

@@ -184,7 +184,9 @@ a.rw-meter.dock:hover { border-color: rgba(240, 182, 200, 0.5); transform: trans
 .rw-unlock.shut .rw-unlock-ico { color: var(--muted); background: rgba(40, 30, 50, 0.6); box-shadow: none; }
 .rw-unlock-body { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; align-items: flex-start; }
 .rw-unlock-body strong { font-size: 0.98rem; }
-.rw-unlock-body .swatch { margin-top: 0.3rem; font-size: 0.78rem; }
+.rw-put { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.3rem; }
+.rw-put .swatch, .rw-put .ghost { min-height: 32px; font-size: 0.78rem; white-space: nowrap; }
+.rw-put .swatch.on { cursor: default; }
 .rw-pets { margin-top: 0.15rem; font-family: var(--serif); font-style: italic; font-size: 1rem; color: #ffd1e0; }
 
 @media (max-width: 560px) {

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { db, touchCourse } from '../lib/db'
 import { MAX_REQUEST_CHARS, materialsFit, transcribeImages } from '../lib/ai'
 import { inClaude } from '../lib/claude'
-import { ACCEPT, fileToMaterials, formatBytes, textToMaterial } from '../lib/files'
+import { readFile } from '../lib/scans'
+import { ACCEPT, formatBytes, textToMaterial } from '../lib/files'
 import { line } from '../lib/lines'
 import { say } from '../lib/voice'
 import { useCourse } from './CourseLayout'
@@ -23,7 +24,8 @@ export function Materials() {
     let added = 0
     for (const f of Array.from(files)) {
       try {
-        const ms = await fileToMaterials(f, course.id)
+        const { materials: ms, note } = await readFile(f, course.id, undefined, setBusy)
+        if (note) errs.push(note)
         await db.materials.bulkAdd(ms)
         added += ms.length
       } catch (e) {
@@ -41,7 +43,7 @@ export function Materials() {
     setBusy(`Reading ${photos.length} photo${photos.length === 1 ? '' : 's'}…`)
     setErrors([])
     try {
-      const text = await transcribeImages(photos)
+      const text = await transcribeImages(photos, undefined, (done, total) => setBusy(`Reading page ${done + 1} of ${total}…`))
       await db.materials.add(textToMaterial(`Notes from ${photos.length} photo${photos.length === 1 ? '' : 's'}`, text, course.id))
       await Promise.all(photos.map((p) => db.materials.update(p.id, { included: false })))
       await touchCourse(course.id)

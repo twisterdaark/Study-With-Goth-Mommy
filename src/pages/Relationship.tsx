@@ -126,7 +126,7 @@ export function Relationship() {
         </div>
       ) : (
         <p className="muted small her-each">
-          Each tutor keeps her own hearts, level and unlocks. <Link to="/settings">Pick another</Link> and she starts at level 1.
+          Each tutor keeps her own hearts and level. <Link to="/settings">Pick another</Link> and she starts at level 1, but can use every accessory and board look you’ve unlocked.
         </p>
       )}
 
@@ -208,8 +208,8 @@ export function Relationship() {
         <h2>What each level unlocks</h2>
         <p className="muted small">
           {plain
-            ? 'Earn levels to unlock new looks. Anything you have, you can switch on or off here.'
-            : `All cosmetic: names she calls you, greetings, board looks, stamps and things she wears. Anything you have, you can put on or take off here.`}
+            ? 'Earn levels to unlock new looks. Looks work with every tutor once you unlock them, and you can switch them on or off here.'
+            : `All cosmetic: names she calls you, greetings, board looks, stamps and things she wears. Accessories and board looks work with every girl once one of them unlocks them.`}
         </p>
         <UnlockLevels girl={g} />
       </section>

@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { Board } from './schemas'
 import type { CourseExam } from './examPlan'
 import type { SrsState } from './srs'
+import type { TeachLang } from './settings'
 import type { ExamFormat } from './examFormat'
 import type { ExamFocus } from './examFocus'
 import type { TeachTry } from './teachback'
@@ -48,6 +49,8 @@ export interface Course {
   examFocus?: ExamFocus | null
   /** Problems she solved on the board from your photos or typed questions, newest first (lib/solve.ts). */
   solved?: SolvedProblem[]
+  /** The language she teaches this course in (unset: the default in Settings). */
+  lang?: TeachLang | null
 }
 
 /** One symbol in a formula: `symbol` is LaTeX (no $). */

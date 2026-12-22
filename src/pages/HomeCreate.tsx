@@ -2,6 +2,7 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ACCEPT, formatBytes } from '../lib/files'
+import { LangSelect } from '../components/LangPick'
 import { type Create, SUGGESTIONS } from './useCreateCourse'
 
 // ---------- small pieces ----------
@@ -174,6 +175,7 @@ export function CardComposer({ c }: { c: Create }) {
             area.current?.focus()
           }}
         />
+        <LangSelect value={c.lang} onPick={c.setLang} disabled={c.job.busy} />
         <span className="grow hc-hint">{drag ? 'Drop to add' : ''}</span>
         <button type="submit" className="hc-send" disabled={!c.ready} aria-label="Build my course" title="Build my course (Enter)" data-sfx="sparkle">
           <SendIcon />
@@ -338,6 +340,9 @@ export function NewCourseModal({ c, lead, onClose }: { c: Create; lead: string; 
         >
           <FileChips c={c} />
           <Listening c={c} />
+          <div className="nm-lang">
+            <LangSelect value={c.lang} onPick={c.setLang} disabled={c.job.busy} />
+          </div>
           <div className="nm-bar">
             <button type="button" className="nm-icon" onClick={pick} aria-label="Add files" title="Add slides, PDFs, notes or photos" disabled={c.job.busy}>
               <PlusIcon />

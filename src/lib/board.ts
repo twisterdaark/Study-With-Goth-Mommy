@@ -1,6 +1,7 @@
 // Board lessons: the script she teaches from (parts of short steps), flattened for the player, and made the first
 // time a lesson is opened.
 import { generateBoard, toQuestion, type RunOptions } from './ai'
+import { isArabic } from './lang'
 import { db, type Lesson, type Question, touchCourse, type Unit } from './db'
 import { BOARD_KINDS, DIAGRAM_LAYOUTS, type Board, type BoardItem } from './schemas'
 import { lineMs, speakable, toLines } from './voice'
@@ -104,6 +105,10 @@ function bankItem(q: Question): BoardItem | null {
 
 /** The step that asks a bank question: she reads it out like her own checks. */
 function bankStep(q: { item: BoardItem; tf: boolean }, part: number, first: boolean): Step {
+  if (isArabic(q.item.text)) {
+    const say = `${first ? 'سؤال سريع' : 'وسؤال سريع آخر'}: ${q.item.text}${q.tf && !/[؟?]\s*$/.test(q.item.text) ? '، صح أم خطأ؟' : ''}`
+    return { part, step: 0, say, lines: toLines(speakable(say)), items: [q.item], question: q.item }
+  }
   const ask = q.tf && !/\?\s*$/.test(q.item.text) ? `${q.item.text} True or false?` : q.item.text
   const say = `${first ? 'Quick check' : 'One more quick check'}: ${ask}`
   return { part, step: 0, say, lines: toLines(speakable(say)), items: [q.item], question: q.item }

@@ -2,6 +2,7 @@
 // marks what you got right and what's missing or wrong (each gap with the right idea in one line) and asks one
 // follow-up. The last few tries live on the Lesson / Unit row (`teachBack`), so they sync and back up with no new
 // table; the gaps can join the spaced-review queue as short questions (Question.srs).
+import { dropMathSigns } from './money'
 import { z } from 'zod/v4'
 import { runStructured, type RunOptions } from './ai'
 import { type Course, db, type Lesson, type Material, type Question, touchCourse, type Unit, uid } from './db'
@@ -118,8 +119,8 @@ export async function saveTry(scope: TeachScope, t: TeachTry, courseId: string) 
 // ---------- what a full explanation covers ----------
 
 const GENERIC = ['What it is, in plain words', 'Why it matters, or when you use it', 'An example you can picture', 'A mistake people make with it']
-const RECAPPY = /^(recap|summary|wrap[- ]?up|review|remember|quick[- ]?fire|to remember)\b/i
-const clip = (s: string) => s.replace(/[*_`#>$]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90)
+const RECAPPY = /^(recap|summary|wrap[- ]?up|review|remember|quick[- ]?fire|to remember)\b|^(ال)?(ملخص|خلاصة|مراجعة|تذكر|تلخيص)/i
+const clip = (s: string) => dropMathSigns(s).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90)
 
 /** 2-4 things a full explanation covers (shown as hints): the lesson's parts, its key terms or its headings; a unit's
  *  objectives or its lessons. Topped up with general prompts when there's little to go on. */

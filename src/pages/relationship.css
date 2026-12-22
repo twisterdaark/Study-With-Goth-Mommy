@@ -19,7 +19,7 @@
 .her-foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* each girl you've studied with: tap to see her side, "Study with her" to switch tutors */
 .her-girls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.her-girl { position: relative; flex: 1 1 0; min-width: 168px; max-width: 260px; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem 0.5rem 0.5rem; text-align: left; border-radius: 14px; background: rgba(30, 18, 40, 0.8); color: var(--text); border: 1px solid var(--line); box-shadow: none; font-weight: 400; }
+.her-girl { position: relative; flex: 1 1 0; min-width: 168px; max-width: 260px; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem 0.5rem 0.5rem; text-align: start; border-radius: 14px; background: rgba(30, 18, 40, 0.8); color: var(--text); border: 1px solid var(--line); box-shadow: none; font-weight: 400; }
 .her-girl:hover:not(:disabled) { border-color: rgba(240, 182, 200, 0.45); box-shadow: 0 0 14px rgba(194, 59, 99, 0.2); }
 .her-girl.on { border-color: rgba(240, 182, 200, 0.7); background: linear-gradient(160deg, rgba(122, 44, 82, 0.55), rgba(40, 20, 48, 0.9)); box-shadow: 0 0 0 1px rgba(240, 182, 200, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3); }
 .her-face { flex: none; width: 50px; height: 50px; border-radius: 50%; background-color: #2a1530; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }

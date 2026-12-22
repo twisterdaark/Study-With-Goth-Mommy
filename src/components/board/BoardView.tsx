@@ -2,6 +2,7 @@
 // talks, plus your pencil, eraser and sticky notes on top.
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Markdown } from '../Markdown'
+import { choiceLetter, choiceText, dirOf, isArabic } from '../../lib/lang'
 import type { MyNote } from '../../lib/db'
 import { uid } from '../../lib/db'
 import type { BoardItem } from '../../lib/schemas'
@@ -20,6 +21,7 @@ const writeTime = (t: string) => Math.min(2.6, 0.35 + t.length * 0.028)
 function Item({ x, fresh, answered, onAnswer, current }: { x: BoardItem; fresh: boolean; current: boolean; answered?: number; onAnswer?: (i: number) => void }) {
   const style = { '--dur': `${writeTime(x.text + x.items.join(''))}s` } as CSSProperties
   const cls = `bi bi-${x.kind} ${fresh ? 'write' : ''} ${current ? 'now' : ''}`
+  const ar = isArabic(itemWords(x))
   switch (x.kind) {
     case 'heading':
       return (
@@ -48,7 +50,7 @@ function Item({ x, fresh, answered, onAnswer, current }: { x: BoardItem; fresh: 
       const [head, ...body] = rows
       return (
         <figure className={cls} style={style}>
-          <table>
+          <table dir={ar ? 'rtl' : undefined}>
             <thead>
               <tr>
                 {head.map((c, i) => (
@@ -78,21 +80,21 @@ function Item({ x, fresh, answered, onAnswer, current }: { x: BoardItem; fresh: 
       return (
         <aside className={cls} style={style}>
           <span className="pin" aria-hidden />
-          <b className="bt">In real life</b>
+          <b className="bt">{ar ? 'من الحياة' : 'In real life'}</b>
           <Markdown inline>{x.text}</Markdown>
         </aside>
       )
     case 'tip':
       return (
         <div className={cls} style={style}>
-          <b className="bt">Exam tip</b>
+          <b className="bt">{ar ? 'نصيحة للامتحان' : 'Exam tip'}</b>
           <Markdown inline>{x.text}</Markdown>
         </div>
       )
     case 'question':
       return (
         <div className={cls} style={style}>
-          <b className="bt">Your turn</b>
+          <b className="bt">{ar ? 'دورك' : 'Your turn'}</b>
           <Markdown inline>{x.text}</Markdown>
           <div className="bq-choices">
             {x.items.map((c, i) => {
@@ -100,13 +102,13 @@ function Item({ x, fresh, answered, onAnswer, current }: { x: BoardItem; fresh: 
               const state = !done ? '' : i === x.answer ? 'right' : i === answered ? 'wrong' : 'off'
               return (
                 <button key={i} className={`bq-choice ${state}`} disabled={done || !onAnswer} onClick={() => onAnswer?.(i)} data-sfx-off>
-                  <span className="bq-letter">{'ABCDE'[i]}</span>
-                  <Markdown inline>{c}</Markdown>
+                  <span className="bq-letter">{choiceLetter(i, ar)}</span>
+                  <Markdown inline>{choiceText(c, ar)}</Markdown>
                 </button>
               )
             })}
           </div>
-          {answered !== undefined && x.explain && <p className="bq-why">{x.explain}</p>}
+          {answered !== undefined && x.explain && <p className="bq-why" dir={dirOf(x.explain)}>{x.explain}</p>}
         </div>
       )
     default:
@@ -164,6 +166,8 @@ export function BoardView({
   subtitle?: ReactNode
 }) {
   const pencil = tool !== 'off'
+  // The whole board is written from the right when this part is in Arabic.
+  const arabic = isArabic([part?.title, ...(part?.steps.map((st) => st.say) ?? [])].join(' '))
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -382,11 +386,11 @@ export function BoardView({
   return (
     <div className={`board ${pencil ? `pencil-on tool-${tool}` : ''}`}>
       <div className="board-scroll" ref={scroller}>
-        <div className="board-content" ref={content}>
+        <div className="board-content" ref={content} dir={arabic ? 'rtl' : undefined}>
           {/* The part's title is written at the top of the board, and scrolls with her writing. */}
           <header key={partNo} className="board-top">
             <span className="board-part">
-              Part {partNo + 1} of {parts}
+              {arabic ? `الجزء ${partNo + 1} من ${parts}` : `Part ${partNo + 1} of ${parts}`}
             </span>
             <span className="board-title">{part?.title}</span>
           </header>

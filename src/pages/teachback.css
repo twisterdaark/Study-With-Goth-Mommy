@@ -14,7 +14,7 @@
 .tb-intro { display: flex; flex-direction: column; gap: 0.8rem; }
 .tb-intro p { margin: 0.35rem 0 0; }
 .tb-count { color: var(--rose); }
-.tb-next { display: flex; align-items: center; gap: 0.6rem; align-self: stretch; text-align: left; padding: 0.6rem 0.9rem; }
+.tb-next { display: flex; align-items: center; gap: 0.6rem; align-self: stretch; text-align: start; padding: 0.6rem 0.9rem; }
 .tb-next-t { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
 .tb-next-t small { font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 .tb-next-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

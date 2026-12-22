@@ -1,10 +1,12 @@
 // "Solve my homework": the student snaps, uploads or types a problem (homework, a past-paper question) and she
 // solves it step by step on her board, talking it through like a board lesson. The solution is a Board in the usual
 // shape, so the lesson player plays it as it is; solved problems are kept, small, on the course row (Course.solved).
+import { dropMathSigns } from './money'
 import { z } from 'zod/v4'
 import { AIError, runStructured, type RunOptions } from './ai'
 import { parts } from './board'
 import { type Course, db, type Lesson, type Material, type MyNote, type Unit } from './db'
+import { isArabic } from './lang'
 import { fill } from './lines'
 import { BoardSchema, type Board, type BoardItem } from './schemas'
 import { getSettings } from './settings'
@@ -127,17 +129,18 @@ export function unbox(tex: string): string {
 
 /** The boxed final answer is written as a highlighted "Answer:" line (KaTeX's box doesn't draw well on the board);
  *  any other \boxed is just unwrapped. */
-function answerItem(x: BoardItem): BoardItem {
+function answerItem(x: BoardItem, arabic: boolean): BoardItem {
   if (!x.text.includes(BOXED)) return x
-  if (x.kind === 'formula') return { ...x, kind: 'heading', text: `Answer: $${unbox(x.text).replace(/^\$+|\$+$/g, '').trim()}$` }
+  if (x.kind === 'formula') return { ...x, kind: 'heading', text: `${arabic ? 'الإجابة' : 'Answer'}: $${unbox(x.text).replace(/^\$+|\$+$/g, '').trim()}$` }
   return { ...x, text: unbox(x.text) }
 }
 
 /** Checks what came back: unreadable becomes an UnreadableError; an empty or broken board an AIError. */
 export function checkSolution(s: Solution): Solution {
   if (!s.readable) throw new UnreadableError(s.unclear.trim() || unreadableLine())
+  const arabic = isArabic(`${s.title} ${s.problem} ${s.parts[0]?.title ?? ''}`)
   const board = {
-    parts: s.parts.slice(0, 8).map((p) => ({ ...p, steps: p.steps.map((st) => ({ ...st, board: st.board.map(answerItem) })) })),
+    parts: s.parts.slice(0, 8).map((p) => ({ ...p, steps: p.steps.map((st) => ({ ...st, board: st.board.map((x) => answerItem(x, arabic)) })) })),
   }
   if (!parts(board).length) throw new AIError('The solution came back empty. Try again.')
   return { ...s, title: s.title.trim() || 'A problem', problem: s.problem.trim(), parts: board.parts }
@@ -202,13 +205,13 @@ export async function deleteSolved(courseId: string, id: string) {
 
 /** A problem as one plain line for the list (its math as plain text). */
 export const gist = (md: string) =>
-  md
+  dropMathSigns(md)
     .replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^}]*)\}/g, '$1')
     .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
     .replace(/\\(?:cdot|times)/g, '×')
     .replace(/\\[,;: !]/g, ' ')
     .replace(/\\([a-zA-Z]+)/g, '$1')
-    .replace(/[{}$]+/g, '')
+    .replace(/[{}]+/g, '')
     .replace(/[*_`#>]+/g, '')
     .replace(/\s+/g, ' ')
     .trim()

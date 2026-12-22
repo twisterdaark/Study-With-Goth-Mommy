@@ -89,4 +89,5 @@ a.hn-ways.hn-solve:hover { color: var(--text); }
 
 /* ---------- which course? ---------- */
 .sv-pick-course { max-width: 520px; }
-.sv-course { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; text-decoration: none; text-align: left; }
+.sv-course { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; text-decoration: none; text-align: start; }
+@media (max-width: 480px) { .solve-entry.in-chat .se-count { display: none; } .solve-entry.in-chat .se-text b { font-size: 1rem; line-height: 1.25; } }

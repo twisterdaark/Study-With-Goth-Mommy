@@ -52,6 +52,8 @@ export interface Rig {
   unit: number
   eyeL: Feature
   eyeR: Feature
+  /** How long the lid line's flick past the outer corner is (1 when not given): shorter when glasses sit close. */
+  lidFlick?: number
   mouth: Feature
   cheekL: Pt
   cheekR: Pt

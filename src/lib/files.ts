@@ -1,5 +1,7 @@
 import JSZip from 'jszip'
 import { type Material, uid } from './db'
+import { isArabic } from './lang'
+import { pageText, type PdfItem } from './pdfText'
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 const TEXT_EXT = ['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'tex', 'rtf', 'html', 'htm', 'xml', 'py', 'js', 'ts', 'java', 'c', 'cpp', 'r', 'sql']
@@ -95,34 +97,53 @@ async function loadPdf(buf: ArrayBuffer) {
   return pdfjs.getDocument({ data: new Uint8Array(buf) }).promise
 }
 
-/** Text of every page, with page markers, so lessons can follow the slides. */
-export async function pdfToText(buf: ArrayBuffer): Promise<{ text: string; pages: number }> {
+/** Text of every page, with page markers, so lessons can follow the slides. `lost` is the share of its Arabic letters
+ *  the file can't name (some Arabic PDFs only hold pictures of the letters). */
+export async function pdfToText(buf: ArrayBuffer): Promise<{ text: string; pages: number; lost: number }> {
   const doc = await loadPdf(buf)
   const out: string[] = []
+  let lost = 0
+  let arabic = 0
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i)
     const tc = await page.getTextContent()
-    let line = ''
-    const lines: string[] = []
-    for (const it of tc.items as { str?: string; hasEOL?: boolean }[]) {
-      if (typeof it.str !== 'string') continue
-      line += it.str
-      if (it.hasEOL) {
-        lines.push(line.trim())
-        line = ''
-      } else line += ' '
+    const items = (tc.items as Partial<PdfItem>[]).filter((it): it is PdfItem => typeof it.str === 'string')
+    const r = pageText(items)
+    if (isArabic(r.text)) {
+      arabic++
+      lost += r.lost
     }
-    if (line.trim()) lines.push(line.trim())
-    out.push(`--- Page ${i} ---\n${lines.filter(Boolean).join('\n')}`)
+    out.push(`--- Page ${i} ---\n${r.text}`)
   }
-  return { text: out.join('\n\n'), pages: doc.numPages }
+  return { text: out.join('\n\n'), pages: doc.numPages, lost: arabic ? lost / arabic : 0 }
+}
+
+/** A PDF whose text can't be used: scanned pages, or Arabic with letters missing. Its pages are read as photos. */
+export function unreadablePdf({ text, pages, lost }: { text: string; pages: number; lost: number }): boolean {
+  const letters = text.replace(/--- Page \d+ ---/g, '').replace(/\s/g, '').length
+  return pages > 0 && (letters / pages < 40 || lost > 0.04)
+}
+
+/** Text files come in UTF-8, UTF-16 or, for older Arabic ones, Windows-1256. */
+export function decodeText(buf: ArrayBuffer): string {
+  const b = new Uint8Array(buf)
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf)
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(buf)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf)
+  } catch {
+    const ar = new TextDecoder('windows-1256').decode(buf)
+    return isArabic(ar) ? ar : new TextDecoder('utf-8').decode(buf)
+  }
 }
 
 /** Renders the first pages of a scanned PDF as JPEG photos, for PDFs with no text layer. */
-export async function pdfToImages(buf: ArrayBuffer, maxPages = 20): Promise<Blob[]> {
+export async function pdfToImages(buf: ArrayBuffer, maxPages = 20, onPage?: (n: number, total: number) => void): Promise<Blob[]> {
   const doc = await loadPdf(buf)
   const blobs: Blob[] = []
-  for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+  const total = Math.min(doc.numPages, maxPages)
+  for (let i = 1; i <= total; i++) {
+    onPage?.(i, total)
     const page = await doc.getPage(i)
     const vp0 = page.getViewport({ scale: 1 })
     const vp = page.getViewport({ scale: Math.min(2, 1600 / Math.max(vp0.width, vp0.height)) })
@@ -131,6 +152,9 @@ export async function pdfToImages(buf: ArrayBuffer, maxPages = 20): Promise<Blob
     canvas.height = vp.height
     await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport: vp }).promise
     blobs.push(await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg', 0.85)))
+    // Give the memory back right away: a long scan is dozens of these, and phones run out.
+    canvas.width = canvas.height = 0
+    page.cleanup()
   }
   return blobs
 }
@@ -142,16 +166,17 @@ export function base64ToBlob(b64: string, type: string): Blob {
   return new Blob([bytes], { type })
 }
 
-/** One file becomes one material, except a scanned PDF, which becomes one photo per page. */
-export async function fileToMaterials(file: File, courseId: string): Promise<Material[]> {
+/** One file becomes one material, except a scanned PDF (or one whose Arabic can't be read), which becomes one photo per
+ *  page, up to `maxPages`. */
+export async function fileToMaterials(file: File, courseId: string, maxPages = 20, onPage?: (n: number, total: number) => void): Promise<Material[]> {
   const e = ext(file.name)
   if (e === 'pdf' || file.type === 'application/pdf') {
     const buf = await file.arrayBuffer()
-    const { text, pages } = await pdfToText(buf.slice(0))
-    const letters = text.replace(/--- Page \d+ ---/g, '').replace(/\s/g, '').length
-    if (pages > 0 && letters / pages < 40) {
-      // No real text layer: keep the pages as photos Claude can read.
-      const imgs = await pdfToImages(buf.slice(0))
+    const read = await pdfToText(buf.slice(0))
+    const { text } = read
+    if (unreadablePdf(read)) {
+      // No text layer to trust: keep the pages as photos Claude can read.
+      const imgs = await pdfToImages(buf.slice(0), maxPages, onPage)
       const out: Material[] = []
       for (const [i, b] of imgs.entries()) {
         out.push({
@@ -170,7 +195,11 @@ export async function fileToMaterials(file: File, courseId: string): Promise<Mat
 export async function fileToText(file: File): Promise<string | null> {
   const e = ext(file.name)
   if (IMAGE_TYPES.includes(file.type)) return null
-  if (e === 'pdf' || file.type === 'application/pdf') return (await pdfToText(await file.arrayBuffer())).text
+  if (e === 'pdf' || file.type === 'application/pdf') {
+    const read = await pdfToText(await file.arrayBuffer())
+    // Nothing usable: the caller sends its pages as photos instead.
+    return unreadablePdf(read) ? '' : read.text
+  }
   const m = await fileToMaterial(file, '')
   return m.data
 }
@@ -188,8 +217,8 @@ export async function fileToMaterial(file: File, courseId: string): Promise<Mate
   let text: string
   if (e === 'pptx') text = await pptxToText(await file.arrayBuffer())
   else if (e === 'docx') text = await docxToText(await file.arrayBuffer())
-  else if (e === 'html' || e === 'htm') text = htmlToText(await file.text())
-  else if (TEXT_EXT.includes(e) || file.type.startsWith('text/')) text = await file.text()
+  else if (e === 'html' || e === 'htm') text = htmlToText(decodeText(await file.arrayBuffer()))
+  else if (TEXT_EXT.includes(e) || file.type.startsWith('text/')) text = decodeText(await file.arrayBuffer())
   else throw new Error(`${file.name}: this file type isn't supported. Try PDF, PPTX, DOCX, images or text.`)
 
   if (!text.trim()) throw new Error(`${file.name}: no text could be read from this file.`)

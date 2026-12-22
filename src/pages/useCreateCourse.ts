@@ -6,7 +6,10 @@ import { useNavigate } from 'react-router-dom'
 import { type Job, useJob } from '../components/Job'
 import { generateOutline } from '../lib/ai'
 import { db, deleteCourse, uid } from '../lib/db'
-import { fileToMaterials, textToMaterial } from '../lib/files'
+import { textToMaterial } from '../lib/files'
+import { readFile } from '../lib/scans'
+import type { TeachLang } from '../lib/lang'
+import { getSettings } from '../lib/settings'
 import { isNotes, provisionalName } from '../lib/home'
 import { murmur, useMic } from '../lib/voice'
 import { saveOutline } from './Overview'
@@ -28,6 +31,9 @@ export interface Create {
   job: Job
   warn: string[]
   ready: boolean
+  /** The language she'll teach it in. */
+  lang: TeachLang
+  setLang: (l: TeachLang) => void
   submit: () => boolean
 }
 
@@ -37,6 +43,7 @@ export function useCreate(onBuilding: (id: string) => void): Create {
   const job = useJob()
   const [text, setText] = useState('')
   const [files, setFiles] = useState<File[]>([])
+  const [lang, setLang] = useState<TeachLang>(() => getSettings().teachLang)
   const [warn, setWarn] = useState<string[]>([])
   const alive = useRef(true)
   useEffect(() => {
@@ -74,23 +81,27 @@ export function useCreate(onBuilding: (id: string) => void): Create {
     void job.run(label, async (opts) => {
       const id = uid()
       const now = Date.now()
-      await db.courses.add({ id, name, description: topic, overview: '', createdAt: now, updatedAt: now })
+      await db.courses.add({ id, name, description: topic, overview: '', createdAt: now, updatedAt: now, lang })
       onBuilding(id)
       try {
         if (notes) await db.materials.add(textToMaterial('Pasted notes', raw, id))
         const errs: string[] = []
         for (const f of picked) {
           try {
-            await db.materials.bulkAdd(await fileToMaterials(f, id))
+            const r = await readFile(f, id, opts, job.setLabel)
+            await db.materials.bulkAdd(r.materials)
+            if (r.note) errs.push(r.note)
           } catch (e) {
+            if (opts.signal.aborted) throw e
             errs.push(e instanceof Error ? e.message : String(e))
           }
         }
         setWarn(errs)
+        job.setLabel(label)
         const materials = await db.materials.where({ courseId: id }).sortBy('addedAt')
         if (!materials.length && !topic) throw new Error("I couldn't read any of those files. Try PDF, PowerPoint, Word, photos or text.")
         // With files, what you typed is a note on them; without, it is the whole topic.
-        const outline = await generateOutline(materials, materials.length ? topic : '', opts, { name, description: topic })
+        const outline = await generateOutline(materials, materials.length ? topic : '', opts, { name, description: topic, lang })
         await saveOutline(id, outline)
         const title = outline.courseTitle.trim()
         if (title && title.length <= 80) await db.courses.update(id, { name: title })
@@ -109,5 +120,5 @@ export function useCreate(onBuilding: (id: string) => void): Create {
     return true
   }
 
-  return { text, setText, files, addFiles, removeFile, mic, job, warn, ready, submit }
+  return { text, setText, files, addFiles, removeFile, mic, job, warn, ready, lang, setLang, submit }
 }

@@ -20,6 +20,7 @@ import {
   type Outcome,
   type Penance,
   progressIn,
+  LESSON_LABELS,
   rewardEvent,
   type RewardState,
   setWorn,
@@ -29,6 +30,7 @@ import {
   useRewards,
 } from '../lib/rewards'
 import type { GirlId } from '../lib/girls'
+import { lookFor, wornOn } from '../lib/looks'
 import { getSettings, nameOf, saveSettings, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { companionNow, type Mood, murmur, say, setMood } from '../lib/voice'
@@ -149,7 +151,7 @@ function toastFor(o: Outcome, m: MomentLine | null): Omit<Toast, 'id' | 'ms'> | 
   if (o.penanceNag) return { ...base, tone: 'pout', icon: 'pout', title: plain ? 'Finish your review first' : 'You still owe her a penance' }
   if ((o.kind === 'attempt' || o.kind === 'teach') && o.gained > 0) return { ...base, tone: 'gold', icon: o.perfect ? 'star' : 'heart', title: o.perfect ? 'Perfect score' : o.label.split(' · ').find((x) => /%$/.test(x)) ?? 'Result' }
   if (o.milestone) return { ...base, tone: 'love', icon: 'flame', title: `${o.milestone} in a row` }
-  if (o.kind === 'lesson' && o.gained > 0) return { ...base, tone: 'gold', icon: 'book', title: 'Lesson finished' }
+  if (o.kind === 'lesson' && o.gained > 0) return { ...base, tone: 'gold', icon: 'book', title: Object.values(LESSON_LABELS).find((x) => o.label.includes(x)) ?? LESSON_LABELS.full }
   if (o.kind === 'deck') return { ...base, tone: 'gold', icon: 'cards', title: 'Deck cleared' }
   if (o.kind === 'focus' && o.gained > 0) return { ...base, tone: 'gold', icon: 'flame', title: 'Focus round done' }
   if (o.daily) return { ...base, amount: o.daily.bonus, tone: 'gold', icon: 'calendar', title: o.daily.days > 1 ? `${o.daily.days} days in a row` : 'First study today', chips: chips.slice(1) }
@@ -787,27 +789,49 @@ function Stat({ icon, value, label, best }: { icon: Icon; value: ReactNode; labe
   )
 }
 
+/** Puts something on, and a separate button to take it off again: one button for both undid itself on a double click. */
+function PutOn({ on, off, put, label, worn, takeOff, className = '' }: { on: boolean; put: () => void; off: () => void; label: string; worn: string; takeOff: string; className?: string }) {
+  return (
+    <span className="rw-put">
+      <button className={`swatch ${className} ${on ? 'on' : ''}`} onClick={() => !on && put()} aria-pressed={on}>
+        {on ? worn : label}
+      </button>
+      {on && (
+        <button className="ghost small" onClick={off}>
+          {takeOff}
+        </button>
+      )}
+    </span>
+  )
+}
+
 function UnlockTile({ u, r, unlocked }: { u: Unlock; r: RewardState; unlocked: boolean }) {
   const s = useSettings()
-  const away = r.girl !== s.girl
   const board = BOARD_UNLOCKS.find((b) => b.unlock === u.id)
   const pets = u.kind === 'pets' ? petPack(u.id === 'pets-1' ? 1 : 2, r.girl) : []
   let extra: ReactNode = null
   if (unlocked && u.kind === 'accessory') {
-    const on = isWorn(u.id as AccessoryId, r)
-    extra = (
-      <button className={`swatch ${on ? 'on' : ''}`} onClick={() => setWorn(u.id as AccessoryId, !on, r.girl)} aria-pressed={on}>
-        {on ? 'She’s wearing it' : 'Ask her to wear it'}
-      </button>
+    const id = u.id as AccessoryId
+    const on = isWorn(id, r)
+    // Some looks have their own painted one, and it stays: say so rather than claim she put on a second.
+    const own = wornOn(lookFor(r.girl, s.persona), [id]).length === 0
+    extra = own ? (
+      <span className="small muted">This look already has her own</span>
+    ) : (
+      <PutOn on={on} put={() => setWorn(id, true, r.girl)} off={() => setWorn(id, false, r.girl)} label="Ask her to wear it" worn="✓ She’s wearing it" takeOff="Take it off" />
     )
-  } else if (unlocked && board && away) {
-    extra = <span className="small muted">On your board while you study with {nameOf(s, r.girl)}</span>
   } else if (unlocked && board) {
     const on = s.boardStyle === board.id
     extra = (
-      <button className={`swatch sw-${board.id} ${on ? 'on' : ''}`} onClick={() => saveSettings({ boardStyle: on ? 'chalk' : board.id })} aria-pressed={on}>
-        {on ? 'On your board' : 'Use on the board'}
-      </button>
+      <PutOn
+        on={on}
+        put={() => saveSettings({ boardStyle: board.id })}
+        off={() => saveSettings({ boardStyle: 'chalk' })}
+        label="Use on the board"
+        worn="✓ On your board"
+        takeOff="Back to chalk"
+        className={`sw-${board.id}`}
+      />
     )
   } else if (u.kind === 'pets' && pets.length && s.persona !== 'plain') {
     extra = <span className="rw-pets">{pets.map((x) => `“${x}”`).join(' · ')}</span>
@@ -844,7 +868,7 @@ export function AffectionHead({ title, as: H = 'h2', girl }: { title?: string; a
   const me = nameOf(s, r.girl)
   const pr = progressIn(r.hearts)
   const shown = useCountUp(r.hearts)
-  const coming = pr.next ? unlocksAt(pr.next.n) : []
+  const coming = pr.next ? unlocksAt(pr.next.n).filter((u) => !isUnlocked(u.id, r)) : []
   return (
     <div className="rw-panel-head">
       <div className="rw-big-heart">
@@ -949,7 +973,7 @@ export function UnlockLevels({ girl }: { girl?: GirlId } = {}) {
             </div>
             <div className="rw-level-items">
               {unlocksAt(l.n).map((u) => (
-                <UnlockTile key={u.id} u={u} r={r} unlocked={open} />
+                <UnlockTile key={u.id} u={u} r={r} unlocked={isUnlocked(u.id, r)} />
               ))}
             </div>
           </div>

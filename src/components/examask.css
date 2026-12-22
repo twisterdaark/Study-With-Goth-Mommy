@@ -1,0 +1,11 @@
+/* "When's the exam?" on a course's front page (ExamAsk.tsx). */
+.ea { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.85rem 1.1rem; }
+.ea p { margin: 0; }
+.ea-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.ea-head strong { font-family: var(--serif); font-size: 1.2rem; }
+.ea-picks { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.ea-line { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; border-radius: 14px; text-decoration: none; color: var(--text);
+  background: var(--glass); border: 1px solid rgba(255, 213, 143, 0.3); }
+.ea-line:hover { color: #fff; border-color: var(--flame); }
+.ea-text { flex: 1; min-width: 0; }
+.ea-go { flex: none; color: var(--flame); font-size: 0.9rem; }

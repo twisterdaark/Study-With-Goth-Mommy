@@ -33,6 +33,7 @@ import { AttemptPage } from './pages/AttemptPage'
 import { Relationship } from './pages/Relationship'
 import { CoursePlan, PlanPage } from './pages/Plan'
 import { PlanMistakes, PlanMock, PlanQuiz } from './pages/PlanGo'
+import { LastLookPage } from './pages/LastLook'
 import { ReviewPage } from './pages/Review'
 import { TeachBack } from './pages/TeachBack'
 import { SolvedPage, SolvePage, SolvePick } from './pages/Solve'
@@ -154,6 +155,7 @@ function Shell() {
               <Route path="lesson/:lessonId" element={<LessonPage />} />
               <Route path="unit/:unitId" element={<UnitSummaryPage />} />
               <Route path="attempt/:attemptId" element={<AttemptPage />} />
+              <Route path="last-look" element={<LastLookPage />} />
               <Route path="review" element={<ReviewPage />} />
               <Route path="teach" element={<TeachBack />} />
               <Route path="solve" element={<SolvePage />} />

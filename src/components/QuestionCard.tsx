@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { AnswerRecord, Question } from '../lib/db'
 import { QUESTION_TYPE_LABELS } from '../lib/db'
-import { isWritten, pct } from '../lib/grading'
+import { isWritten, markTone, pct } from '../lib/grading'
+import { choiceLetter, choiceText, dirOf, isArabic } from '../lib/lang'
+import { say, stopSpeaking, useCompanion } from '../lib/voice'
+import { AskQuestion } from './AskHer'
 import { Markdown } from './Markdown'
-
-const LETTERS = 'ABCDEFGH'
 
 interface Props {
   question: Question
@@ -16,10 +17,25 @@ interface Props {
   onStar?: () => void
   /** Shown under the card once it is revealed (e.g. "Learn this"). */
   extra?: ReactNode
+  /** Asking her about it: 'quick' shows one-tap questions (the question you are on), 'exam' only clears up wording. */
+  ask?: 'quick' | 'exam'
 }
 
-export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra }: Props) {
+/** Has her read this out, or stop. */
+function ReadAloud({ text }: { text: string }) {
+  const c = useCompanion()
+  if (!c.voiceAvailable) return null
+  const reading = c.speaking && c.line === text
+  return (
+    <button type="button" className="ghost tiny" onClick={() => (reading ? stopSpeaking() : void say(text, { force: true, mood: 'speaking' }))}>
+      {reading ? '■ Stop' : '▶ Read it to me'}
+    </button>
+  )
+}
+
+export function QuestionCard({ question: q, answer, onChange, revealed, number, onStar, extra, ask }: Props) {
   const locked = revealed || !onChange
+  const arabic = isArabic(`${q.prompt} ${q.type === 'truefalse' ? '' : q.choices.join(' ')}`)
   const toggle = (i: number) => {
     if (locked) return
     const selected =
@@ -46,7 +62,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       <Markdown>{q.prompt}</Markdown>
 
       {!isWritten(q) && (
-        <ul className="choices" role={q.type === 'multi' ? 'group' : 'radiogroup'}>
+        <ul className="choices" dir={arabic ? 'rtl' : undefined} role={q.type === 'multi' ? 'group' : 'radiogroup'}>
           {q.choices.map((c, i) => {
             const picked = answer.selected.includes(i)
             const right = q.correct.includes(i)
@@ -62,8 +78,8 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
                   role={q.type === 'multi' ? 'checkbox' : 'radio'}
                   aria-checked={picked}
                 >
-                  <span className="letter">{LETTERS[i]}</span>
-                  <Markdown inline>{c}</Markdown>
+                  <span className="letter">{choiceLetter(i, arabic)}</span>
+                  <Markdown inline>{choiceText(c, arabic)}</Markdown>
                 </button>
               </li>
             )
@@ -75,6 +91,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       {isWritten(q) && (
         <textarea
           className="answer"
+          dir={answer.text ? 'auto' : arabic ? 'rtl' : undefined}
           rows={q.type === 'essay' ? 12 : 4}
           placeholder={q.type === 'essay' ? 'Write your essay…' : 'Your answer…'}
           value={answer.text}
@@ -86,7 +103,7 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       {revealed && (
         <div className="reveal">
           {answer.score != null && (
-            <p className={`verdict ${answer.score >= 0.999 ? 'good' : answer.score > 0 ? 'mid' : 'bad'}`}>
+            <p className={`verdict ${markTone(answer.score)}`}>
               {isWritten(q) ? `Score: ${pct(answer.score)}` : answer.score >= 0.999 ? 'Correct' : answer.score > 0 ? `Partly right (${pct(answer.score)})` : 'Not quite'}
             </p>
           )}
@@ -100,12 +117,13 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
             <details open={!answer.feedback}>
               <summary>Model answer</summary>
               <Markdown>{q.modelAnswer}</Markdown>
+              <ReadAloud text={q.modelAnswer} />
               {q.rubric.length > 0 && (
                 <>
                   <h4>Marking points</h4>
                   <ul>
                     {q.rubric.map((r, i) => (
-                      <li key={i}>{r}</li>
+                      <li key={i} dir={dirOf(r)}>{r}</li>
                     ))}
                   </ul>
                 </>
@@ -116,11 +134,13 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
             <details open={!isWritten(q)}>
               <summary>Explanation</summary>
               <Markdown>{q.explanation}</Markdown>
+              <ReadAloud text={q.explanation} />
             </details>
           )}
         </div>
       )}
       {revealed && extra && <div className="ql-foot">{extra}</div>}
+      <AskQuestion key={q.id} question={q} answer={answer} quick={!!ask} stage={revealed ? 'checked' : ask === 'exam' ? 'exam' : 'answering'} />
     </article>
   )
 }

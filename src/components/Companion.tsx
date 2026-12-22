@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { say, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
+import { AskBeside, AskIcon } from './AskHer'
 import { Markdown } from './Markdown'
 import { MommyRig } from './MommyRig'
 import { HeartMeter } from './Rewards'
@@ -117,13 +118,24 @@ export function Arch({ className = '' }: { className?: string }) {
   )
 }
 
+/** A real answer rather than a one-liner: she steps back a little so there is room to read it. */
+const isLong = (line: string) => line.length > 180
+
+/** Why she went quiet, when her voice failed. */
+function VoiceNote() {
+  const c = useCompanion()
+  return c.voice === 'claude' && c.voiceNote ? <p className="muted small voice-note">🔇 {c.voiceNote}</p> : null
+}
+
 /** Wide screens: Mommy in a column at the side of every page. */
 export function Companion() {
   const c = useCompanion()
   return (
-    <aside className={`companion ${c.speaking ? 'speaking' : ''}`}>
+    <aside className={`companion ${c.speaking ? 'speaking' : ''} ${isLong(c.line) ? 'long' : ''}`}>
       <Arch />
-      <SpeechBubble className="tail-up" />
+      <SpeechBubble max={Infinity} className="tail-up" />
+      <AskBeside />
+      <VoiceNote />
       <VoiceButtons />
       <HeartMeter />
     </aside>
@@ -142,9 +154,11 @@ export function Dock() {
   return (
     <div className={`dock ${open ? 'open' : ''} ${c.speaking ? 'speaking' : ''}`}>
       {open && (
-        <div className="dock-sheet">
+        <div className={`dock-sheet ${isLong(c.line) ? 'long' : ''}`}>
           <Arch className="small" />
-          <SpeechBubble max={2000} className="tail-up" />
+          <SpeechBubble max={Infinity} className="tail-up" />
+          <AskBeside />
+          <VoiceNote />
         </div>
       )}
       <div className="dock-bar">
@@ -161,10 +175,14 @@ export function Dock() {
         </button>
         <HeartMeter variant="dock" />
         <VoiceButtons compact />
-        <button className="icon-btn dock-toggle" onClick={toggle} aria-label={open ? `Hide ${me}` : `Show ${me}`} data-sfx="soft">
-          <span className={`chev ${open ? 'down' : ''}`} aria-hidden>
-            ▴
-          </span>
+        <button className="icon-btn dock-toggle ask" onClick={toggle} aria-label={open ? `Hide ${me}` : `Ask ${me}`} title={open ? undefined : `Ask ${me}`} data-sfx="soft">
+          {open ? (
+            <span className="chev down" aria-hidden>
+              ▴
+            </span>
+          ) : (
+            <AskIcon size={20} />
+          )}
         </button>
       </div>
     </div>

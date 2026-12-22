@@ -1,3 +1,5 @@
+import { ArabicYou, LangButtons } from '../components/LangPick'
+import { TEACH_LANGS } from '../lib/lang'
 import { useEffect, useRef, useState } from 'react'
 import { ScenePicker } from '../components/ScenePicker'
 import { AnswerLengthPick, LessonLook } from '../components/board/BoardLesson'
@@ -16,7 +18,7 @@ import type { Mood } from '../lib/voice'
 import { clampRate, type Effort, MODELS, nameOf, RATE_MAX, RATE_MIN, saveSettings, type Settings, useSettings, voiceOf } from '../lib/settings'
 import { NOISES } from '../lib/noise'
 import { sfx, syncAmbience } from '../lib/sfx'
-import { chooseDeviceVoice, deviceVoiceChoices, deviceVoiceReport, say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
+import { chooseDeviceVoice, deviceVoiceChoices, deviceVoiceReport, hasArabicDeviceVoice, say, setDeviceVoice, setLiveRate, setMuted, stopSpeaking, useCompanion } from '../lib/voice'
 
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -122,7 +124,7 @@ function VoiceStatus() {
         <div className="stack tight">
           <p className="muted small">
             Your device offers {rep.total} voice{rep.total === 1 ? '' : 's'} ({rep.english} English, {rep.female} of them female that I can
-            recognise).
+            recognise, and {rep.arabic} female Arabic).
             {rep.total === 0 && " This window didn't give the app any voices, so it can't speak here."}
           </p>
           {choices.length > 0 && (
@@ -191,6 +193,14 @@ export function SettingsPage() {
         <LessonLook />
       </section>
 
+      <section className="card stack">
+        <h2>Her language</h2>
+        <p className="muted small">What new courses are taught in. Every course can pick its own on its page.</p>
+        <LangButtons value={s.teachLang} label="The language she teaches in" onPick={(teachLang) => saveSettings({ teachLang })} />
+        <p className="muted small">{TEACH_LANGS.find((l) => l.id === s.teachLang)?.note}.</p>
+        <ArabicYou />
+      </section>
+
       <section className="card stack answers-look">
         <h2>Her answers</h2>
         <p className="muted small">
@@ -223,6 +233,19 @@ export function SettingsPage() {
             />
           </>
         )}
+        {companion.voice === 'claude' && hasArabicDeviceVoice() && (
+          <Toggle
+            checked={s.arabicVoice === 'device'}
+            onChange={(on) => saveSettings({ arabicVoice: on ? 'device' : 'claude' })}
+            label="Read Arabic with my device's voice"
+            note="Her own voice reads Arabic with an accent. Your device has a female Arabic voice, so you can use that one for Arabic instead."
+          />
+        )}
+        <div className="row">
+          <button className="secondary small" disabled={!companion.voiceAvailable} onClick={() => say('أهلًا يا قمر. هذا صوتي بالعربية. نبدأ الدرس؟', { force: true, mood: 'happy' })}>
+            Hear her Arabic
+          </button>
+        </div>
         <Slider
           label="Pace"
           value={clampRate(s.rate)}

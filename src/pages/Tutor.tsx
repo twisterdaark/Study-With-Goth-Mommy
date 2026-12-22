@@ -6,7 +6,7 @@ import { Markdown } from '../components/Markdown'
 import { chatStream, GO_DEEPER } from '../lib/ai'
 import { AnswerLengthPick } from '../components/board/BoardLesson'
 import { db, uid } from '../lib/db'
-import { ACCEPT, base64ToBlob, fileToMaterial, fileToText, isImageFile } from '../lib/files'
+import { ACCEPT, base64ToBlob, fileToMaterial, fileToText, isImageFile, pdfToImages } from '../lib/files'
 import { useLine } from '../lib/lines'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
@@ -78,6 +78,12 @@ export function Tutor() {
           out.push({ id: uid(), name: f.name, image: blob, preview: URL.createObjectURL(blob) })
         } else {
           const t = (await fileToText(f)) ?? ''
+          if (!t.trim() && /\.pdf$/i.test(f.name)) {
+            // A scan, or Arabic whose letters can't be read from the file: she looks at its first pages instead.
+            for (const [i, blob] of (await pdfToImages(await f.arrayBuffer(), 5)).entries())
+              out.push({ id: uid(), name: `${f.name} · page ${i + 1}`, image: blob, preview: URL.createObjectURL(blob) })
+            continue
+          }
           if (!t.trim()) throw new Error(`${f.name}: no text could be read from this file.`)
           out.push({ id: uid(), name: f.name, text: t.length > DOC_LIMIT ? `${t.slice(0, DOC_LIMIT)}\n[... cut here, the file is longer ...]` : t })
         }

@@ -132,6 +132,8 @@ export interface RewardStore {
 /** One girl's side of it (her affection plus your shared streaks): what the pages and the maths work with. */
 export interface RewardState extends SharedState, LoveState {
   girl: GirlId
+  /** The most hearts any girl has: accessories and board looks unlocked with one girl work with every girl. */
+  best?: number
 }
 
 const SHARED_EMPTY: SharedState = { streak: 0, bestStreak: 0, wrongRun: 0, days: 0, bestDays: 0, lastDay: '', paid: [], updatedAt: 0 }
@@ -423,7 +425,7 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
     }
   } else if (kind === 'lesson') {
     gain += HEARTS.lesson
-    labels.push('Lesson finished')
+    labels.push(lessonLabel((data as EventData['lesson']).id))
   } else if (kind === 'deck') {
     gain += HEARTS.deck
     labels.push('Deck cleared')
@@ -472,7 +474,8 @@ export function applyEvent<K extends EventKind>(prev: RewardState, kind: K, data
   o.streak = s.streak
   o.level = levelFor(s.hearts)
   o.levelUp = o.level.n > prevLevel.n
-  o.unlocked = UNLOCKS.filter((u) => u.level > prevLevel.n && u.level <= o.level.n)
+  // Things already unlocked with another girl aren't news.
+  o.unlocked = UNLOCKS.filter((u) => u.level > prevLevel.n && u.level <= o.level.n && !isUnlocked(u.id, prev))
   if (o.levelUp) labels.push(`Level ${o.level.n}`)
   // The most telling bit first: a level, a penance, a result, then the rest.
   o.label = labels.reverse().join(' · ')
@@ -543,7 +546,8 @@ export function readRewardStore(raw: unknown, girl: GirlId = 'goth'): RewardStor
 /** One girl's side of the store (the girls you haven't studied with yet are at level 1). */
 function viewOf(st: RewardStore, girl: GirlId): RewardState {
   const love = st.girls[girl] ?? LOVE_EMPTY
-  return { ...st.shared, ...love, girl, updatedAt: Math.max(st.shared.updatedAt, love.updatedAt) }
+  const best = Math.max(0, ...Object.values(st.girls).map((x) => x!.hearts))
+  return { ...st.shared, ...love, girl, best, updatedAt: Math.max(st.shared.updatedAt, love.updatedAt) }
 }
 /** Puts a girl's changed view back: the streak part into the shared state, the rest into hers. */
 function fold(st: RewardStore, v: RewardState): RewardStore {
@@ -564,8 +568,9 @@ export function currentGirl(): GirlId {
  * from before per-girl hearts (an old tab, another device not updated yet) still reads her progress, not zero.
  */
 function saved(st: RewardStore) {
-  const { girl: _g, ...flat } = viewOf(st, currentGirl())
+  const { girl: _g, best: _b, ...flat } = viewOf(st, currentGirl())
   void _g
+  void _b
   return { ...flat, v: 2 as const, shared: st.shared, girls: st.girls, updatedAt: st.updatedAt }
 }
 
@@ -650,6 +655,10 @@ export function onReward(cb: (o: Outcome) => void): () => void {
  * momentLine() from components/Rewards to fold hers in), 'emote' for a silent bubble during a lesson. The hearts go
  * to the girl you are studying with.
  */
+/** What finishing something at the board is called: a full lesson, a summary of one, or a problem she solved. */
+export const LESSON_LABELS = { full: 'Lesson finished', summary: 'Summary finished', solve: 'Problem solved' }
+const lessonLabel = (id: string) => (id.startsWith('solve:') ? LESSON_LABELS.solve : /^(quick|unit):/.test(id) ? LESSON_LABELS.summary : LESSON_LABELS.full)
+
 export function rewardEvent<K extends EventKind>(kind: K, data: EventData[K] & { voice?: VoiceMode }, now = Date.now()): Outcome {
   const { voice = 'auto', ...rest } = data
   const prev = getRewards()
@@ -659,9 +668,12 @@ export function rewardEvent<K extends EventKind>(kind: K, data: EventData[K] & {
   return outcome
 }
 
+/** Things to wear and board looks are yours once any girl gives them to you; names, greetings and stamps are hers. */
+const isShared = (u: Unlock) => u.kind === 'accessory' || u.kind === 'board'
+
 export function isUnlocked(id: string, s: RewardState = getRewards()): boolean {
   const u = UNLOCKS.find((x) => x.id === id)
-  return !!u && levelFor(s.hearts).n >= u.level
+  return !!u && levelFor(isShared(u) ? Math.max(s.hearts, s.best ?? 0) : s.hearts).n >= u.level
 }
 /** True when an accessory is unlocked and you haven't asked her to take it off (for drawing her). */
 export function isWorn(id: AccessoryId, s: RewardState = getRewards()): boolean {
@@ -684,11 +696,11 @@ export function useWorn(girl?: GirlId): AccessoryId[] {
   const key = wornAccessories(s).join(',')
   return useMemo(() => (key ? (key.split(',') as AccessoryId[]) : []), [key])
 }
-/** Board looks you have unlocked with her (for the board picker). */
+/** Board looks you have unlocked (for the board picker). */
 export function unlockedBoards(s: RewardState = getRewards()) {
   return BOARD_UNLOCKS.filter((b) => isUnlocked(b.unlock, s))
 }
-/** The board look to draw: an unlocked look belongs to the girl who unlocked it, so with anyone else it's chalk. */
+/** The board look to draw: chalk when the picked one isn't unlocked. */
 export function usableBoard<T extends string>(style: T, s: RewardState = getRewards()): T | 'chalk' {
   const b = BOARD_UNLOCKS.find((x) => x.id === style)
   return b && !isUnlocked(b.unlock, s) ? 'chalk' : style

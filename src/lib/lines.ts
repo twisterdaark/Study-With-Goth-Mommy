@@ -3,6 +3,7 @@
 // (lib/rewards.ts) and {term} a key term. Her affection unlocks more pet names and greetings.
 import { useMemo } from 'react'
 import type { GirlId } from './girls'
+import { stageArabic } from './lang'
 import { isUnlocked } from './rewards'
 import { getSettings, nameOf, useSettings } from './settings'
 
@@ -583,11 +584,47 @@ export function fill(text: string): string {
   return noName(text, you).replace(/\{me\}/g, nameOf(s))
 }
 
+/** Her short lines while an Arabic course is open. Written so they read the same whoever you are, and in words both
+ *  standard and Egyptian Arabic use. */
+const ARABIC: Partial<Record<LineKey, string[]>> = {
+  tutorEmpty: ['أي سؤال عن المادة يا {you}؟ بالكلام أو بالكتابة، أو بصور الملاحظات والواجبات وأنا أراجعها.'],
+  materialsAdded: ['{n} من الملفات الجديدة لأقرأها. جميل.', 'مزيد من القراءة لنا يا {you}.'],
+  right: ['صحيح يا {you}.', 'ممتاز، هذا هو الجواب.', 'إجابة صحيحة. برافو.'],
+  wrong: ['ليس تمامًا يا {you}. السبب مكتوب في الأسفل.', 'لا، لكن الفكرة قريبة. شرحها في الأسفل.'],
+  result90: ['نتيجة رائعة يا {you}!', 'ممتاز! أنا فخورة جدًا.'],
+  result70: ['نتيجة جيدة يا {you}. بقي القليل.', 'جيد جدًا. نراجع الأخطاء وتكتمل.'],
+  result50: ['بداية معقولة يا {you}. نراجع الأخطاء معًا.', 'نصف الطريق انتهى. نكمل الباقي معًا.'],
+  result0: ['لا بأس يا {you}. نعيد الشرح خطوة خطوة.', 'النتيجة ليست المهم الآن، المهم أن نفهم الأخطاء.'],
+  thinking: ['لحظة...', 'دقيقة واحدة يا {you}.'],
+  pleased: ['جميل.', 'رائع.'],
+  reading: ['نبدأ يا {you}.'],
+  lessonDone: ['انتهى الدرس. أحسنت يا {you}.', 'درس آخر انتهى. ممتاز يا {you}.'],
+  cardsDone: ['انتهت كل البطاقات. ذاكرة قوية يا {you}.'],
+  partDone: ['انتهى هذا الجزء يا {you}. نأخذ نفسًا، ثم زر Continue عندما يكون كل شيء واضحًا.', 'جزء آخر انتهى. أي سؤال؟ وإلا فإلى الجزء التالي.'],
+  boardReady: ['الدرس جاهز على السبورة يا {you}. زر التشغيل ونبدأ.'],
+  boardRight: ['صحيح يا {you}. هذا هو.', 'إجابة صحيحة. ممتاز.', 'بالضبط.'],
+  boardWrong: ['ليس تمامًا يا {you}. والسبب:', 'لا، لننظر معًا.', 'قريبة، لكن لا. الشرح:'],
+  answerDone: ['هل الفكرة واضحة يا {you}؟ زر Continue ونكمل من حيث توقفنا.'],
+}
+/** Endearments that are the same for everyone. */
+const ARABIC_PETS = ['قمر', 'روحي', 'عيوني']
+
+/** Puts your name (or an endearment) into one of her Arabic lines; with neither, the "يا" goes too. */
+export function fillArabic(text: string): string {
+  const s = getSettings()
+  const name = s.studentName.trim() || (s.persona === 'plain' ? '' : pickFrom('ar-pet', ARABIC_PETS))
+  return name ? text.replace(/\{you\}/g, name) : text.replace(/ يا \{you\}/g, '')
+}
+
 /** A line for the current girl (or the plain tutor), with {you}, {me}, {n} and {score} filled in. */
 export function line(key: LineKey, vars: { n?: number | string; score?: string; level?: string; term?: string } = {}): string {
   const s = getSettings()
   const plain = s.persona === 'plain'
   const bank = plain ? PLAIN : BANKS[s.girl]
+  const arabic = stageArabic() ? ARABIC[key] : undefined
+  if (arabic) {
+    return fillArabic(pickFrom(`ar-${key}`, arabic)).replace(/\{n\}/g, String(vars.n ?? ''))
+  }
   let options = bank[key] ?? GOTH[key] ?? ['']
   // The greetings her affection unlocks join the usual ones.
   if (key === 'greet') {

@@ -3,6 +3,7 @@
 // without cutting a line in half. Pure: no DOM, no AI calls.
 import { bareLatex } from './formulas'
 import { type Course, type FormulaGroup, type Lesson, type Question, QUESTION_TYPE_LABELS, type Unit } from './db'
+import { choiceLetter, choiceText, isArabic } from './lang'
 import type { Board, BoardItem } from './schemas'
 
 export type BlockKind =
@@ -45,6 +46,8 @@ export interface PrintDoc {
   blocks: PrintBlock[]
   /** For the file name. */
   slug: string
+  /** Mostly in Arabic: the pages are laid out from the right. */
+  rtl?: boolean
 }
 
 /** The course data the exports read (the same shape as the course tab's data). */
@@ -56,7 +59,45 @@ export interface ExportData {
 }
 
 const flat = (t: string) => t.replace(/\s+/g, ' ').trim()
-const LETTERS = 'ABCDEFGHIJ'
+
+const ARABIC = {
+  'Key points': 'أهم النقاط',
+  'Key terms': 'المصطلحات',
+  Formulas: 'القوانين',
+  'Other formulas': 'قوانين أخرى',
+  'Unit summary': 'ملخص الوحدة',
+  'No summary yet.': 'لا يوجد ملخص بعد.',
+  'Whole course': 'المقرر كله',
+  'Answer key': 'الإجابات',
+  'Cheat sheet': 'ورقة المراجعة',
+  Summaries: 'الملخصات',
+  'Formula sheet': 'ورقة القوانين',
+  'Question bank': 'بنك الأسئلة',
+  Example: 'مثال',
+  Tip: 'نصيحة',
+  Check: 'سؤال',
+  Answer: 'الإجابة',
+  'Use it when': 'متى نستخدمه',
+  'look for': 'الكلمات الدالة',
+  'Watch out': 'انتبه',
+  'Which one do I use?': 'أي قانون أستخدم؟',
+  'back to': 'ثم نعود إلى',
+  '(no answer saved)': '(لا توجد إجابة محفوظة)',
+  '(no model answer saved)': '(لا توجد إجابة نموذجية)',
+  mcq: 'اختيار من متعدد',
+  multi: 'أكثر من إجابة صحيحة',
+  truefalse: 'صح أم خطأ',
+  short: 'إجابة قصيرة',
+  essay: 'مقال',
+  easy: 'سهل',
+  medium: 'متوسط',
+  hard: 'صعب',
+}
+/** One of the sheet's own words, in the language of the text it goes with. */
+const word = (en: keyof typeof ARABIC, beside: string) => (isArabic(beside) ? ARABIC[en] : en)
+/** The course's language as its units and lessons are written, for the sheet's titles. */
+const courseText = (d: { course: Course; units: Unit[]; lessons?: Lesson[] }) =>
+  [d.course.name, ...d.units.map((u) => u.title), ...(d.lessons ?? []).map((l) => l.title)].join(' ')
 const norm = (s: string) => flat(s).toLowerCase()
 
 /** Display math on its own lines (remark-math wants $$ on separate lines for a block). */
@@ -113,10 +154,10 @@ export function diagramText(x: Pick<BoardItem, 'text' | 'layout' | 'items'>): st
   let body: string
   switch (x.layout) {
     case 'flow':
-      body = items.join(' → ')
+      body = items.join(isArabic(items.join(' ')) ? ' ← ' : ' → ')
       break
     case 'cycle':
-      body = items.length ? `${items.join(' → ')} → back to ${items[0]}` : ''
+      body = items.length ? [...items, `${word('back to', items.join(' '))} ${items[0]}`].join(isArabic(items.join(' ')) ? ' ← ' : ' → ') : ''
       break
     case 'tree':
       body = treeToList(items)
@@ -143,10 +184,11 @@ export function diagramText(x: Pick<BoardItem, 'text' | 'layout' | 'items'>): st
 
 /** A check question with its choices and the answer under it. */
 function checkText(x: BoardItem): string {
-  const choices = x.items.map((c, i) => `${LETTERS[i]}. ${flat(c)}`).join('  \n')
-  const right = x.answer >= 0 && x.answer < x.items.length ? `${LETTERS[x.answer]}. ${flat(x.items[x.answer])}` : ''
-  const ans = right ? `\n\n*Answer: ${right}.${x.explain.trim() ? ` ${flat(x.explain)}` : ''}*` : ''
-  return `**Check:** ${flat(x.text)}${choices ? `\n\n${choices}` : ''}${ans}`
+  const ar = isArabic(`${x.text} ${x.items.join(' ')}`)
+  const choices = x.items.map((c, i) => `${choiceLetter(i, ar)}. ${flat(choiceText(c, ar))}`).join('  \n')
+  const right = x.answer >= 0 && x.answer < x.items.length ? `${choiceLetter(x.answer, ar)}. ${flat(choiceText(x.items[x.answer], ar))}` : ''
+  const ans = right ? `\n\n*${ar ? ARABIC.Answer : 'Answer'}: ${right}.${x.explain.trim() ? ` ${flat(x.explain)}` : ''}*` : ''
+  return `**${ar ? ARABIC.Check : 'Check'}:** ${flat(x.text)}${choices ? `\n\n${choices}` : ''}${ans}`
 }
 
 /** One board item as a printable block (null for an empty one). */
@@ -169,9 +211,9 @@ export function itemBlock(x: BoardItem): PrintBlock | null {
       return { kind: 'figure', md: [text ? `**${flat(text)}**` : '', rowsToTable(rows)].filter(Boolean).join('\n\n') }
     }
     case 'example':
-      return text ? { kind: 'example', md: `*Example:* ${flat(text)}` } : null
+      return text ? { kind: 'example', md: `*${word('Example', text)}:* ${flat(text)}` } : null
     case 'tip':
-      return text ? { kind: 'tip', md: `**Tip:** ${flat(text)}` } : null
+      return text ? { kind: 'tip', md: `**${word('Tip', text)}:** ${flat(text)}` } : null
     case 'question':
       return text ? { kind: 'check', md: checkText(x) } : null
   }
@@ -213,7 +255,7 @@ export function unitPoints(unit: Unit, lessons: Lesson[], max = 14): string[] {
     b.parts
       .flatMap((p) => p.steps.flatMap((s) => s.board))
       .filter((x) => x.kind === 'point' || x.kind === 'tip')
-      .map((x) => (x.kind === 'tip' ? `**Tip:** ${flat(x.text)}` : flat(x.text)))
+      .map((x) => (x.kind === 'tip' ? `**${word('Tip', x.text)}:** ${flat(x.text)}` : flat(x.text)))
       .filter(Boolean)
   let pts: string[]
   if (unit.recap) pts = fromBoard(unit.recap)
@@ -244,7 +286,7 @@ const sheetFormula = (name: string, latex: string): PrintBlock => ({
   md: `${name ? `**${flat(name)}**\n\n` : ''}${displayMath(latex)}`,
 })
 
-const today = (now: number) => new Date(now).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const today = (now: number, arabic = false) => new Date(now).toLocaleDateString(arabic ? 'ar-EG-u-nu-latn' : undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Safe for a file name. */
 export const fileSafe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'course'
@@ -252,6 +294,7 @@ export const fileSafe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(
 /** (a) Every unit's key points, key terms and formulas, compact, two columns. */
 export function cheatSheetDoc(d: ExportData, now = Date.now()): PrintDoc {
   const blocks: PrintBlock[] = []
+  const all = courseText(d)
   const groups = d.course.formulaSheet?.groups ?? []
   const unitIds = new Set(d.units.map((u) => u.id))
   sortedUnits(d).forEach((u, i) => {
@@ -259,34 +302,35 @@ export function cheatSheetDoc(d: ExportData, now = Date.now()): PrintDoc {
     blocks.push(unitHead(u, i))
     const pts = unitPoints(u, ls)
     if (pts.length) {
-      blocks.push(sub('Key points'))
+      blocks.push(sub(word('Key points', all)))
       for (const p of pts) blocks.push({ kind: 'point', md: `- ${p}` })
     }
     const terms = uniqueTerms(ls)
     if (terms.length) {
-      blocks.push(sub('Key terms'))
+      blocks.push(sub(word('Key terms', all)))
       for (const t of terms) blocks.push({ kind: 'term', md: `**${flat(t.term)}**: ${flat(t.definition)}` })
     }
     const mine = groups.filter((g) => g.unitId === u.id).flatMap((g) => g.formulas)
     const fs = mine.length ? mine.map((f) => sheetFormula(f.name, f.latex)) : boardFormulas(u, ls).map((t) => sheetFormula('', t))
     if (fs.length) {
-      blocks.push(sub('Formulas'))
+      blocks.push(sub(word('Formulas', all)))
       blocks.push(...fs)
     }
   })
   const loose = groups.filter((g) => !g.unitId || !unitIds.has(g.unitId))
   if (loose.length) {
-    blocks.push({ kind: 'unit', md: '## Other formulas', keepNext: true })
+    blocks.push({ kind: 'unit', md: `## ${word('Other formulas', all)}`, keepNext: true })
     for (const g of loose) {
       blocks.push(sub(flat(g.topic)))
       for (const f of g.formulas) blocks.push(sheetFormula(f.name, f.latex))
     }
   }
   return {
-    title: 'Cheat sheet',
+    title: word('Cheat sheet', all),
+    rtl: isArabic(all),
     course: d.course.name,
     columns: 2,
-    intro: `Key points, key terms and formulas of every unit · ${today(now)}`,
+    intro: isArabic(all) ? `أهم النقاط والمصطلحات والقوانين في كل وحدة · ${today(now, true)}` : `Key points, key terms and formulas of every unit · ${today(now)}`,
     blocks,
     slug: 'cheat sheet',
   }
@@ -304,11 +348,12 @@ export function summaryCounts(d: ExportData) {
 
 /** (b) Each unit's summary and each lesson's quick summary as notes (the short description where one isn't made). */
 export function summariesDoc(d: ExportData, now = Date.now()): PrintDoc {
+  const all = courseText(d)
   const blocks: PrintBlock[] = []
   sortedUnits(d).forEach((u, i) => {
     blocks.push(unitHead(u, i))
     if (u.recap) {
-      blocks.push(sub('Unit summary'))
+      blocks.push(sub(word('Unit summary', all)))
       blocks.push(...boardBlocks(u.recap))
     } else if (flat(u.summary)) blocks.push({ kind: 'lead', md: flat(u.summary) })
     lessonsOf(d, u).forEach((l, j) => {
@@ -317,17 +362,18 @@ export function summariesDoc(d: ExportData, now = Date.now()): PrintDoc {
       else {
         if (flat(l.summary)) blocks.push({ kind: 'lead', md: flat(l.summary) })
         for (const t of l.keyTerms.filter((t) => t.term.trim())) blocks.push({ kind: 'term', md: `**${flat(t.term)}**: ${flat(t.definition)}` })
-        if (!flat(l.summary) && !l.keyTerms.length) blocks.push({ kind: 'note', md: '*No summary yet.*' })
+        if (!flat(l.summary) && !l.keyTerms.length) blocks.push({ kind: 'note', md: `*${word('No summary yet.', all)}*` })
       }
     })
   })
   const c = summaryCounts(d)
   const missing = c.lessons - c.lessonsMade
   return {
-    title: 'Summaries',
+    title: word('Summaries', all),
+    rtl: isArabic(all),
     course: d.course.name,
     columns: 1,
-    intro: `Every unit and lesson in short · ${today(now)}${missing ? ` · ${missing} lesson${missing === 1 ? '' : 's'} without a quick summary yet show${missing === 1 ? 's' : ''} its description` : ''}`,
+    intro: isArabic(all) ? `كل وحدة وكل درس باختصار · ${today(now, true)}` : `Every unit and lesson in short · ${today(now)}${missing ? ` · ${missing} lesson${missing === 1 ? '' : 's'} without a quick summary yet show${missing === 1 ? 's' : ''} its description` : ''}`,
     blocks,
     slug: 'summaries',
   }
@@ -337,9 +383,9 @@ export function summariesDoc(d: ExportData, now = Date.now()): PrintDoc {
 export function formulaCard(f: FormulaGroup['formulas'][number]): string {
   const out = [`**${flat(f.name)}**`, displayMath(f.latex)]
   if (f.symbols.length) out.push(f.symbols.map((s) => `$${bareLatex(s.symbol)}$ ${flat(s.meaning)}${s.units ? ` (${flat(s.units)})` : ''}`).join(' · '))
-  if (flat(f.whenToUse)) out.push(`**Use it when:** ${flat(f.whenToUse)}${f.cues.length ? ` (look for ${f.cues.map((c) => `“${flat(c)}”`).join(', ')})` : ''}`)
-  if (flat(f.gotcha)) out.push(`**Watch out:** ${flat(f.gotcha)}`)
-  if (flat(f.example)) out.push(`**Example:** ${flat(f.example)}`)
+  if (flat(f.whenToUse)) out.push(`**${word('Use it when', f.whenToUse)}:** ${flat(f.whenToUse)}${f.cues.length ? ` (${word('look for', f.whenToUse)}${isArabic(f.whenToUse) ? ':' : ''} ${f.cues.map((c) => `“${flat(c)}”`).join(', ')})` : ''}`)
+  if (flat(f.gotcha)) out.push(`**${word('Watch out', f.gotcha)}:** ${flat(f.gotcha)}`)
+  if (flat(f.example)) out.push(`**${word('Example', f.example)}:** ${flat(f.example)}`)
   return out.join('\n\n')
 }
 
@@ -347,34 +393,37 @@ export function formulaCard(f: FormulaGroup['formulas'][number]): string {
 export function formulasDoc(d: Pick<ExportData, 'course' | 'units'>, now = Date.now()): PrintDoc | null {
   const groups = d.course.formulaSheet?.groups ?? []
   if (!groups.some((g) => g.formulas.length)) return null
+  const all = courseText(d)
   const order = new Map(d.units.map((u) => [u.id, u.order]))
   const sorted = [...groups].sort((a, b) => (order.get(a.unitId ?? '') ?? 1e9) - (order.get(b.unitId ?? '') ?? 1e9))
   const blocks: PrintBlock[] = []
   for (const g of sorted) {
     if (!g.formulas.length) continue
     blocks.push({ kind: 'unit', md: `## ${flat(g.topic)}`, keepNext: true })
-    if (flat(g.whichOne)) blocks.push({ kind: 'tip', md: `**Which one do I use?** ${flat(g.whichOne)}` })
+    if (flat(g.whichOne)) blocks.push({ kind: 'tip', md: `**${word('Which one do I use?', g.whichOne)}** ${flat(g.whichOne)}` })
     for (const f of g.formulas) blocks.push({ kind: 'fcard', md: formulaCard(f) })
   }
   const n = groups.reduce((s, g) => s + g.formulas.length, 0)
-  return { title: 'Formula sheet', course: d.course.name, columns: 2, intro: `${n} formula${n === 1 ? '' : 's'} · ${today(now)}`, blocks, slug: 'formula sheet' }
+  return { title: word('Formula sheet', all), rtl: isArabic(all), course: d.course.name, columns: 2, intro: isArabic(all) ? `عدد القوانين: ${n} · ${today(now, true)}` : `${n} formula${n === 1 ? '' : 's'} · ${today(now)}`, blocks, slug: 'formula sheet' }
 }
 
 /** A question as printed: its number, type and difficulty, the question, then its choices. */
 export function questionMd(q: Question, n: number): string {
   const head = `**${n}.** ${q.prompt.trim()}`
-  const tag = `*${QUESTION_TYPE_LABELS[q.type]} · ${q.difficulty}*`
-  const choices = q.choices.map((c, i) => `${LETTERS[i]}. ${c.trim()}`).join('  \n')
+  const ar = isArabic(q.prompt)
+  const tag = `*${ar ? ARABIC[q.type] : QUESTION_TYPE_LABELS[q.type]} · ${word(q.difficulty, q.prompt)}*`
+  const choices = q.choices.map((c, i) => `${choiceLetter(i, ar)}. ${choiceText(c.trim(), ar)}`).join('  \n')
   return [head, choices, tag].filter(Boolean).join('\n\n')
 }
 
 /** Its answer for the answer key. */
 export function answerMd(q: Question, n: number): string {
   const out: string[] = []
+  const ar = isArabic(q.prompt)
   if (q.choices.length) {
     const right = q.correct.filter((i) => i >= 0 && i < q.choices.length)
-    out.push(`**${n}.** ${right.map((i) => `${LETTERS[i]}. ${q.choices[i].trim()}`).join(' · ') || '(no answer saved)'}`)
-  } else out.push(`**${n}.** ${q.modelAnswer.trim() || '(no model answer saved)'}`)
+    out.push(`**${n}.** ${right.map((i) => `${choiceLetter(i, ar)}. ${choiceText(q.choices[i].trim(), ar)}`).join(' · ') || word('(no answer saved)', q.prompt)}`)
+  } else out.push(`**${n}.** ${q.modelAnswer.trim() || word('(no model answer saved)', q.prompt)}`)
   if (!q.choices.length && q.rubric.length) out.push(q.rubric.map((r) => `- ${flat(r)}`).join('\n'))
   if (q.explanation.trim()) out.push(`*${flat(q.explanation)}*`)
   return out.join('\n\n')
@@ -383,6 +432,7 @@ export function answerMd(q: Question, n: number): string {
 /** (d) The question bank, grouped by unit, with the answer key at the end. */
 export function bankDoc(d: ExportData, now = Date.now()): PrintDoc | null {
   if (!d.questions.length) return null
+  const all = courseText(d)
   const units = sortedUnits(d)
   const byUnit = new Map<string, Question[]>()
   for (const q of d.questions) {
@@ -391,7 +441,7 @@ export function bankDoc(d: ExportData, now = Date.now()): PrintDoc | null {
   }
   const sections: [string, Question[]][] = [
     ...units.map((u, i): [string, Question[]] => [`${i + 1}. ${flat(u.title)}`, byUnit.get(u.id) ?? []]),
-    ['Whole course', byUnit.get('') ?? []],
+    [word('Whole course', all), byUnit.get('') ?? []],
   ].filter(([, qs]) => qs.length) as [string, Question[]][]
   const blocks: PrintBlock[] = []
   const order: Question[] = []
@@ -402,13 +452,14 @@ export function bankDoc(d: ExportData, now = Date.now()): PrintDoc | null {
       blocks.push({ kind: 'q', md: questionMd(q, order.length) })
     }
   }
-  blocks.push({ kind: 'unit', md: '## Answer key', keepNext: true, breakBefore: true })
+  blocks.push({ kind: 'unit', md: `## ${word('Answer key', all)}`, keepNext: true, breakBefore: true })
   order.forEach((q, i) => blocks.push({ kind: 'ans', md: answerMd(q, i + 1) }))
   return {
-    title: 'Question bank',
+    title: word('Question bank', all),
+    rtl: isArabic(all),
     course: d.course.name,
     columns: 1,
-    intro: `${order.length} question${order.length === 1 ? '' : 's'}, answers at the end · ${today(now)}`,
+    intro: isArabic(all) ? `عدد الأسئلة: ${order.length}، والإجابات في آخر الملف · ${today(now, true)}` : `${order.length} question${order.length === 1 ? '' : 's'}, answers at the end · ${today(now)}`,
     blocks,
     slug: 'question bank',
   }

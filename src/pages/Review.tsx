@@ -4,10 +4,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useAskFront } from '../components/AskHer'
 import { Markdown } from '../components/Markdown'
+import { cardSubject } from '../lib/ask'
 import { QuestionCard } from '../components/QuestionCard'
 import { momentLine } from '../components/Rewards'
 import { type AnswerRecord, db, type Question } from '../lib/db'
+import { explainAloud } from '../lib/explain'
 import { emptyAnswer, isWritten, scoreChoice } from '../lib/grading'
 import { fill } from '../lib/lines'
 import { cardSrsOf, dueItems, mistakesOf, questionSrs, rateCard, rateQuestion, type ReviewItem } from '../lib/review'
@@ -15,7 +18,7 @@ import { rewardEvent } from '../lib/rewards'
 import { getSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
 import { examAtOf, gapLabel, preview, type Rating, RATINGS, type SrsState } from '../lib/srs'
-import { say, setMood } from '../lib/voice'
+import { say, stopSpeaking } from '../lib/voice'
 import './review.css'
 
 const LABEL: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' }
@@ -93,7 +96,7 @@ function Session({ courseId, attemptId }: { courseId?: string; attemptId?: strin
   const home = courseId ? `/c/${courseId}` : '/'
 
   /** Saves a rating; a miss comes back at the end of this sitting. */
-  const commit = (it: ReviewItem, r: Rating, checked: boolean): Promise<SrsState | null> => {
+  const commit = (it: ReviewItem, r: Rating, checked: Question | null): Promise<SrsState | null> => {
     const first = !seen.current.has(it.key)
     seen.current.add(it.key)
     if (first)
@@ -105,11 +108,14 @@ function Session({ courseId, attemptId }: { courseId?: string; attemptId?: strin
       }))
     if (r === 'again') setQueue((q) => [...(q ?? []), it])
     // Hearts the way the other study pages give them: checked questions like practice, self-rated ones like cards.
-    if (checked) rewardEvent('answer', { right: r !== 'again', source: 'practice', questionId: it.kind === 'question' ? it.questionId : undefined })
+    if (checked) explainAloud(checked, r !== 'again', momentLine(rewardEvent('answer', { right: r !== 'again', source: 'practice', questionId: checked.id, voice: 'caller' })))
     else if (r !== 'again') rewardEvent('answer', { right: true, source: 'card', questionId: it.kind === 'question' ? it.questionId : undefined })
     return it.kind === 'card' ? rateCard(it.lessonId, it.term, r) : rateQuestion(it.questionId, r)
   }
-  const next = () => setPos((p) => p + 1)
+  const next = () => {
+    stopSpeaking()
+    setPos((p) => p + 1)
+  }
 
   const title = mistakes ? 'Your mistakes' : courseId ? 'Due today' : 'All your courses'
   const left = Math.max(0, queue.length - pos)
@@ -164,7 +170,7 @@ interface ItemProps {
   state: SrsState | null
   examAt: number | null
   courseName?: string
-  commit: (it: ReviewItem, r: Rating, checked: boolean) => Promise<SrsState | null>
+  commit: (it: ReviewItem, r: Rating, checked: Question | null) => Promise<SrsState | null>
   next: () => void
 }
 
@@ -243,6 +249,7 @@ function CardItem({ item, state, examAt, courseName, commit, next }: ItemProps) 
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [flipped])
+  useAskFront(item.kind === 'card' ? cardSubject(item.courseId, item, flipped) : null)
   if (item.kind !== 'card') return null
   return (
     <div className="stack center rv-card">
@@ -267,7 +274,7 @@ function CardItem({ item, state, examAt, courseName, commit, next }: ItemProps) 
           examAt={examAt}
           ask="How well did you know it?"
           onRate={(r) => {
-            void commit(item, r, false)
+            void commit(item, r, null)
             next()
           }}
         />
@@ -291,13 +298,12 @@ function ChoiceItem({ item, question: q, commit, next }: ItemProps & { question:
     setA({ ...a, score })
     if (right) sfx.right()
     else sfx.wrong()
-    setMood(right ? 'proud' : 'gentle')
     const now = Date.now()
-    void commit(item, right ? 'good' : 'again', true).then((s) => s && setAfter(right ? `Next review in ${gapLabel(s.due, now)}.` : 'It comes back at the end of this round, then tomorrow.'))
+    void commit(item, right ? 'good' : 'again', q).then((s) => s && setAfter(right ? `Next review in ${gapLabel(s.due, now)}.` : 'It comes back at the end of this round, then tomorrow.'))
   }
   return (
     <div className="stack">
-      <QuestionCard question={q} answer={a} onChange={setA} revealed={checked} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
+      <QuestionCard ask="quick" question={q} answer={a} onChange={setA} revealed={checked} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
       <div className="row wrap rv-actions">
         {after && <span className="muted small grow">{after}</span>}
         {!after && <span className="grow" />}
@@ -320,7 +326,7 @@ function WrittenItem({ item, question: q, state, examAt, commit, next }: ItemPro
   const [shown, setShown] = useState(false)
   return (
     <div className="stack">
-      <QuestionCard question={q} answer={a} onChange={setA} revealed={shown} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
+      <QuestionCard ask="quick" question={q} answer={a} onChange={setA} revealed={shown} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
       {shown ? (
         <RateRow
           state={state}
@@ -328,7 +334,7 @@ function WrittenItem({ item, question: q, state, examAt, commit, next }: ItemPro
           ask="Compare with the model answer. How did you do?"
           onRate={(r) => {
             if (r === 'again') sfx.soft()
-            void commit(item, r, false)
+            void commit(item, r, null)
             next()
           }}
         />
