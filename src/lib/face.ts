@@ -373,7 +373,7 @@ function drawLips(ctx: Ctx, pal: Palette, w: number, m: MouthGeo) {
   const open = m.gap * w > 0.6
   const ymid = T(0.5)
   // a round mouth ('o', a yawn) is ringed by her lips all the way round: the opening pushed out along its normals
-  const ring = m.up > 0.2
+  const ring = m.up > 0.24
   let rim: [number, number][] = []
   if (ring) {
     const poly = [...pts(topOf), ...pts(B, true).slice(1, -1)]
@@ -424,29 +424,29 @@ function drawLips(ctx: Ctx, pal: Palette, w: number, m: MouthGeo) {
     trace(pts(B, true), false)
     ctx.closePath()
     const g = ctx.createLinearGradient(0, ymid, 0, B(0.5))
-    g.addColorStop(0, mixHex('#2a0910', pal.lipTop, 0.12))
-    g.addColorStop(1, mixHex('#6a1f2c', pal.lipLow[0], 0.25))
+    g.addColorStop(0, '#45131d')
+    g.addColorStop(1, mixHex('#8c3846', pal.lipLow[0], 0.2))
     ctx.fillStyle = g
     ctx.fill()
     ctx.clip()
     const gap = B(0.5) - topOf(0.5)
-    if (m.tongue && gap > w * 0.07) {
+    if (m.tongue && gap > w * 0.05) {
       // the tongue, resting low and soft-edged
       const ty = B(0.5) + gap * 0.06
       const tg = ctx.createLinearGradient(0, ty - gap * 0.4, 0, ty + gap * 0.1)
-      tg.addColorStop(0, '#9c3a4c')
-      tg.addColorStop(1, '#c9606f')
+      tg.addColorStop(0, '#b04e60')
+      tg.addColorStop(1, '#d77d89')
       ctx.save()
       ctx.filter = 'blur(0.7px)'
       ctx.fillStyle = tg
       ctx.beginPath()
-      ctx.ellipse(0, ty, hw * 0.6, gap * 0.4, 0, 0, Math.PI * 2)
+      ctx.ellipse(0, ty, hw * 0.55, gap * 0.45, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
     }
     if (m.teeth > 0) {
       // a row of upper teeth under the lip, softly shaded where they meet the dark
-      const th = Math.min(m.teeth * w, gap * 0.45)
+      const th = Math.min(m.teeth * w, gap * 0.4)
       ctx.beginPath()
       const s0 = 0.1
       for (let i = 0; i <= N; i++) {
@@ -461,14 +461,14 @@ function drawLips(ctx: Ctx, pal: Palette, w: number, m: MouthGeo) {
       }
       ctx.closePath()
       const tg = ctx.createLinearGradient(0, ymid, 0, ymid + th)
-      tg.addColorStop(0, '#fbf3f1')
-      tg.addColorStop(0.7, '#f1e4e3')
-      tg.addColorStop(1, '#d6c0c0')
+      tg.addColorStop(0, '#f3e8e6')
+      tg.addColorStop(0.7, '#e6d6d5')
+      tg.addColorStop(1, '#c9b0b1')
       ctx.fillStyle = tg
       ctx.fill()
     }
     // shadow cast by the upper lip into the mouth
-    ctx.strokeStyle = 'rgba(30, 6, 12, 0.35)'
+    ctx.strokeStyle = 'rgba(30, 6, 12, 0.25)'
     ctx.lineWidth = w * 0.03
     ctx.beginPath()
     trace(pts(topOf))
@@ -545,37 +545,39 @@ function drawLips(ctx: Ctx, pal: Palette, w: number, m: MouthGeo) {
   }
   ctx.closePath()
   ctx.clip()
-  ctx.filter = 'blur(0.5px)'
+  ctx.filter = 'blur(0.8px)'
+  ctx.globalAlpha = 0.55
   const ss = 0.42
   const sy = B(ss) + m.tL * w * bump(ss, ring ? 0.8 : 0.75) * (ring ? 0.5 : 0.42)
   ctx.translate(X(ss), sy)
   ctx.rotate(Math.atan2(B(ss + 0.02) - B(ss - 0.02), X(ss + 0.02) - X(ss - 0.02)))
-  shine(ctx, pal, 0, 0, hw * 0.2, m.tL * w * 0.17)
+  shine(ctx, pal, 0, 0, hw * 0.13, m.tL * w * 0.13)
   ctx.restore()
   ctx.save()
-  ctx.globalAlpha = 0.55
+  ctx.globalAlpha = 0.3
   const us = 0.63
   shine(ctx, pal, X(us), (U(us) + topOf(us)) / 2, hw * 0.07, m.tU * w * 0.13)
   ctx.restore()
 }
 
-/** Talking and open-mouthed shapes, opened `open` (0-1). */
+/** Talking and open-mouthed shapes, opened `open` (0-1). Openings stay small, the way anime faces talk: a soft
+ * rounded gap with thin lips around it, never a wide dark hole or a ring of thick lips. */
 function mouthGeo(shape: MouthShape | 'yawn', open: number, full: number): MouthGeo {
   const o = Math.max(0, Math.min(1, open))
   const k = full
   switch (shape) {
     case 'a':
-      return { hw: 0.4, yl: -0.05, yr: -0.05, gap: 0.3 * o, tU: 0.068 * k, tL: 0.1 * k, pT: 0.9, pB: 0.62, sag: 0.03, up: 0.04, teeth: 0.05, tongue: true, flick: 0.05 }
+      return { hw: 0.34, yl: -0.045, yr: -0.045, gap: 0.19 * o, tU: 0.05 * k, tL: 0.078 * k, pT: 1.1, pB: 0.7, sag: 0.025, up: 0.03, teeth: 0.045, tongue: true, flick: 0.045 }
     case 'e':
-      return { hw: 0.42, yl: -0.045, yr: -0.045, gap: 0.16 * o, tU: 0.064 * k, tL: 0.095 * k, pT: 1, pB: 0.8, sag: 0.025, up: 0, teeth: 0.065, tongue: false, flick: 0.05 }
+      return { hw: 0.38, yl: -0.045, yr: -0.045, gap: 0.11 * o, tU: 0.052 * k, tL: 0.08 * k, pT: 1.1, pB: 0.85, sag: 0.02, up: 0, teeth: 0.05, tongue: false, flick: 0.045 }
     case 'o':
-      return { hw: 0.22 + 0.04 * o, yl: 0, yr: 0, gap: 0.3 * Math.max(o, 0.45), tU: 0.085 * k, tL: 0.11 * k, pT: 0.55, pB: 0.5, sag: 0, up: 0.3, teeth: 0, tongue: true, flick: 0 }
+      return { hw: 0.18 + 0.03 * o, yl: -0.01, yr: -0.01, gap: 0.17 * Math.max(o, 0.45), tU: 0.045 * k, tL: 0.07 * k, pT: 0.65, pB: 0.5, sag: 0, up: 0.16, teeth: 0, tongue: true, flick: 0 }
     case 'yawn':
-      return { hw: 0.25, yl: 0, yr: 0, gap: 0.5 * Math.max(o, 0.2), tU: 0.07 * k, tL: 0.09 * k, pT: 0.5, pB: 0.5, sag: 0, up: 0.28, teeth: 0.02, tongue: true, flick: 0 }
+      return { hw: 0.22, yl: 0, yr: 0, gap: 0.3 * Math.max(o, 0.2), tU: 0.045 * k, tL: 0.065 * k, pT: 0.65, pB: 0.55, sag: 0, up: 0.16, teeth: 0.02, tongue: true, flick: 0 }
     case 'm':
-      return { hw: 0.36, yl: -0.025, yr: -0.025, gap: 0, tU: 0.075 * k, tL: 0.105 * k, pT: 1, pB: 1, sag: 0.02, up: 0, teeth: 0, tongue: false, flick: 0.04 }
+      return { hw: 0.34, yl: -0.025, yr: -0.025, gap: 0, tU: 0.062 * k, tL: 0.09 * k, pT: 1, pB: 1, sag: 0.02, up: 0, teeth: 0, tongue: false, flick: 0.04 }
     default:
-      return { hw: 0.37, yl: -0.03, yr: -0.03, gap: 0.12 * o, tU: 0.066 * k, tL: 0.1 * k, pT: 1, pB: 0.8, sag: 0.022, up: 0, teeth: 0.04, tongue: false, flick: 0.045 }
+      return { hw: 0.35, yl: -0.03, yr: -0.03, gap: 0.08 * o, tU: 0.056 * k, tL: 0.085 * k, pT: 1.1, pB: 0.85, sag: 0.02, up: 0, teeth: 0.035, tongue: false, flick: 0.045 }
   }
 }
 
