@@ -393,7 +393,7 @@ export function courseTasks(c: PlanCourseData, crunch: boolean, now = Date.now()
   } else mockTask = make('mock', '', 'Mock exam, timed like the real one', 'All units · then read what you missed', `/c/${cid}/exams`, mock?.finishedAt)
   const pins = [
     mockTask,
-    make('eve', '', 'Last look, then sleep', 'Skim your unit summaries, pack your things, bed early', formulas.length ? `/c/${cid}/formulas` : `/c/${cid}`, null),
+    make('eve', '', 'Last look, then sleep', 'Your misses, the traps and every unit on one page', `/c/${cid}/last-look`, null),
   ]
   return { tasks: [...reviews, ...tasks], pins }
 }

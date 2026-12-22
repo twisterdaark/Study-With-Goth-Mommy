@@ -1,0 +1,34 @@
+/* The last look before an exam (LastLook.tsx). */
+.ll { max-width: 760px; width: 100%; margin: 0 auto; }
+.ll-head h2 { margin: 0; }
+.ll-head p { margin: 0 0 0.3rem; }
+.ll-prog { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.5rem; }
+.ll-prog .small { flex: none; }
+.ll-sec { gap: 0.7rem; }
+.ll-sec h3 { margin: 0; }
+.ll-k { font-family: var(--display); text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.8rem; color: var(--flame); }
+.ll-list { margin: 0; padding-left: 1.15rem; display: flex; flex-direction: column; gap: 0.45rem; line-height: 1.5; }
+.ll-list li::marker { color: var(--rose); }
+.ll-list .md, .ll-list .md p { display: inline; margin: 0; }
+.ll-qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; }
+.ll-q { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.ll-q + .ll-q { padding-top: 0.9rem; border-top: 1px solid var(--line-soft); }
+.ll-q .md > :first-child { margin-top: 0; }
+.ll-q .md > :last-child { margin-bottom: 0; }
+.ll-a { padding: 0.6rem 0.8rem; border-radius: 12px; background: rgba(127, 216, 164, 0.08); border: 1px solid rgba(127, 216, 164, 0.3); animation: rise 0.3s var(--out) both; }
+.ll-uhead { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.ll-uhead h3 { min-width: 0; overflow-wrap: anywhere; }
+.ll-uhead button { flex: none; }
+.ll-unit.seen { opacity: 0.7; }
+.ll-unit.seen .ghost, .ll-ok { color: var(--good); }
+.ll-fs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0.5rem; }
+.ll-f { min-width: 0; padding: 0.5rem 0.7rem; border-radius: 12px; background: rgba(10, 6, 14, 0.45); border: 1px solid var(--line-soft); overflow-x: auto; }
+.ll-f .math-display-wrap, .ll-f .md > * { margin: 0.2rem 0 0; }
+.ll-terms summary { cursor: pointer; color: var(--rose); font-size: 0.92rem; }
+.ll-terms dl { margin: 0.6rem 0 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.ll-terms dt { font-weight: 600; }
+.ll-terms dd { margin: 0; color: #e6d6ee; }
+.ll-end p { margin: 0; }
+.ll-choices { margin: 0; padding-left: 1.4rem; list-style: upper-alpha; color: #d9cbe3; font-size: 0.94rem; line-height: 1.5; }
+.ll-choices .md, .ll-choices .md p { display: inline; margin: 0; }
+.ll-choices .right { color: var(--good); font-weight: 600; }
