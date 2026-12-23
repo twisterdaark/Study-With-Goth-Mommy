@@ -1,6 +1,6 @@
 // A spaced-review sitting: the flashcards and questions due today (one course, or all of them), quickest first.
-// Cards flip and you rate them; choice questions are checked in place and rate themselves; written ones show the
-// model answer and you rate yourself (no AI call). Anything you miss comes back later in the same sitting.
+// Cards flip and you rate them; choice questions are checked in place and rate themselves; written ones are
+// marked by her or compared with the model answer, and you rate yourself. Anything you miss comes back later in the same sitting.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -8,6 +8,7 @@ import { useAskFront } from '../components/AskHer'
 import { Markdown } from '../components/Markdown'
 import { cardSubject } from '../lib/ask'
 import { QuestionCard } from '../components/QuestionCard'
+import { WrittenQuestion } from '../components/WrittenQuestion'
 import { momentLine } from '../components/Rewards'
 import { type AnswerRecord, db, type Question } from '../lib/db'
 import { explainAloud } from '../lib/explain'
@@ -325,26 +326,27 @@ function WrittenItem({ item, question: q, state, examAt, commit, next }: ItemPro
   const [a, setA] = useState<AnswerRecord>(() => emptyAnswer(q.id))
   const [shown, setShown] = useState(false)
   return (
-    <div className="stack">
-      <QuestionCard ask="quick" question={q} answer={a} onChange={setA} revealed={shown} onStar={() => db.questions.update(q.id, { starred: !q.starred })} />
-      {shown ? (
-        <RateRow
-          state={state}
-          examAt={examAt}
-          ask="Compare with the model answer. How did you do?"
-          onRate={(r) => {
-            if (r === 'again') sfx.soft()
-            void commit(item, r, null)
-            next()
-          }}
-        />
-      ) : (
-        <div className="row wrap rv-actions">
-          <span className="muted small grow">Write it out (or say it aloud), then check yourself.</span>
-          <button onClick={() => setShown(true)}>Show the model answer</button>
-        </div>
-      )}
-    </div>
+    <WrittenQuestion
+      ask="quick"
+      question={q}
+      answer={a}
+      onAnswer={setA}
+      shown={shown}
+      onShow={() => setShown(true)}
+      onStar={() => db.questions.update(q.id, { starred: !q.starred })}
+      hint="Write it out or say it, then have it marked or check yourself."
+    >
+      <RateRow
+        state={state}
+        examAt={examAt}
+        ask={a.score != null ? 'How well did you know it?' : 'Compare with the model answer. How did you do?'}
+        onRate={(r) => {
+          if (r === 'again') sfx.soft()
+          void commit(item, r, null)
+          next()
+        }}
+      />
+    </WrittenQuestion>
   )
 }
 

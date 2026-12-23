@@ -13,7 +13,7 @@ import { fill, fillArabic } from '../lib/lines'
 import { useMedia } from '../lib/motion'
 import { nameOf, useSettings } from '../lib/settings'
 import { sfx } from '../lib/sfx'
-import { micLanguage, mouthNow, noArabicMic, read, type Reading, type ReadingLine, readingProgress, setMood, speakable, stopSpeaking, toLines, useCompanion } from '../lib/voice'
+import { releaseMic, micLanguage, mouthNow, noArabicMic, read, type Reading, type ReadingLine, readingProgress, setMood, speakable, stopSpeaking, toLines, useCompanion } from '../lib/voice'
 import { MuteButton } from './Companion'
 import { MommyRig } from './MommyRig'
 import './CallMode.css'
@@ -28,6 +28,8 @@ void getDictation().then((d) => (dict = d))
 export type MicStart = Promise<string | null>
 const startMic = (): MicStart => {
   if (!dict) return Promise.resolve(dict === null ? 'unavailable' : 'unready')
+  // A box you were dictating into doesn't get the call's words.
+  releaseMic()
   const language = micLanguage()
   return dict.start(language ? { language } : undefined).then(
     () => null,

@@ -12,7 +12,7 @@ import { useSettings } from '../lib/settings'
 import { useCountUp } from '../lib/motion'
 import { sfx } from '../lib/sfx'
 import { line } from '../lib/lines'
-import { say, stopSpeaking } from '../lib/voice'
+import { releaseMic, say, stopSpeaking } from '../lib/voice'
 import { rewardEvent, type Term, useRewards } from '../lib/rewards'
 import { type CourseData, useCourse } from './CourseLayout'
 import { ConfirmButton } from '../components/Confirm'
@@ -128,6 +128,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
 
   const submit = () =>
     job.run(isExam ? 'Marking your exam' : 'Wrapping up', async (opts) => {
+      releaseMic()
       drop()
       const fresh = { ...attempt, answers }
       await finishAttempt(fresh, qmap, data.course, data.materials, opts)
@@ -148,6 +149,7 @@ function Runner({ data, attempt, qmap }: { data: CourseData; attempt: Attempt; q
 
   const check = () =>
     job.run(q && isWritten(q) ? 'Marking your answer' : 'Checking', async (opts) => {
+      releaseMic()
       drop()
       await saveProgress(attempt.id, { answers })
       const r = await gradeOne({ ...attempt, answers }, i, q!, data.course, data.materials, opts)

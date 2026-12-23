@@ -4,6 +4,7 @@ import { QUESTION_TYPE_LABELS } from '../lib/db'
 import { isWritten, markTone, pct } from '../lib/grading'
 import { choiceLetter, choiceText, dirOf, isArabic } from '../lib/lang'
 import { say, stopSpeaking, useCompanion } from '../lib/voice'
+import { AnswerBox } from './AnswerBox'
 import { AskQuestion } from './AskHer'
 import { Markdown } from './Markdown'
 
@@ -89,14 +90,14 @@ export function QuestionCard({ question: q, answer, onChange, revealed, number, 
       {q.type === 'multi' && !revealed && <p className="muted small">Select every correct option.</p>}
 
       {isWritten(q) && (
-        <textarea
-          className="answer"
-          dir={answer.text ? 'auto' : arabic ? 'rtl' : undefined}
-          rows={q.type === 'essay' ? 12 : 4}
-          placeholder={q.type === 'essay' ? 'Write your essay…' : 'Your answer…'}
+        <AnswerBox
+          // a new question gets its own box, so words spoken for one never land in the next
+          key={`box-${q.id}`}
+          essay={q.type === 'essay'}
+          arabic={arabic}
           value={answer.text}
-          readOnly={locked}
-          onChange={(e) => onChange?.({ ...answer, text: e.target.value })}
+          locked={locked}
+          onChange={(text) => onChange?.({ ...answer, text })}
         />
       )}
 

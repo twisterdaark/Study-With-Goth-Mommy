@@ -780,7 +780,7 @@ export async function gradeWritten(course: Course, materials: Material[], items:
     course,
     materials,
     `TASK: Grade the student's written answers for "${course.name}" like a fair but demanding university marker.
-Score each 0-100 against its rubric: credit correct points made in the student's own words, take marks off for errors, gaps and vague claims, and give 0 for blank or off-topic answers. Feedback should name what earned marks, what was missing or wrong, and one concrete way to improve. ${writtenRule(getSettings().answerLength, 'grading')} Return one result per item, using its id as questionId.
+Score each 0-100 against its rubric: credit correct points made in the student's own words, take marks off for errors, gaps and vague claims, and give 0 for blank or off-topic answers. An answer may have been spoken and written down by dictation: never take marks off for missing punctuation, filler words, or a word that is clearly a mis-heard version of the right one (unless spelling or grammar is what the question tests). Feedback should name what earned marks, what was missing or wrong, and one concrete way to improve. ${writtenRule(getSettings().answerLength, 'grading')} Return one result per item, using its id as questionId.
 
 ${body}`,
     opts,
