@@ -1,5 +1,5 @@
 // The "Ask her" box: under every quiz question, and beside her on every other page.
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { GO_DEEPER } from '../lib/ai'
@@ -22,15 +22,11 @@ export function AskIcon({ size = 18 }: { size?: number }) {
   )
 }
 
-/** Several boxes can be on screen; what you dictate goes only to the one whose mic you pressed. */
-let micBox = ''
-
 function AskInput({ subject, placeholder, focus }: { subject: Subject; placeholder: string; focus?: boolean }) {
   const t = useThread(subject)
-  const id = useId()
   const [input, setInput] = useState('')
-  const mic = useMic((x) => micBox === id && setInput((v) => (v.trim() ? `${v.trimEnd()} ${x}` : x)))
-  const listening = mic.listening && micBox === id
+  const mic = useMic((x) => setInput((v) => (v.trim() ? `${v.trimEnd()} ${x}` : x)))
+  const listening = mic.listening
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (focus) ref.current?.focus({ preventScroll: true })
@@ -60,10 +56,7 @@ function AskInput({ subject, placeholder, focus }: { subject: Subject; placehold
           aria-label={listening ? 'Stop listening' : 'Talk instead of typing'}
           title={listening ? 'Stop listening' : 'Talk instead of typing'}
           aria-pressed={listening}
-          onClick={() => {
-            micBox = id
-            mic.toggle()
-          }}
+          onClick={mic.toggle}
         >
           <MicIcon size={18} on={listening} />
         </button>

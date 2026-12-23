@@ -1,6 +1,6 @@
 import { escapeMoney, unescapeMoney } from './money'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { getDictation, inClaude, type Tts, useAgain } from './claude'
+import { type Dictation, getDictation, inClaude, type Tts, useAgain } from './claude'
 import { GIRLS, type GirlId } from './girls'
 import { sayNumbers } from './arabicNumbers'
 import { isArabic, stageArabic, stageLang } from './lang'
@@ -634,6 +634,7 @@ export function read(
   if (opts.mood) set({ mood: opts.mood })
   const s = getSettings()
   const audible = !opts.silent && !denied && (!s.muted || opts.force)
+  if (audible && state.voiceAvailable) releaseMic()
   void (async () => {
     // Before she has ever spoken, wait (briefly) until we know which voice she has, so the first words aren't in a
     // different voice from the rest. After that, never wait.
@@ -682,7 +683,7 @@ export function read(
 
 /** A short sound of hers (a reaction): may cut off another short one, never a lesson or an answer. */
 function voiceShort(text: string) {
-  if (live && live.kind === 'long') return
+  if ((live && live.kind === 'long') || dictating()) return
   read([{ id: 'm', text }], { kind: 'short' })
 }
 
@@ -745,48 +746,141 @@ export const noArabicMic = () => {
   arabicMic = false
 }
 
-/** Dictation: `onFinal` gets each settled phrase to append to the text box. */
-export function useMic(onFinal: (text: string) => void): Mic {
-  const [d, setD] = useState<Awaited<ReturnType<typeof getDictation>>>(null)
-  const [listening, setListening] = useState(false)
-  const [partial, setPartial] = useState('')
-  const [denied, setDenied] = useState(false)
-  const [cb] = useState(() => ({ current: onFinal }))
-  cb.current = onFinal
+/** Dictation is one for the whole app: every box shares it, and the words go only to the box whose mic was pressed. */
+interface MicNow {
+  d: Dictation | null | undefined
+  state: string
+  partial: string
+  owner: object | null
+  /** Words still coming from a listen that another box started: not for this owner. */
+  deaf: boolean
+  denied: boolean
+  note: string
+}
+let mic: MicNow = { d: undefined, state: 'idle', partial: '', owner: null, deaf: false, denied: false, note: '' }
+const micSubs = new Set<() => void>()
+const setMic = (p: Partial<MicNow>) => {
+  mic = { ...mic, ...p }
+  micSubs.forEach((f) => f())
+}
+const micWords = new Map<object, { partial?: (t: string) => void; final: (t: string) => void }>()
 
-  useEffect(() => {
-    let live = true
-    getDictation().then((x) => {
-      if (!live || !x) return
-      x.onPartial(({ text }) => setPartial(text))
-      x.onFinal(({ text }) => {
-        setPartial('')
-        cb.current(text)
+function micProblem(code: string | undefined, language?: string): string {
+  switch (code) {
+    case undefined:
+    case 'stopped':
+    case 'viewer_stopped':
+      return ''
+    case 'unavailable':
+      return language ? 'The mic can’t listen in that language here. Try the other one, or type.' : 'The mic isn’t available for your account here. You can type instead.'
+    case 'not_granted':
+      return 'The mic is off for this app. Turn dictation back on in the app’s Permissions menu, or type.'
+    case 'dismissed':
+      return 'Allow the microphone when it asks, then tap the mic again.'
+    case 'rate_limited':
+      return 'The mic is busy just now. Try again in a moment.'
+    case 'hidden':
+      return 'The mic stopped when you left this window. Tap it to carry on.'
+    case 'time_limit':
+      return 'The mic stopped after an hour. Tap it to carry on.'
+    default:
+      return 'The mic cut out. Tap it to try again.'
+  }
+}
+
+let micAsked = false
+function loadMic() {
+  if (micAsked) return
+  micAsked = true
+  void getDictation().then((d) => {
+    if (d) {
+      d.onPartial(({ text }) => {
+        if (!mic.owner || mic.deaf) return
+        setMic({ partial: text })
+        micWords.get(mic.owner)?.partial?.(text)
       })
-      x.onState(({ state: st }) => setListening(st === 'listening'))
-      setD(x)
-    })
-    return () => {
-      live = false
+      d.onFinal(({ text }) => {
+        if (!mic.owner || mic.deaf) return
+        setMic({ partial: '' })
+        micWords.get(mic.owner)?.final(text)
+      })
+      d.onState(({ state: st, reason }) => {
+        const idle = st === 'idle'
+        // The end of another box's listen says nothing about this one.
+        const mine = !!mic.owner && !mic.deaf
+        setMic({ state: st, ...(st === 'listening' ? { denied: false } : {}), ...(idle ? { deaf: false, partial: '' } : {}), ...(idle && mine && micProblem(reason) && reason !== 'unavailable' ? { note: micProblem(reason) } : {}) })
+      })
     }
-  }, [cb])
+    setMic({ d: d ?? null })
+  })
+}
 
-  const toggle = () => {
-    if (!d) return
-    if (listening) {
-      d.stop().catch(() => {})
-      return
+/** Stop dictating into whichever box has the mic (an answer is being handed in, or she is about to talk). */
+export function releaseMic() {
+  if (!mic.owner) return
+  const on = mic.state !== 'idle'
+  setMic({ owner: null, partial: '', deaf: on })
+  if (on) void mic.d?.stop().catch(() => {})
+}
+/** You are talking into a box: she stays quiet, or the mic would write down what she says. */
+const dictating = () => !!mic.owner && mic.state !== 'idle'
+
+export interface BoxMic extends Mic {
+  /** There is certainly no microphone here (not just "not known yet"). */
+  missing: boolean
+  /** It said no before. Pressing it again is worth a try: they may have turned it back on since. */
+  refused: boolean
+  /** Why it stopped or won't start, for the student. */
+  note: string
+  start: (language?: string) => void
+  stop: () => void
+}
+
+/** Dictation: `onFinal` gets each settled phrase to append to the text box, `onPartial` the live guess before it. */
+export function useMic(onFinal: (text: string) => void, onPartial?: (text: string) => void): BoxMic {
+  const [me] = useState<object>(() => ({}))
+  const now = useSyncExternalStore(
+    (f) => {
+      micSubs.add(f)
+      return () => micSubs.delete(f)
+    },
+    () => mic,
+  )
+  useEffect(() => {
+    micWords.set(me, { final: onFinal, partial: onPartial })
+  })
+  useEffect(() => {
+    loadMic()
+    return () => {
+      if (mic.owner === me) releaseMic()
+      micWords.delete(me)
     }
+  }, [me])
+
+  const mine = now.owner === me
+  const listening = mine && !now.deaf && now.state === 'listening'
+  const stop = () => {
+    // The last words are still on their way, so this box keeps the mic until they are in.
+    if (mic.owner === me) void mic.d?.stop().catch(() => {})
+  }
+  const start = (language?: string) => {
+    const d = mic.d
+    if (!d) return
     stopSpeaking()
+    const busy = mic.state !== 'idle'
+    if (busy) void d.stop().catch(() => {})
+    setMic({ owner: me, deaf: busy, partial: '', note: '' })
     // start() must run straight from the click
-    const language = micLanguage()
     d.start(language ? { language } : undefined).catch((e: { code?: string }) => {
-      if (e?.code === 'not_granted') setDenied(true)
-      if (e?.code === 'unavailable' && language) {
-        noArabicMic()
-        set({ emote: { text: 'I can’t take dictation in Arabic here. Tap the mic again to use your browser’s language, or type.', at: Date.now() } })
-      }
+      if (e?.code === 'unavailable' && language === 'ar') noArabicMic()
+      if (mic.owner !== me) return
+      setMic({ note: micProblem(e?.code ?? 'upstream_error', language), ...(e?.code === 'not_granted' || (e?.code === 'unavailable' && !language) ? { denied: true } : {}) })
     })
   }
-  return { available: !!d && !denied, listening, partial, toggle }
+  const toggle = () => {
+    if (listening) return stop()
+    const language = micLanguage()
+    start(language)
+  }
+  return { available: !!now.d && !now.denied, missing: now.d === null, refused: !!now.d && now.denied, listening, partial: mine ? now.partial : '', note: mine ? now.note : '', toggle, start, stop }
 }

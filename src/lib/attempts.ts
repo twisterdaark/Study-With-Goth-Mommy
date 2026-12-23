@@ -99,6 +99,14 @@ export async function finishAttempt(
   if (written.length) await recordAnswers(course, answers.filter((a) => written.some((w) => w.question.id === a.questionId)))
 }
 
+/** Has her mark one written answer. Fails, rather than giving 0, if no mark comes back. */
+export async function gradeText(q: Question, text: string, course: Course, materials: Material[], opts?: RunOptions) {
+  const res = await gradeWritten(course, materials, [{ question: q, answer: text }], opts)
+  const r = res.results[0]
+  if (!r) throw new Error('No mark came back for that answer. Try again.')
+  return { score: Math.min(100, Math.max(0, r.score)) / 100, feedback: r.feedback }
+}
+
 /** Grades a single answer during practice (instant feedback). */
 export async function gradeOne(
   attempt: Attempt,
@@ -115,10 +123,7 @@ export async function gradeOne(
     a.score = 0
     a.feedback = 'Left blank.'
   } else {
-    const res = await gradeWritten(course, materials, [{ question: q, answer: a.text }], opts)
-    const r = res.results[0]
-    a.score = r ? Math.min(100, Math.max(0, r.score)) / 100 : 0
-    a.feedback = r?.feedback ?? ''
+    Object.assign(a, await gradeText(q, a.text, course, materials, opts))
   }
   const fresh = (await db.attempts.get(attempt.id))!
   const answers = fresh.answers.map((x, i) => (i === index ? a : x))

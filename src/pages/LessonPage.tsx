@@ -8,6 +8,7 @@ import { useMedia } from '../lib/motion'
 import { JobStatus, useJob } from '../components/Job'
 import { Markdown } from '../components/Markdown'
 import { QuestionCard } from '../components/QuestionCard'
+import { WrittenQuestion } from '../components/WrittenQuestion'
 import { markOpened, resumeMode } from '../lib/progress'
 import { lessonHref, lessonMinutes, lessonTrack, quickFor } from '../lib/summary'
 import { ModeSwitch } from '../components/ModeSwitch'
@@ -333,13 +334,28 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
               {checks.map((q, i) => {
                 const a = answers[q.id] ?? emptyAnswer(q.id)
                 const done = checked[q.id]
+                if (isWritten(q))
+                  return (
+                    <WrittenQuestion
+                      key={q.id}
+                      question={q}
+                      number={i + 1}
+                      answer={a}
+                      onAnswer={(x) => setAnswers((all) => ({ ...all, [q.id]: x }))}
+                      shown={!!done}
+                      onShow={() => {
+                        setChecked((all) => ({ ...all, [q.id]: true }))
+                        sfx.page()
+                      }}
+                    />
+                  )
                 return (
                   <div key={q.id} className="stack">
                     <QuestionCard
                       question={q}
                       number={i + 1}
-                      answer={done && !isWritten(q) ? { ...a, score: scoreChoice(q, a.selected) } : a}
-                      onChange={(x) => setAnswers({ ...answers, [q.id]: x })}
+                      answer={done ? { ...a, score: scoreChoice(q, a.selected) } : a}
+                      onChange={(x) => setAnswers((all) => ({ ...all, [q.id]: x }))}
                       revealed={!!done}
                     />
                     {!done && (
@@ -348,14 +364,13 @@ function Notes({ data, unit, lesson }: { data: CourseData; unit: Unit; lesson: L
                         data-sfx-off
                         onClick={() => {
                           setChecked({ ...checked, [q.id]: true })
-                          if (isWritten(q)) return sfx.page()
                           const ok = scoreChoice(q, a.selected) >= 0.999
                           if (ok) sfx.right()
                           else sfx.wrong()
                           explainAloud(q, ok)
                         }}
                       >
-                        {isWritten(q) ? 'Show model answer' : 'Check'}
+                        Check
                       </button>
                     )}
                   </div>
